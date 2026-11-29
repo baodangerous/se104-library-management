@@ -1,0 +1,9 @@
+﻿{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "noEmit": true
+  },
+  "include": ["./**/*.ts", "../shared/**/*.ts"],
+  "exclude": ["../node_modules", "../frontend/dist"]
+}

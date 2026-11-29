@@ -1,6 +1,7 @@
-node_modules/
+﻿node_modules/
 build/
 dist/
+frontend/dist/
 coverage/
 .DS_Store
 *.log
@@ -8,4 +9,4 @@ coverage/
 !.env.example
 data/*.sqlite*
 data/.jwt_secret
-package-lock.json
+
