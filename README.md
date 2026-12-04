@@ -10,8 +10,7 @@
 
 **Bảng quản lý công việc:** [Bảng Trello](https://trello.com/b/N0dTGGkV)
 
-**Bản mẫu UI/UX:** [Bản mẫu Figma](https://www.figma.com/file/HPItpL9Ea8kNQIzWbNyQCk/Untitled?node-id=0%3A1)
-
+**Bản mẫu UI/UX:** [Bản mẫu Figma](https://www.figma.com/design/3p0WUL6IEzAaIqDXvxXKQ9/Untitled?node-id=1-3&m=dev&t=G109chbhteKHOH2P-1)
 **Tech Stack**
 
 - Front-end: React 19, TypeScript, Vite, Tailwind CSS 4, Radix UI
