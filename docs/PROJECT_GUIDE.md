@@ -45,13 +45,16 @@ Các giá trị quy định và hành vi nghiệp vụ được triển khai tro
 
 ## System Architecture
 
-Frontend và backend là hai workspace có thể triển khai riêng. Frontend React/Vite được build thành tệp tĩnh và gọi Express API qua `VITE_API_BASE_URL`; backend kết nối Supabase PostgreSQL bằng `DATABASE_URL`. Khi phát triển cục bộ, Vite chuyển tiếp các request `/api` đến backend. Backend hiện là modular monolith: các nhóm route được chia theo nghiệp vụ nhưng dùng chung một tiến trình và cơ sở dữ liệu PostgreSQL; hiện tại ứng dụng chưa được triển khai thành các microservice độc lập.
+Frontend React/Vite, backend Express và PostgreSQL là ba phần triển khai riêng. Frontend gọi API qua `VITE_API_BASE_URL`; chỉ backend nhận `DATABASE_URL`. Khi phát triển trong monorepo, Vite chuyển tiếp `/api` đến backend local. Backend hiện là một API service duy nhất.
 
-![Sơ đồ kiến trúc](../image/README/1795856320380.png)
+```text
+Frontend (Vite) ──HTTPS/JSON──▶ Backend API (Express) ──TLS──▶ PostgreSQL host
+     Host riêng                   Host riêng                  Host riêng
+```
 
 ## Database
 
-Ứng dụng sử dụng **Supabase PostgreSQL**. Schema và cấu trúc khởi tạo được mô tả trong `supabase/migrations/20261128000000_initial_schema.sql`. Schema cốt lõi gồm các bảng độc giả, sách, mượn–trả, tiền phạt và tham số; các chức năng mở rộng bổ sung bảng tài khoản, phân quyền, thẻ, bản sao, chi nhánh, đặt trước, mua sắm và dữ liệu cổng thông tin.
+Ứng dụng kết nối PostgreSQL host riêng (Supabase được hỗ trợ). Migration khởi tạo nằm trong `database/migrations/20261128000000_initial_schema.sql`. Schema cốt lõi gồm các bảng độc giả, sách, mượn–trả, tiền phạt và tham số; các chức năng mở rộng bổ sung bảng tài khoản, phân quyền, thẻ, bản sao, chi nhánh, đặt trước, mua sắm và dữ liệu cổng thông tin.
 
 ## Project Structure
 
@@ -63,10 +66,12 @@ Frontend và backend là hai workspace có thể triển khai riêng. Frontend R
 │   └── server/               # Xác thực, truy cập dữ liệu, bảo mật và route
 ├── frontend/                 # Ứng dụng React/Vite
 │   ├── public/               # Hình ảnh và tài nguyên tĩnh
-│   └── src/                  # Giao diện, dịch vụ và kiểu dữ liệu
+│   ├── src/                  # Giao diện, dịch vụ và kiểu dữ liệu
+│   └── tests/                # Kiểm thử unit frontend
 ├── shared/                   # Kiểu dữ liệu, quy tắc nghiệp vụ và dữ liệu dùng chung
-├── supabase/                 # Migration PostgreSQL
-├── tests/                    # Kiểm thử đơn vị và API
+├── backend/tests/             # Kiểm thử API
+├── database/                 # Migration PostgreSQL và ghi chú host
+│   └── migrations/
 ├── docs/                     # Tài liệu dự án
 └── package.json              # Workspace và lệnh cấp kho mã nguồn
 ```
@@ -89,7 +94,7 @@ npm install
 
 ### Environment configuration
 
-Tạo tệp `.env` ở thư mục gốc kho mã nguồn:
+Trong monorepo, tạo `.env` ở thư mục gốc. Khi deploy riêng backend, đặt các biến dưới đây trong environment variables của backend host:
 
 ```dotenv
 PORT=3000
@@ -98,13 +103,13 @@ CORS_ORIGINS=http://localhost:5173
 JWT_SECRET=<secret-at-least-32-characters>
 SEED_DEMO_PASSWORD=<local-demo-password>
 GEMINI_API_KEY=
-VITE_API_BASE_URL=
-VITE_DEV_API_PROXY_TARGET=http://localhost:3000
 ```
 
-`DATABASE_URL` trỏ đến Supabase PostgreSQL; `JWT_SECRET` cần có ít nhất 32 ký tự. `CORS_ORIGINS` nhận danh sách origin frontend, phân tách bằng dấu phẩy. `VITE_API_BASE_URL` dùng khi frontend gọi backend ở origin riêng; để trống khi phát triển qua Vite proxy. `GEMINI_API_KEY` là tùy chọn cho tích hợp chatbot. Không commit `.env` hoặc thông tin xác thực thật.
+`DATABASE_URL` trỏ đến PostgreSQL host; `JWT_SECRET` cần có ít nhất 32 ký tự. `CORS_ORIGINS` nhận danh sách origin frontend, phân tách bằng dấu phẩy. `GEMINI_API_KEY` là tùy chọn cho tích hợp chatbot. Không commit `.env` hoặc thông tin xác thực thật.
 
-Áp dụng migration `supabase/migrations/20261128000000_initial_schema.sql` lên dự án Supabase trước khi chạy backend.
+Áp dụng migration `database/migrations/20261128000000_initial_schema.sql` lên PostgreSQL host trước khi chạy backend.
+
+Frontend deploy riêng với `VITE_API_BASE_URL` trỏ đến backend. Cấu hình `CORS_ORIGINS` theo domain frontend; chỉ backend được nhận `DATABASE_URL`.
 
 ### Run development server
 

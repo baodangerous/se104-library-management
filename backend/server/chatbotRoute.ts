@@ -11,22 +11,22 @@ const askSchema = z.object({
     availableBooks: z.number(),
     readyRooms: z.number(),
     params: z.object({
-      TuoiToiThieu: z.number(),
-      TuoiToiDa: z.number(),
-      ThoiHanThe: z.number(),
-      KhoangCachNamXuatBan: z.number(),
-      SoSachMuonToiDa: z.number(),
-      SoNgayMuonToiDa: z.number(),
+      tuoiToiThieu: z.number(),
+      tuoiToiDa: z.number(),
+      thoiHanThe: z.number(),
+      khoangCachNamXuatBan: z.number(),
+      soSachMuonToiDa: z.number(),
+      soNgayMuonToiDa: z.number(),
     }),
     matchedBooks: z
       .array(
         z.object({
-          MaSach: z.string(),
-          TenSach: z.string(),
-          TenNganh: z.string().optional(),
-          TinhTrang: z.string(),
-          MaKeSach: z.string().optional(),
-          TacGiaList: z.array(z.string()),
+          bookId: z.string(),
+          bookTitle: z.string(),
+          majorName: z.string().optional(),
+          status: z.string(),
+          shelfId: z.string().optional(),
+          authors: z.array(z.string()),
         })
       )
       .max(6),
@@ -63,7 +63,7 @@ chatbotRouter.post('/ask', async (req, res) => {
       ? context.matchedBooks
           .map(
             (b) =>
-              `- [${b.MaSach}] "${b.TenSach}" (${b.TacGiaList.join(', ')}) | Ngành: ${b.TenNganh || 'CNTT'} | Kệ: ${b.MaKeSach || 'Kho mở'} | Tình trạng: ${b.TinhTrang}`
+              `- [${b.bookId}] "${b.bookTitle}" (${b.authors.join(', ')}) | Ngành: ${b.majorName || 'CNTT'} | Kệ: ${b.shelfId || 'Kho mở'} | Tình trạng: ${b.status}`
           )
           .join('\n')
       : '(Không có đầu sách cụ thể nào khớp trực tiếp với từ khóa)';
@@ -76,8 +76,8 @@ chatbotRouter.post('/ask', async (req, res) => {
     '',
     'NGỮ CẢNH HỆ THỐNG HIỆN HÀNH:',
     `- Kho sách: ${context.availableBooks}/${context.totalBooks} đầu sách đang có sẵn.`,
-    `- Quy định mượn: tối đa ${context.params.SoSachMuonToiDa} quyển / ${context.params.SoNgayMuonToiDa} ngày; phí trễ hạn 1.000đ/ngày.`,
-    `- Quy định thẻ: tuổi ${context.params.TuoiToiThieu}–${context.params.TuoiToiDa}, thời hạn thẻ ${context.params.ThoiHanThe} tháng; tiếp nhận sách xuất bản trong vòng ${context.params.KhoangCachNamXuatBan} năm.`,
+    `- Quy định mượn: tối đa ${context.params.soSachMuonToiDa} quyển / ${context.params.soNgayMuonToiDa} ngày; phí trễ hạn 1.000đ/ngày.`,
+    `- Quy định thẻ: tuổi ${context.params.tuoiToiThieu}–${context.params.tuoiToiDa}, thời hạn thẻ ${context.params.thoiHanThe} tháng; tiếp nhận sách xuất bản trong vòng ${context.params.khoangCachNamXuatBan} năm.`,
     `- Giờ mở cửa: Thứ 2–Thứ 6 (07:30–18:00), Thứ 7 (08:00–16:00). Hotline: (028) 372 51993. Email: thuvien@uit.edu.vn.`,
     `- Phòng học nhóm sẵn sàng đặt lịch trực tuyến: ${context.readyRooms} phòng.`,
     `- Sách khớp truy vấn:\n${bookSummary}`,

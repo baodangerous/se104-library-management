@@ -72,7 +72,7 @@ export const authService = {
   async login(tenDangNhap: string, matKhau: string): Promise<AuthUser> {
     const res = await apiRequest<{ token: string; user: AuthUser }>('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ TenDangNhap: tenDangNhap.trim(), MatKhau: matKhau }),
+      body: JSON.stringify({ username: tenDangNhap.trim(), password: matKhau }),
     });
     setAuthToken(res.token);
     saveStoredSession({ user: res.user, mode: 'workspace' });
@@ -96,7 +96,7 @@ export const authService = {
   ): Promise<{ success: boolean; message: string }> {
     return apiRequest<{ success: boolean; message: string }>('/auth/change-password', {
       method: 'POST',
-      body: JSON.stringify({ MatKhauHienTai, MatKhauMoi, XacNhanMatKhau }),
+      body: JSON.stringify({ currentPassword: MatKhauHienTai, newPassword: MatKhauMoi, confirmPassword: XacNhanMatKhau }),
     });
   },
 

@@ -7,7 +7,7 @@ import {defineConfig} from 'vite';
 export default defineConfig(() => {
   return {
     root: __dirname,
-    envDir: path.resolve(__dirname, '..'),
+    envDir: __dirname,
     plugins: [
       react(),
       tailwindcss(),
@@ -40,6 +40,7 @@ export default defineConfig(() => {
         '/api': {
           target: process.env.VITE_DEV_API_PROXY_TARGET || 'http://localhost:3000',
           changeOrigin: true,
+          rewrite: (path) => path.startsWith('/api/v1') ? path : `/api/v1${path.slice(4)}`,
         },
       },
       // HMR is disabled in AI Studio via DISABLE_HMR env var.

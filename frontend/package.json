@@ -5,10 +5,11 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
-    "preview": "vite preview --host 0.0.0.0"
+    "preview": "vite preview --host 0.0.0.0",
+    "lint": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@se104/library-shared": "*",
+    "@se104/library-shared": "file:../shared",
     "clsx": "^2.1.1",
     "@radix-ui/react-alert-dialog": "^1.2.1",
     "@radix-ui/react-checkbox": "^1.4.1",

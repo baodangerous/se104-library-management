@@ -5,21 +5,20 @@
   "type": "module",
   "workspaces": [
     "frontend",
-    "backend",
-    "shared"
+    "backend"
   ],
   "scripts": {
-    "dev:backend": "npm run dev --workspace @se104/backend",
-    "dev:frontend": "npm run dev --workspace @se104/frontend",
-    "start:backend": "npm run start --workspace @se104/backend",
-    "build:backend": "npm run build --workspace @se104/backend",
-    "build:frontend": "npm run build --workspace @se104/frontend",
+    "dev:backend": "npm run dev --prefix backend",
+    "dev:frontend": "npm run dev --prefix frontend",
+    "start:backend": "npm run start --prefix backend",
+    "build:backend": "npm run build --prefix backend",
+    "build:frontend": "npm run build --prefix frontend",
     "build": "npm run build:backend && npm run build:frontend",
-    "preview": "npm run preview --workspace @se104/frontend",
+    "preview": "npm run preview --prefix frontend",
     "clean": "rm -rf frontend/dist",
-    "lint": "tsc --noEmit",
-    "test": "tsx --test tests/rbac-and-sync.test.ts",
-    "test:unit": "tsx --test tests/unit/core/businessRules.test.ts tests/unit/chatbot/libBotEngine.test.ts tests/unit/services/knowledgeMapService.test.ts"
+    "lint": "npm run lint --prefix frontend && npm run lint --prefix backend",
+    "test": "tsx --test backend/tests/rbac-and-sync.test.ts",
+    "test:unit": "tsx --test frontend/tests/unit/core/businessRules.test.ts frontend/tests/unit/chatbot/libBotEngine.test.ts frontend/tests/unit/services/knowledgeMapService.test.ts"
   },
   "devDependencies": {
     "@types/express": "^4.17.21",

@@ -12,7 +12,7 @@ import {
   validateLoanRenewal,
   validateReaderCard,
   validateRegulationParams,
-} from '../../../frontend/src/lib/businessRules';
+} from '../../../../frontend/src/lib/businessRules';
 
 const DEFAULT_THAMSO = {
   TuoiToiThieu: 18,

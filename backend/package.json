@@ -5,10 +5,11 @@
   "scripts": {
     "dev": "tsx server.ts",
     "build": "tsc --noEmit -p tsconfig.json",
-    "start": "tsx server.ts"
+    "start": "tsx server.ts",
+    "lint": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@se104/library-shared": "*",
+    "@se104/library-shared": "file:../shared",
     "@google/genai": "^3.6.1",
     "bcryptjs": "^3.0.3",
     "better-sqlite3": "^13.2.0",

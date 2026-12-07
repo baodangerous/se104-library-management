@@ -1,11 +1,11 @@
 # IMPLEMENTATION_NOTES.md — Ghi chú cài đặt & vận hành
 
 ## 1. Kiến trúc triển khai
-- **Frontend**: workspace React 19 + TypeScript + Vite + Tailwind CSS v4 (`frontend/`), build thành static files và cấu hình API origin qua `VITE_API_BASE_URL`.
-- **Backend**: workspace Express REST API + JWT (`Bearer` token) + `bcryptjs` + Zod (`backend/`); backend chỉ phục vụ API.
-- **Shared**: package nội bộ `@se104/library-shared` chứa kiểu dữ liệu, quy tắc nghiệp vụ và seed data được hai workspace sử dụng.
-- **Database**: SQLite (`better-sqlite3`, mặc định `data/uit_library.sqlite`) với WAL, transaction, khởi tạo tự động và migration qua `backend/server/`.
-- Hai workspace có thể build/deploy thành hai dịch vụ riêng. Backend hiện vẫn là modular monolith dùng chung SQLite; chưa tách thành microservices độc lập.
+- **Frontend**: React 19 + TypeScript + Vite + Tailwind CSS v4 (`frontend/`), deploy thành static site riêng; gọi API qua `VITE_API_BASE_URL`.
+- **Backend**: Express REST API + JWT + `bcryptjs` + Zod (`backend/`), deploy riêng; secrets và `DATABASE_URL` chỉ được cấu hình trên backend host.
+- **Database**: PostgreSQL host riêng (Supabase được hỗ trợ); migrations nằm ở `database/migrations/`. Chỉ backend kết nối database.
+- **Shared**: package `@se104/library-shared` chứa kiểu dữ liệu, quy tắc và seed data. Monorepo dùng `file:../shared`; checkout FE/BE riêng cần cài package từ Git URL hoặc registry.
+- FE, BE và database được deploy/vận hành riêng; backend hiện là một API service duy nhất.
 
 ## 2. Tài khoản trải nghiệm (5 vai trò)
 Mật khẩu mặc định cho tất cả tài khoản seed: `Uit@2026` (hoặc dùng nút đăng nhập nhanh trên `LoginModal`):
@@ -27,5 +27,5 @@ npm run dev:frontend # Terminal 2: Vite at http://localhost:5173
 npm run lint     # Kiểm tra TypeScript (tsc --noEmit)
 npm run build:backend
 npm run build:frontend
-npm test         # Chạy kiểm thử tích hợp API & SQLite (tests/rbac-and-sync.test.ts)
+npm test         # Chạy kiểm thử tích hợp API (backend/tests/rbac-and-sync.test.ts)
 ```

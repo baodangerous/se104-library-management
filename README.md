@@ -17,6 +17,27 @@
 - Back-end: Node.js, Express 4, TypeScript (`tsx`)
 - Database: Supabase PostgreSQL
 
+## Tách môi trường triển khai
+
+API public dùng tiếng Anh cho URL, JSON field và lỗi. Dùng prefix `/api/v1`; không gọi trực tiếp các route nội bộ legacy.
+
+- `frontend/`: React/Vite; deploy riêng lên Vercel, Netlify hoặc static hosting. Đặt `VITE_API_BASE_URL` thành URL backend trước khi build.
+- `backend/`: Express API; deploy riêng lên Render, Railway, Fly.io hoặc container host. Cấu hình `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGINS`, `PORT` và các khóa tùy chọn ở host backend.
+- `database/`: migrations và ghi chú kết nối; PostgreSQL chạy trên Supabase hoặc một PostgreSQL host riêng. Chỉ backend được giữ quyền truy cập DB.
+- `shared/`: package mã nguồn chung. Trong monorepo, FE/BE dùng package này qua đường dẫn cục bộ; checkout độc lập cần cài package từ Git URL hoặc registry.
+
+### Chạy FE và BE riêng
+
+```bash
+# Trong backend/
+npm install
+npm run dev
+
+# Trong frontend/
+npm install
+npm run dev
+```
+
 **Demo online:** [Sẽ được cập nhật]
 
 **About The Project**: Đây là hệ thống quản lý thư viện trên nền tảng web, hỗ trợ quản lý sách, độc giả, mượn và trả sách, tiền phạt và báo cáo hoạt động. Hệ thống được xây dựng theo mô hình client–server: frontend React/Vite giao tiếp với Express API; dữ liệu được lưu trên Supabase PostgreSQL.

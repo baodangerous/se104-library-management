@@ -1,10 +1,10 @@
 ﻿import assert from 'node:assert/strict';
 import test from 'node:test';
-import { bookService } from '../../../frontend/src/services/bookService';
-import { serviceRequestService } from '../../../frontend/src/services/serviceRequestService';
-import { settingsService } from '../../../frontend/src/services/settingsService';
-import { resetDb } from '../../../frontend/src/database/dbEngine';
-import { buildLocalBotReply } from '../../../frontend/src/features/chatbot/libBotEngine';
+import { bookService } from '../../../../frontend/src/services/bookService';
+import { serviceRequestService } from '../../../../frontend/src/services/serviceRequestService';
+import { settingsService } from '../../../../frontend/src/services/settingsService';
+import { resetDb } from '../../../../frontend/src/database/dbEngine';
+import { buildLocalBotReply } from '../../../../frontend/src/features/chatbot/libBotEngine';
 
 test('UIT LibBot: diacritic-insensitive major search returns real ATTT books', async () => {
   resetDb();

@@ -1,13 +1,13 @@
 ﻿import assert from 'node:assert/strict';
 import test from 'node:test';
-import { bookService } from '../../../frontend/src/services/bookService';
-import { circulationService } from '../../../frontend/src/services/circulationService';
-import { buildKnowledgeGraph } from '../../../frontend/src/services/knowledgeMapService';
-import { readerService } from '../../../frontend/src/services/readerService';
-import { reservationService } from '../../../frontend/src/services/reservationService';
-import { removeVietnameseTones } from '../../../frontend/src/services/rules/searchUtils';
-import { serviceRequestService } from '../../../frontend/src/services/serviceRequestService';
-import { resetDb } from '../../../frontend/src/database/dbEngine';
+import { bookService } from '../../../../frontend/src/services/bookService';
+import { circulationService } from '../../../../frontend/src/services/circulationService';
+import { buildKnowledgeGraph } from '../../../../frontend/src/services/knowledgeMapService';
+import { readerService } from '../../../../frontend/src/services/readerService';
+import { reservationService } from '../../../../frontend/src/services/reservationService';
+import { removeVietnameseTones } from '../../../../frontend/src/services/rules/searchUtils';
+import { serviceRequestService } from '../../../../frontend/src/services/serviceRequestService';
+import { resetDb } from '../../../../frontend/src/database/dbEngine';
 
 test('Vietnamese diacritic-insensitive search matches accented titles from ASCII queries', async () => {
   resetDb();
