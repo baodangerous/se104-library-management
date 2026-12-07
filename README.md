@@ -43,6 +43,16 @@ Trước khi chạy backend local, copy `backend/.env.example` thành `backend/.
 
 **Demo online:** [Sẽ được cập nhật]
 
+## CI/CD Deployment
+
+GitHub Actions runs lint and build for pushes and pull requests targeting `main`. Vercel serves the Vite frontend using the repository-root `vercel.json`; Render deploys the Express API from `render.yaml` only after GitHub checks pass. Supabase remains the separate PostgreSQL host.
+
+1. Import this repository into Vercel with the repository root (`.`) as the project root. Set `VITE_API_BASE_URL` to the public Render API URL, for example `https://se104-library-api.onrender.com`, then deploy.
+2. In Render, create a Blueprint from this repository and provide `DATABASE_URL` (Supabase PostgreSQL connection string) and `CORS_ORIGINS` (the exact Vercel site origin, such as `https://your-project.vercel.app`). Render generates `JWT_SECRET` automatically.
+3. Apply `database/migrations/20261128000000_initial_schema.sql` to Supabase before the API starts. The API health check is `/api/v1/health`.
+
+Keep database credentials in Render environment variables and `VITE_API_BASE_URL` in Vercel environment variables. Never commit secrets or `.env` files. The free Render service sleeps after inactivity and may take about a minute to wake up.
+
 **About The Project**: Đây là hệ thống quản lý thư viện trên nền tảng web, hỗ trợ quản lý sách, độc giả, mượn và trả sách, tiền phạt và báo cáo hoạt động. Hệ thống được xây dựng theo mô hình client–server: frontend React/Vite giao tiếp với Express API; dữ liệu được lưu trên Supabase PostgreSQL.
 
 **Project Documentation**
