@@ -1,4 +1,6 @@
 import bcrypt from "bcryptjs";
+import express from "express";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import {
   calculateReturnFine,
@@ -24,6 +26,80 @@ import { getThamSo, getBooksWithStatus, sendZodError } from "../../shared/route-
 import { asyncHandler, createAsyncRouter } from "../../database/postgres";
 
 export const router = createAsyncRouter();
+
+router.post(
+  "/admin/book-covers",
+  requireAuth,
+  requireRole("ADMIN", "HEAD_LIBRARIAN", "CATALOGER"),
+  express.raw({
+    type: () => true,
+    limit: "8mb",
+  }),
+  asyncHandler(async (req, res) => {
+    const supabaseUrl = process.env.SUPABASE_URL?.trim().replace(/\/+$/, "");
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+    const bucket = process.env.SUPABASE_STORAGE_BUCKET?.trim() || "book-covers";
+
+    if (!supabaseUrl || !serviceKey) {
+      res.status(503).json({
+        error: "Book cover storage is not configured on the server.",
+      });
+      return;
+    }
+
+    if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+      res.status(400).json({ error: "An image file is required." });
+      return;
+    }
+
+    const contentType = req.headers["content-type"];
+    if (
+      contentType !== "image/jpeg" &&
+      contentType !== "image/png" &&
+      contentType !== "image/webp" &&
+      contentType !== "image/gif"
+    ) {
+      res.status(415).json({ error: "Only JPEG, PNG, WebP, and GIF images are supported." });
+      return;
+    }
+
+    const extensionByType: Record<string, string> = {
+      "image/jpeg": "jpg",
+      "image/png": "png",
+      "image/webp": "webp",
+      "image/gif": "gif",
+    };
+    const objectPath = `covers/${randomUUID()}.${extensionByType[contentType]}`;
+    const bucketPath = encodeURIComponent(bucket);
+    const objectPathEncoded = objectPath
+      .split("/")
+      .map(encodeURIComponent)
+      .join("/");
+    const uploadUrl = `${supabaseUrl}/storage/v1/object/${bucketPath}/${objectPathEncoded}`;
+    const response = await fetch(uploadUrl, {
+      method: "POST",
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+        "Content-Type": contentType,
+        "x-upsert": "false",
+      },
+      body: Uint8Array.from(req.body),
+    });
+
+    if (!response.ok) {
+      const detail = await response.text();
+      console.error("Supabase Storage upload failed:", response.status, detail);
+      res.status(502).json({ error: "Supabase Storage could not save the image." });
+      return;
+    }
+
+    res.status(201).json({
+      storageUrl: `${supabaseUrl}/storage/v1/object/public/${bucketPath}/${objectPathEncoded}`,
+    });
+  }),
+);
+
 /* ===========================
  * PUBLIC OPAC CATALOG SEARCH (GUEST)
  * =========================== */

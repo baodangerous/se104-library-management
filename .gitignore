@@ -2,6 +2,7 @@
 build/
 dist/
 frontend/dist/
+frontend/dist-admin/
 coverage/
 .DS_Store
 *.log

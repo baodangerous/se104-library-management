@@ -1,8 +1,8 @@
-﻿import { portalService } from './portalService';
-import type { Sach, TacGia, ThamSo, TheLoai } from '../types/library';
-import type { NgonNguSach, NguonTaiLieu } from '../types/portal';
-import { apiRequest, getAuthToken } from './apiClient';
-import { matchesVietnameseSearch } from './rules/searchUtils';
+﻿import { portalService } from "./portalService";
+import type { Sach, TacGia, ThamSo, TheLoai } from "../types/library";
+import type { NgonNguSach, NguonTaiLieu } from "../types/portal";
+import { apiRequest, getAuthToken } from "./apiClient";
+import { matchesVietnameseSearch } from "./rules/searchUtils";
 
 export interface BookInput {
   TenSach: string;
@@ -18,7 +18,9 @@ export interface BookInput {
   ChuDe?: string;
   NoiBat?: boolean;
   MaKeSach?: string;
+  bookShelfId?: string;
   MoTa?: string;
+  AnhBia?: string;
 }
 
 export interface BookSearchFilters {
@@ -33,7 +35,10 @@ export interface BookSearchFilters {
   hideBorrowerName?: boolean;
 }
 
-function applyClientFilters(books: Sach[], filters?: BookSearchFilters): Sach[] {
+function applyClientFilters(
+  books: Sach[],
+  filters?: BookSearchFilters,
+): Sach[] {
   let rows = books.map((b) => ({
     ...b,
     TenNganh: b.TenNganh || portalService.getMajorName(b.MaNganh),
@@ -49,25 +54,25 @@ function applyClientFilters(books: Sach[], filters?: BookSearchFilters): Sach[] 
         b.MaNganh,
         b.MoTa,
         ...b.TacGiaList,
-      ])
+      ]),
     );
   }
-  if (filters?.maTheLoai && filters.maTheLoai !== 'ALL') {
+  if (filters?.maTheLoai && filters.maTheLoai !== "ALL") {
     rows = rows.filter((b) => b.MaTheLoai === filters.maTheLoai);
   }
-  if (filters?.maNganh && filters.maNganh !== 'ALL') {
+  if (filters?.maNganh && filters.maNganh !== "ALL") {
     rows = rows.filter((b) => b.MaNganh === filters.maNganh);
   }
-  if (filters?.nguon && filters.nguon !== 'ALL') {
+  if (filters?.nguon && filters.nguon !== "ALL") {
     rows = rows.filter((b) => b.NguonTaiLieu === filters.nguon);
   }
-  if (filters?.ngonNgu && filters.ngonNgu !== 'ALL') {
+  if (filters?.ngonNgu && filters.ngonNgu !== "ALL") {
     rows = rows.filter((b) => b.NgonNgu === filters.ngonNgu);
   }
-  if (filters?.tinhTrang && filters.tinhTrang !== 'ALL') {
+  if (filters?.tinhTrang && filters.tinhTrang !== "ALL") {
     rows = rows.filter((b) => b.TinhTrang === filters.tinhTrang);
   }
-  if (filters?.chuDe && filters.chuDe !== 'ALL') {
+  if (filters?.chuDe && filters.chuDe !== "ALL") {
     rows = rows.filter((b) => b.ChuDe === filters.chuDe);
   }
   if (filters?.noiBat) {
@@ -79,74 +84,95 @@ function applyClientFilters(books: Sach[], filters?: BookSearchFilters): Sach[] 
 export const bookService = {
   async list(filters?: BookSearchFilters): Promise<Sach[]> {
     const endpoint =
-      !filters?.hideBorrowerName && getAuthToken() ? '/sach' : '/public/sach';
+      !filters?.hideBorrowerName && getAuthToken() ? "/sach" : "/public/sach";
     const raw = await apiRequest<Sach[]>(endpoint);
     return applyClientFilters(raw, filters);
   },
 
   async listPublic(filters?: BookSearchFilters): Promise<Sach[]> {
-    const raw = await apiRequest<Sach[]>('/public/sach');
+    const raw = await apiRequest<Sach[]>("/public/sach");
     return applyClientFilters(raw, { ...filters, hideBorrowerName: true });
   },
 
   async listCategories(): Promise<TheLoai[]> {
-    return apiRequest<TheLoai[]>('/public/theloai');
+    return apiRequest<TheLoai[]>("/public/theloai");
   },
 
   async listPublicCategories(): Promise<TheLoai[]> {
-    return apiRequest<TheLoai[]>('/public/theloai');
+    return apiRequest<TheLoai[]>("/public/theloai");
   },
 
   async getParams(): Promise<ThamSo> {
-    return apiRequest<ThamSo>('/thamso');
+    return apiRequest<ThamSo>("/thamso");
   },
 
   async getPublicParams(): Promise<ThamSo> {
-    return apiRequest<ThamSo>('/public/thamso');
+    return apiRequest<ThamSo>("/public/thamso");
   },
 
   async create(payload: BookInput): Promise<Sach> {
-    return apiRequest<Sach>('/sach', {
-      method: 'POST',
+    return apiRequest<Sach>("/sach", {
+      method: "POST",
       body: JSON.stringify(payload),
     });
   },
 
+  async uploadCover(file: File): Promise<string> {
+    const result = await apiRequest<{ storageUrl: string }>(
+      "/admin/book-covers",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": file.type,
+        },
+        body: file,
+      },
+    );
+    return result.storageUrl;
+  },
+
   async update(maSach: string, payload: BookInput): Promise<Sach> {
     return apiRequest<Sach>(`/sach/${encodeURIComponent(maSach)}`, {
-      method: 'PUT',
+      method: "PUT",
       body: JSON.stringify(payload),
     });
   },
 
   async remove(maSach: string): Promise<{ success: boolean }> {
-    return apiRequest<{ success: boolean }>(`/sach/${encodeURIComponent(maSach)}`, {
-      method: 'DELETE',
-    });
+    return apiRequest<{ success: boolean }>(
+      `/sach/${encodeURIComponent(maSach)}`,
+      {
+        method: "DELETE",
+      },
+    );
   },
 
   async listAuthors(): Promise<(TacGia & { SoLuongSach?: number })[]> {
-    return apiRequest<(TacGia & { SoLuongSach?: number })[]>('/tacgia');
+    return apiRequest<(TacGia & { SoLuongSach?: number })[]>("/tacgia");
   },
 
-  async createAuthor(TenTacGia: string): Promise<TacGia & { SoLuongSach?: number }> {
-    return apiRequest<TacGia & { SoLuongSach?: number }>('/tacgia', {
-      method: 'POST',
+  async createAuthor(
+    TenTacGia: string,
+  ): Promise<TacGia & { SoLuongSach?: number }> {
+    return apiRequest<TacGia & { SoLuongSach?: number }>("/tacgia", {
+      method: "POST",
       body: JSON.stringify({ TenTacGia }),
     });
   },
 
-  async updateAuthor(id: number, TenTacGia: string): Promise<TacGia & { SoLuongSach?: number }> {
+  async updateAuthor(
+    id: number,
+    TenTacGia: string,
+  ): Promise<TacGia & { SoLuongSach?: number }> {
     return apiRequest<TacGia & { SoLuongSach?: number }>(`/tacgia/${id}`, {
-      method: 'PUT',
+      method: "PUT",
       body: JSON.stringify({ TenTacGia }),
     });
   },
 
   async removeAuthor(id: number): Promise<{ success: boolean }> {
     return apiRequest<{ success: boolean }>(`/tacgia/${id}`, {
-      method: 'DELETE',
+      method: "DELETE",
     });
   },
 };
-

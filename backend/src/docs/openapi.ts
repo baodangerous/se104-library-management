@@ -16,6 +16,11 @@ type OpenApiOperation = {
   description: string;
   operationId: string;
   security?: { bearerAuth: string[] }[];
+  requestBody?: {
+    description: string;
+    required: boolean;
+    content: Record<string, { schema: { type: string; format?: string } }>;
+  };
   parameters?: {
     name: string;
     in: "path" | "query";
@@ -95,6 +100,22 @@ for (const line of catalog.split(/\r?\n/)) {
     description,
     operationId,
     ...(!/công khai/i.test(access) && { security: [{ bearerAuth: [] }] }),
+    ...(method === "post" && rawPath === "/api/v1/admin/book-covers"
+      ? {
+          requestBody: {
+            description: "Gửi nội dung ảnh bìa dạng nhị phân; giới hạn 8 MB mỗi ảnh.",
+            required: true,
+            content: Object.fromEntries(
+              ["image/jpeg", "image/png", "image/webp", "image/gif"].map(
+                (contentType) => [
+                  contentType,
+                  { schema: { type: "string", format: "binary" } },
+                ],
+              ),
+            ),
+          },
+        }
+      : {}),
     ...(parameters.length > 0 && { parameters }),
     responses: {
       "200": { description: "Request completed successfully." },

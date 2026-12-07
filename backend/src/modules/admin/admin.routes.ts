@@ -407,22 +407,14 @@ router.delete(
 router.get(
   "/taikhoan",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN"),
-  async (req: AuthenticatedRequest, res) => {
-    const isHead = req.user!.VaiTro === "HEAD_LIBRARIAN";
-    const rows = isHead
-      ? await db
-          .prepare(
-            `SELECT MaTaiKhoan, TenDangNhap, HoTen, VaiTro, MaDocGia, TrangThai, NgayTao
-           FROM TAIKHOAN WHERE VaiTro IN ('LIBRARIAN', 'READER') ORDER BY MaTaiKhoan ASC`,
-          )
-          .all()
-      : await db
-          .prepare(
-            `SELECT MaTaiKhoan, TenDangNhap, HoTen, VaiTro, MaDocGia, TrangThai, NgayTao
-           FROM TAIKHOAN ORDER BY MaTaiKhoan ASC`,
-          )
-          .all();
+  requireRole("ADMIN"),
+  async (_req: AuthenticatedRequest, res) => {
+    const rows = await db
+      .prepare(
+        `SELECT MaTaiKhoan, TenDangNhap, HoTen, VaiTro, MaDocGia, TrangThai, NgayTao
+         FROM TAIKHOAN ORDER BY MaTaiKhoan ASC`,
+      )
+      .all();
     res.json(rows);
   },
 );
@@ -444,22 +436,12 @@ const createAccountSchema = z.object({
 router.post(
   "/taikhoan",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN"),
+  requireRole("ADMIN"),
   async (req: AuthenticatedRequest, res) => {
     const parsed = createAccountSchema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);
 
     const d = parsed.data;
-    if (
-      req.user!.VaiTro === "HEAD_LIBRARIAN" &&
-      !["LIBRARIAN", "CATALOGER", "READER"].includes(d.VaiTro)
-    ) {
-      res.status(403).json({
-        error:
-          "Phụ trách thư viện chỉ được phép tạo tài khoản Chuyên viên thư viện, Biên mục hoặc Độc giả.",
-      });
-      return;
-    }
     const exists = await db
       .prepare("SELECT 1 FROM TAIKHOAN WHERE LOWER(TenDangNhap) = LOWER(?)")
       .get(d.TenDangNhap);
@@ -521,7 +503,7 @@ const updateAccountSchema = z.object({
 router.put(
   "/taikhoan/:id",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN"),
+  requireRole("ADMIN"),
   async (req: AuthenticatedRequest, res) => {
     const id = Number(req.params.id);
     const existing = await db
@@ -535,26 +517,6 @@ router.put(
     const parsed = updateAccountSchema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);
     const d = parsed.data;
-
-    if (req.user!.VaiTro === "HEAD_LIBRARIAN") {
-      if (!["LIBRARIAN", "CATALOGER", "READER"].includes(existing.VaiTro)) {
-        res.status(403).json({
-          error:
-            "Phụ trách thư viện không được chỉnh sửa tài khoản Quản trị viên hoặc Phụ trách khác.",
-        });
-        return;
-      }
-      if (
-        d.VaiTro &&
-        !["LIBRARIAN", "CATALOGER", "READER"].includes(d.VaiTro)
-      ) {
-        res.status(403).json({
-          error:
-            "Phụ trách thư viện chỉ được phân quyền Chuyên viên thư viện, Biên mục hoặc Độc giả.",
-        });
-        return;
-      }
-    }
 
     if (id === req.user!.MaTaiKhoan && d.TrangThai === "LOCKED") {
       res
@@ -615,7 +577,7 @@ router.put(
 router.delete(
   "/taikhoan/:id",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN"),
+  requireRole("ADMIN"),
   async (req: AuthenticatedRequest, res) => {
     const id = Number(req.params.id);
     if (id === req.user!.MaTaiKhoan) {
@@ -631,17 +593,6 @@ router.delete(
       res.status(404).json({ error: "Không tìm thấy tài khoản." });
       return;
     }
-    if (
-      req.user!.VaiTro === "HEAD_LIBRARIAN" &&
-      !["LIBRARIAN", "CATALOGER", "READER"].includes(existing.VaiTro)
-    ) {
-      res.status(403).json({
-        error:
-          "Phụ trách thư viện chỉ được xóa tài khoản Chuyên viên thư viện, Biên mục hoặc Độc giả.",
-      });
-      return;
-    }
-
     await db.prepare("DELETE FROM TAIKHOAN WHERE MaTaiKhoan = ?").run(id);
     await writeAuditLog({
       MaTaiKhoan: req.user!.MaTaiKhoan,

@@ -74,6 +74,7 @@ Chú thích tiếng Việt chỉ dùng trong source/docs giải thích; không x
 | --- | --- | --- | --- |
 | GET | `/api/v1/books` | Đăng nhập | Tra cứu danh mục sách trong workspace |
 | POST | `/api/v1/books` | Nhân viên có quyền catalog | Tạo sách/tài liệu |
+| POST | `/api/v1/admin/book-covers` | `ADMIN`, `HEAD_LIBRARIAN`, `CATALOGER` | Tải ảnh bìa lên Supabase Storage; gửi nội dung ảnh nhị phân với `Content-Type` là MIME ảnh được hỗ trợ |
 | PUT | `/api/v1/books/:bookId` | Nhân viên có quyền catalog | Cập nhật thông tin sách |
 | DELETE | `/api/v1/books/:bookId` | Nhân viên có quyền catalog | Xóa sách nếu không bị ràng buộc nghiệp vụ |
 | GET | `/api/v1/categories` | Đăng nhập | Danh sách thể loại quản trị |
@@ -133,10 +134,10 @@ Các thao tác lập phiếu mượn/trả/thu tiền có kiểm tra dữ liệu
 
 | Method | Endpoint | Truy cập | Mô tả |
 | --- | --- | --- | --- |
-| GET | `/api/v1/accounts` | `ADMIN`, `HEAD_LIBRARIAN` theo phạm vi được phép | Danh sách tài khoản |
-| POST | `/api/v1/accounts` | Admin/quản lý được cấp quyền | Tạo tài khoản |
-| PUT | `/api/v1/accounts/:id` | Admin/quản lý được cấp quyền | Cập nhật/khóa tài khoản theo payload hỗ trợ |
-| DELETE | `/api/v1/accounts/:id` | Admin/quản lý được cấp quyền | Xóa tài khoản theo ràng buộc |
+| GET | `/api/v1/accounts` | `ADMIN` | Danh sách tài khoản |
+| POST | `/api/v1/accounts` | `ADMIN` | Tạo tài khoản nhân viên hoặc độc giả |
+| PUT | `/api/v1/accounts/:id` | `ADMIN` | Cập nhật/khóa tài khoản theo payload hỗ trợ |
+| DELETE | `/api/v1/accounts/:id` | `ADMIN` | Xóa tài khoản theo ràng buộc |
 | GET | `/api/v1/ops/permissions/matrix` | `ADMIN`, `HEAD_LIBRARIAN` | Xem quyền, phân quyền vai trò, phạm vi chi nhánh |
 | PUT | `/api/v1/ops/permissions/role` | `ADMIN` | Bật/tắt một quyền cho vai trò |
 | PUT | `/api/v1/ops/permissions/branch-scope` | `ADMIN`, `HEAD_LIBRARIAN` | Bật/tắt phạm vi chi nhánh cho tài khoản |

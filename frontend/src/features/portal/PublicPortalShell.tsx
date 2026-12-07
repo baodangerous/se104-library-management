@@ -58,21 +58,11 @@ export function PublicPortalShell({
   const [loginOpen, setLoginOpen] = React.useState(false);
   const [feedbackOpen, setFeedbackOpen] = React.useState(false);
   const [paletteOpen, setPaletteOpen] = React.useState(false);
-
   const loadCatalog = React.useCallback(async () => {
-    try {
-      const [b, c] = await Promise.all([
-        bookService.listPublic(),
-        bookService.listPublicCategories(),
-      ]);
-      setBooks(b);
-      setCategories(c);
-    } catch {
-      setBooks([]);
-      setCategories([]);
-    }
+    const [b, c] = await Promise.all([bookService.listPublic(), bookService.listPublicCategories()]);
+    setBooks(b);
+    setCategories(c);
   }, []);
-
   React.useEffect(() => {
     loadCatalog();
   }, [loadCatalog, activeTab]);
@@ -142,4 +132,109 @@ export function PublicPortalShell({
         <div
           className="absolute top-1/3 -left-36 w-[420px] h-[420px] rounded-full opacity-40 blur-3xl"
           style={{
-            background: 'radial-gradient(circle, rgba(
+            background: 'radial-gradient(circle, rgba(14,165,233,0.14), transparent 70%)',
+          }}
+        />
+        <div
+          className="absolute bottom-10 -right-32 w-[460px] h-[460px] rounded-full opacity-40 blur-3xl"
+          style={{
+            background: 'radial-gradient(circle, rgba(99,102,241,0.12), transparent 70%)',
+          }}
+        />
+        <div
+          className="absolute inset-0 opacity-30"
+          style={{
+            backgroundImage: 'radial-gradient(#94a3b8 0.85px, transparent 0.85px)',
+            backgroundSize: '26px 26px',
+          }}
+        />
+      </div>
+
+      <PortalHeader
+        activeTab={activeTab}
+        onSelectTab={handleSelectTab}
+        user={user}
+        onOpenLogin={() => setLoginOpen(true)}
+        onOpenFeedback={() => setFeedbackOpen(true)}
+        onEnterWorkspace={onEnterWorkspace}
+        onLogout={onLogout}
+      />
+
+      <main className="relative z-10 flex-1 max-w-[1280px] w-full mx-auto px-4 sm:px-6 py-7">
+        {activeTab === 'home' ? (
+          <PortalHomePage
+            books={books}
+            categories={categories}
+            onHeroSearch={handleHeroSearch}
+            onSelectBook={setSelectedBook}
+            onSelectTheme={handleSelectTheme}
+            onNavigateTab={handleSelectTab}
+          />
+        ) : null}
+        {activeTab === 'catalog' ? (
+          <CatalogSearchPage
+            categories={categories}
+            filters={catalogFilters}
+            onChangeFilters={setCatalogFilters}
+            onSelectBook={setSelectedBook}
+          />
+        ) : null}
+        {activeTab === 'majors' ? (
+          <MajorsCatalogPage
+            books={books}
+            onSelectBook={setSelectedBook}
+            onExploreMajorInMap={handleExploreMajorInMap}
+          />
+        ) : null}
+        {activeTab === 'knowledge-map' ? (
+          <KnowledgeMapView
+            initialMajor={mapFocusMajor}
+            initialBookId={mapFocusBookId}
+            onOpenBookDetail={setSelectedBook}
+          />
+        ) : null}
+        {activeTab === 'services' ? <ServicesPage user={user} /> : null}
+        {activeTab === 'about' ? <AboutPage books={books} /> : null}
+      </main>
+
+      <PortalFooter onSelectTab={handleSelectTab} />
+
+      <BookDetailDrawer
+        book={selectedBook}
+        user={user}
+        onClose={() => openBookWithHash(null)}
+        onOpenKnowledgeMap={handleOpenBookInMap}
+        onRequireLogin={() => {
+          openBookWithHash(null);
+          setLoginOpen(true);
+        }}
+      />
+
+      <CommandPaletteModal
+        open={paletteOpen}
+        onOpenChange={setPaletteOpen}
+        books={books}
+        onSelectBook={(b) => openBookWithHash(b)}
+        onSelectTab={handleSelectTab}
+      />
+
+      <LoginModal
+        open={loginOpen}
+        onOpenChange={setLoginOpen}
+        onLoginSuccess={onLoginSuccess}
+      />
+
+      <ContactFeedbackModal
+        open={feedbackOpen}
+        user={user}
+        onOpenChange={setFeedbackOpen}
+      />
+
+      <UitLibBotWidget
+        onInspectBook={setSelectedBook}
+        onOpenKnowledgeMap={handleOpenBookInMap}
+        onExecuteAction={handleChatAction}
+      />
+    </div>
+  );
+}

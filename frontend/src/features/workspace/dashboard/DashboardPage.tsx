@@ -93,17 +93,13 @@ export function DashboardPage({
 }) {
   const [data, setData] = React.useState<DashboardSummary | null>(null);
   const [loading, setLoading] = React.useState(true);
-  const [error, setError] = React.useState<string | null>(null);
 
   const loadSummary = React.useCallback(async () => {
     setLoading(true);
-    setError(null);
     try {
       setData(await circulationService.getDashboardSummary());
     } catch (err: any) {
-      const msg = err?.message || 'Không thể tải dữ liệu tổng quan.';
-      setError(msg);
-      toast.error(msg);
+      toast.error(err?.message || 'Không thể tải dữ liệu tổng quan.');
     } finally {
       setLoading(false);
     }
@@ -130,34 +126,12 @@ export function DashboardPage({
     );
   }
 
-  if (!data) {
-    return (
-      <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center space-y-4 shadow-xs">
-        <div className="mx-auto w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center">
-          <RefreshCw className="w-5 h-5" />
-        </div>
-        <div className="space-y-1">
-          <h3 className="text-base font-semibold text-slate-900">
-            Chưa thể tải dữ liệu tổng quan
-          </h3>
-          <p className="text-sm text-slate-500 max-w-md mx-auto">
-            {error || 'Máy chủ chưa phản hồi hoặc kết nối bị gián đoạn.'}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={loadSummary}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0054A6] hover:bg-[#004282] text-white text-sm font-medium transition-colors cursor-pointer"
-        >
-          <RefreshCw className="w-4 h-4" />
-          Thử tải lại
-        </button>
-      </div>
-    );
-  }
+  if (!data) return null;
 
   const roleKey: Exclude<UserRole, 'READER'> =
-    user?.VaiTro && user.VaiTro !== 'READER' ? user.VaiTro : 'LIBRARIAN';
+    user?.VaiTro === 'ADMIN' || user?.VaiTro === 'HEAD_LIBRARIAN'
+      ? user.VaiTro
+      : 'LIBRARIAN';
   const banner = ROLE_BANNERS[roleKey];
 
   return (
@@ -214,3 +188,18 @@ export function DashboardPage({
                     ? 'flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-white text-[#0054A6] font-semibold text-xs shadow-sm hover:bg-sky-50 transition-colors cursor-pointer'
                     : 'flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-white/12 hover:bg-white/22 border border-white/20 text-white font-medium text-xs backdrop-blur-xs transition-colors cursor-pointer'
                 }
+              >
+                <Icon className={`w-4 h-4 shrink-0 ${primary ? 'text-[#0054A6]' : 'text-cyan-300'}`} />
+                <span className="truncate">{label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <KpiGrid data={data} />
+      <DashboardCharts data={data} />
+      <RecentActivitySection data={data} onNavigate={onNavigate} />
+    </div>
+  );
+}

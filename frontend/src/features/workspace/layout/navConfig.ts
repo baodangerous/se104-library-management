@@ -10,6 +10,7 @@ import {
   CreditCard,
   DatabaseBackup,
   DoorOpen,
+  FileUp,
   GraduationCap,
   History,
   LayoutDashboard,
@@ -40,6 +41,7 @@ export type NavPageId =
   | 'accounts'
   | 'audit'
   | 'backup'
+  | 'data-import'
   | 'reader-portal'
   | 'reader-services'
   | 'reader-majors'
@@ -105,6 +107,13 @@ export const NAV_ITEMS: NavItem[] = [
     section: 'Học liệu & Độc giả',
     roles: ['ADMIN', 'HEAD_LIBRARIAN', 'LIBRARIAN', 'CATALOGER', 'READER'],
     icon: BookCopy,
+  },
+  {
+    id: 'data-import',
+    label: 'Nhập dữ liệu & ảnh',
+    section: 'Quản trị hệ thống',
+    roles: ['ADMIN', 'HEAD_LIBRARIAN', 'CATALOGER'],
+    icon: FileUp,
   },
   {
     id: 'knowledge-map',
@@ -194,7 +203,7 @@ export const NAV_ITEMS: NavItem[] = [
     id: 'accounts',
     label: 'Tài khoản & Phân quyền',
     section: 'Quản trị hệ thống',
-    roles: ['ADMIN', 'HEAD_LIBRARIAN'],
+    roles: ['ADMIN'],
     icon: UserCircle2,
   },
   {

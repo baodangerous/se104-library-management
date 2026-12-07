@@ -12,6 +12,7 @@ import { ServicesPage } from '../portal/ServicesPage';
 import { AccountsPage } from './admin/AccountsPage';
 import { AuditLogPage } from './admin/AuditLogPage';
 import { BackupPage } from './admin/BackupPage';
+import { DataImportPage } from './admin/DataImportPage';
 import { NewsManagePage } from './admin/NewsManagePage';
 import { ServiceRequestsManagePage } from './admin/ServiceRequestsManagePage';
 import { AcquisitionsPage } from './acquisitions/AcquisitionsPage';
@@ -147,6 +148,8 @@ export function WorkspaceApp({
         return <AuditLogPage />;
       case 'backup':
         return <BackupPage />;
+      case 'data-import':
+        return <DataImportPage />;
       case 'reader-portal':
         return (
           <ReaderPortalPage
