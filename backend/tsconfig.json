@@ -4,6 +4,6 @@
     "types": ["node"],
     "noEmit": true
   },
-  "include": ["./server.ts", "./server/**/*.ts", "../shared/**/*.ts"],
+  "include": ["./src/**/*.ts", "../shared/**/*.ts"],
   "exclude": ["../node_modules", "../frontend/dist"]
 }

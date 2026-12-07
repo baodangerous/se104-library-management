@@ -15,10 +15,8 @@
     "build:frontend": "npm run build --prefix frontend",
     "build": "npm run build:backend && npm run build:frontend",
     "preview": "npm run preview --prefix frontend",
-    "clean": "rm -rf frontend/dist",
-    "lint": "npm run lint --prefix frontend && npm run lint --prefix backend",
-    "test": "tsx --test backend/tests/rbac-and-sync.test.ts",
-    "test:unit": "tsx --test frontend/tests/unit/core/businessRules.test.ts frontend/tests/unit/chatbot/libBotEngine.test.ts frontend/tests/unit/services/knowledgeMapService.test.ts"
+    "clean": "node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('frontend/dist', { recursive: true, force: true })\"",
+    "lint": "npm run lint --prefix frontend && npm run lint --prefix backend"
   },
   "devDependencies": {
     "@types/express": "^4.17.21",

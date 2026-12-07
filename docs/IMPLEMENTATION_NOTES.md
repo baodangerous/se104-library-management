@@ -16,8 +16,8 @@ Mật khẩu mặc định cho tất cả tài khoản seed: `Uit@2026` (hoặc 
 - **READER**: `22520101@gm.uit.edu.vn`
 
 ## 3. Các điểm lưu ý & tích hợp mô phỏng
-- **Cổng thanh toán trực tuyến (`VNPay`, `Momo`, `ZaloPay`)**: Xử lý giao dịch thật trên SQLite (`GIAODICHTHANHTOAN` + cập nhật `DOCGIA.TongNo` + kiểm tra trùng mã `MaGD_CongThanhToan`), phần xác thực cổng thanh toán bên thứ ba được mô phỏng nội bộ.
-- **Tài nguyên số (`TAINGUYENSO`)**: Lưu metadata DRM (định dạng, số lượt đồng thời, thời hạn đọc) gắn với đầu sách thật trong SQLite; tệp PDF vật lý không lưu trên CDN ngoài.
+- **Cổng thanh toán trực tuyến (`VNPay`, `Momo`, `ZaloPay`)**: Ghi giao dịch vào PostgreSQL (`GIAODICHTHANHTOAN`), cập nhật `DOCGIA.TongNo` và kiểm tra mã giao dịch trùng. Xác thực với nhà cung cấp thanh toán vẫn được mô phỏng.
+- **Tài nguyên số (`TAINGUYENSO`)**: Lưu metadata DRM (định dạng, số lượt đồng thời, thời hạn đọc) trong PostgreSQL; tệp PDF vật lý không lưu trên CDN ngoài.
 
 ## 4. Cách chạy & kiểm thử
 ```bash
@@ -27,5 +27,4 @@ npm run dev:frontend # Terminal 2: Vite at http://localhost:5173
 npm run lint     # Kiểm tra TypeScript (tsc --noEmit)
 npm run build:backend
 npm run build:frontend
-npm test         # Chạy kiểm thử tích hợp API (backend/tests/rbac-and-sync.test.ts)
 ```

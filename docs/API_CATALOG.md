@@ -2,7 +2,7 @@
 
 Tài liệu này là bản đồ API phiên bản 1. Public contract dùng URL tiếng Anh theo kebab-case, field JSON camelCase và lỗi `{ "code": "...", "message": "..." }` bằng tiếng Anh. Ví dụ: `GET /api/v1/public/books`. Các route triển khai nội bộ cũ được adapter chuyển đổi tại biên API; client chỉ nên gọi `/api/v1`.
 
-> Danh sách được đối chiếu với các router hiện có trong `backend/server/routes/`, `backend/server/portalRoutes.ts` và `backend/server/chatbotRoute.ts`. Mục **Đề xuất** là API nên có nếu triển khai chức năng tương ứng, không đồng nghĩa endpoint đã tồn tại.
+> Danh sách được đối chiếu với các router hiện có trong `backend/src/modules/`. Mục **Đề xuất** là API nên có nếu triển khai chức năng tương ứng, không đồng nghĩa endpoint đã tồn tại.
 
 ## Quy ước chung
 
@@ -91,11 +91,11 @@ Chú thích tiếng Việt chỉ dùng trong source/docs giải thích; không x
 
 | Method | Endpoint | Truy cập | Mô tả |
 | --- | --- | --- | --- |
-| GET | `/api/v1/loaidocgia` | Đăng nhập | Danh sách loại độc giả |
-| GET | `/api/v1/docgia?q=&loai=` | Nhân viên thư viện | Tra cứu độc giả; lọc theo từ khóa/loại |
-| POST | `/api/v1/docgia` | Nhân viên thư viện | Lập hồ sơ độc giả và thông tin thẻ theo quy định hiện hành |
-| PUT | `/api/v1/docgia/:id` | Nhân viên thư viện | Cập nhật hồ sơ độc giả |
-| DELETE | `/api/v1/docgia/:id` | Nhân viên được cấp quyền | Xóa độc giả nếu không có dữ liệu giao dịch ràng buộc |
+| GET | `/api/v1/reader-types` | Đăng nhập | Danh sách loại độc giả |
+| GET | `/api/v1/readers?q=&readerType=` | Nhân viên thư viện | Tra cứu độc giả; lọc theo từ khóa/loại |
+| POST | `/api/v1/readers` | Nhân viên thư viện | Lập hồ sơ độc giả và thông tin thẻ theo quy định hiện hành |
+| PUT | `/api/v1/readers/:id` | Nhân viên thư viện | Cập nhật hồ sơ độc giả |
+| DELETE | `/api/v1/readers/:id` | Nhân viên được cấp quyền | Xóa độc giả nếu không có dữ liệu giao dịch ràng buộc |
 | GET | `/api/v1/ops/cards/:readerId` | Đăng nhập có quyền phù hợp | Tra cứu thẻ của độc giả |
 | POST | `/api/v1/ops/cards/:readerId/renew` | Theo permission của route | Gia hạn/cấp lại thẻ theo luồng hiện có |
 | GET | `/api/v1/reader/profile` | `READER` | Hồ sơ, lịch sử mượn, phiếu thu và tham số; chỉ phạm vi độc giả đăng nhập |
@@ -104,17 +104,17 @@ Chú thích tiếng Việt chỉ dùng trong source/docs giải thích; không x
 
 | Method | Endpoint | Truy cập | Mô tả |
 | --- | --- | --- | --- |
-| GET | `/api/v1/phieumuon` | Nhân viên thư viện | Danh sách phiếu mượn kèm chi tiết |
+| GET | `/api/v1/loans` | Nhân viên thư viện | Danh sách phiếu mượn kèm chi tiết |
 | POST | `/api/v1/loans` | Nhân viên thư viện | Lập phiếu mượn; body gồm `readerId`, `bookIds`, tùy chọn `loanDate` |
-| GET | `/api/v1/docgia/:id/dang-muon` | Nhân viên thư viện | Các chi tiết mượn chưa trả của độc giả |
-| GET | `/api/v1/phieutra` | Nhân viên thư viện | Danh sách phiếu trả kèm chi tiết và số ngày trễ |
+| GET | `/api/v1/readers/:id/active-loans` | Nhân viên thư viện | Các chi tiết mượn chưa trả của độc giả |
+| GET | `/api/v1/returns` | Nhân viên thư viện | Danh sách phiếu trả kèm chi tiết và số ngày trễ |
 | POST | `/api/v1/returns` | Nhân viên thư viện | Nhận trả; body gồm `readerId`, `loanDetailIds`, tùy chọn `returnDate` |
-| GET | `/api/v1/phieuthu` | Nhân viên thư viện | Lịch sử phiếu thu tiền phạt |
-| POST | `/api/v1/phieuthu` | Nhân viên thư viện | Thu tiền phạt; kiểm tra số thu không vượt công nợ và cập nhật trong transaction |
-| GET | `/api/v1/dattruoc` | Đăng nhập | Danh sách đặt trước theo phạm vi user |
-| POST | `/api/v1/dattruoc` | Đăng nhập | Đặt trước một sách |
-| PATCH | `/api/v1/dattruoc/:id/cancel` | Đăng nhập | Hủy đặt trước theo quyền sở hữu/kiểm tra backend |
-| POST | `/api/v1/phieumuon/renew` | Đăng nhập | Gia hạn chi tiết mượn theo điều kiện hiện hành |
+| GET | `/api/v1/fine-payments` | Nhân viên thư viện | Lịch sử phiếu thu tiền phạt |
+| POST | `/api/v1/fine-payments` | Nhân viên thư viện | Thu tiền phạt; kiểm tra số thu không vượt công nợ và cập nhật trong transaction |
+| GET | `/api/v1/reservations` | Đăng nhập | Danh sách đặt trước theo phạm vi user |
+| POST | `/api/v1/reservations` | Đăng nhập | Đặt trước một sách |
+| PATCH | `/api/v1/reservations/:id/cancel` | Đăng nhập | Hủy đặt trước theo quyền sở hữu/kiểm tra backend |
+| POST | `/api/v1/loans/renew` | Đăng nhập | Gia hạn chi tiết mượn theo điều kiện hiện hành |
 
 Các thao tác lập phiếu mượn/trả/thu tiền có kiểm tra dữ liệu nghiệp vụ ở backend. Khi tích hợp frontend, cần dùng response trả về để cập nhật giao diện; không tự suy luận giao dịch thành công chỉ từ thao tác gửi request.
 
@@ -123,26 +123,26 @@ Các thao tác lập phiếu mượn/trả/thu tiền có kiểm tra dữ liệu
 | Method | Endpoint | Truy cập | Mô tả |
 | --- | --- | --- | --- |
 | GET | `/api/v1/dashboard/summary` | Nhân viên thư viện | Dashboard số liệu tổng quan |
-| GET | `/api/v1/baocao/bm71?thang=MM&nam=YYYY` | Nhân viên thư viện | Lượt mượn theo thể loại và tỷ lệ |
-| GET | `/api/v1/baocao/bm72?ngay=YYYY-MM-DD` | Nhân viên thư viện | Danh sách sách quá hạn/chậm trả theo ngày báo cáo |
-| GET | `/api/v1/thamso` | Đăng nhập | Xem tham số quy định |
-| PUT | `/api/v1/thamso` | Admin/role được cấp quyền | Cập nhật tham số; lịch sử cấu hình được lưu theo module nghiệp vụ |
+| GET | `/api/v1/reports/bm71?month=MM&year=YYYY` | Nhân viên thư viện | Lượt mượn theo thể loại và tỷ lệ |
+| GET | `/api/v1/reports/bm72?date=YYYY-MM-DD` | Nhân viên thư viện | Danh sách sách quá hạn/chậm trả theo ngày báo cáo |
+| GET | `/api/v1/regulations` | Đăng nhập | Xem tham số quy định |
+| PUT | `/api/v1/regulations` | Admin/role được cấp quyền | Cập nhật tham số; lịch sử cấu hình được lưu theo module nghiệp vụ |
 | GET | `/api/v1/ops/regulations/history` | Nhân viên thư viện được cấp quyền | Xem lịch sử thay đổi cấu hình |
 
 ## 7. Tài khoản, phân quyền, nhật ký và sao lưu
 
 | Method | Endpoint | Truy cập | Mô tả |
 | --- | --- | --- | --- |
-| GET | `/api/v1/taikhoan` | `ADMIN`, `HEAD_LIBRARIAN` theo phạm vi được phép | Danh sách tài khoản |
-| POST | `/api/v1/taikhoan` | Admin/quản lý được cấp quyền | Tạo tài khoản |
-| PUT | `/api/v1/taikhoan/:id` | Admin/quản lý được cấp quyền | Cập nhật/khóa tài khoản theo payload hỗ trợ |
-| DELETE | `/api/v1/taikhoan/:id` | Admin/quản lý được cấp quyền | Xóa tài khoản theo ràng buộc |
+| GET | `/api/v1/accounts` | `ADMIN`, `HEAD_LIBRARIAN` theo phạm vi được phép | Danh sách tài khoản |
+| POST | `/api/v1/accounts` | Admin/quản lý được cấp quyền | Tạo tài khoản |
+| PUT | `/api/v1/accounts/:id` | Admin/quản lý được cấp quyền | Cập nhật/khóa tài khoản theo payload hỗ trợ |
+| DELETE | `/api/v1/accounts/:id` | Admin/quản lý được cấp quyền | Xóa tài khoản theo ràng buộc |
 | GET | `/api/v1/ops/permissions/matrix` | `ADMIN`, `HEAD_LIBRARIAN` | Xem quyền, phân quyền vai trò, phạm vi chi nhánh |
 | PUT | `/api/v1/ops/permissions/role` | `ADMIN` | Bật/tắt một quyền cho vai trò |
 | PUT | `/api/v1/ops/permissions/branch-scope` | `ADMIN`, `HEAD_LIBRARIAN` | Bật/tắt phạm vi chi nhánh cho tài khoản |
-| GET | `/api/v1/nhatky` | `ADMIN`, `HEAD_LIBRARIAN` | Tra cứu nhật ký thao tác |
-| GET | `/api/v1/hethong/backup` | `ADMIN` | Tải/tạo bản sao lưu theo implementation |
-| POST | `/api/v1/hethong/restore` | `ADMIN` | Khôi phục dữ liệu từ bản backup được cung cấp |
+| GET | `/api/v1/audit-logs` | `ADMIN`, `HEAD_LIBRARIAN` | Tra cứu nhật ký thao tác |
+| GET | `/api/v1/system/backup` | `ADMIN` | Xuất JSON một tập con 12 bảng nghiệp vụ; không thay thế backup PostgreSQL đầy đủ |
+| POST | `/api/v1/system/restore` | `ADMIN` | Khôi phục tập con dữ liệu từ JSON tương ứng; không thay thế khôi phục PostgreSQL đầy đủ |
 
 ## 8. Chi nhánh, bản sao, mua sắm và vận hành
 
@@ -202,7 +202,7 @@ Các mục sau phục vụ định hướng sản phẩm; không thấy endpoint
 | Cao | `GET /api/v1/payment/:id` | Tra cứu trạng thái giao dịch thanh toán từ backend |
 | Cao | `GET /api/v1/reader/loans` | API bạn đọc chỉ xem các khoản mượn của chính họ |
 | Cao | `GET /api/v1/reader/fines` | Xem nợ hiện tại và lịch sử phát sinh/thu phạt của chính mình |
-| Trung bình | `GET /api/v1/public/sach/:bookId` | Chi tiết một sách, thống nhất với endpoint tra cứu danh sách |
+| Trung bình | `GET /api/v1/public/books/:bookId` | Chi tiết một sách, thống nhất với endpoint tra cứu danh sách |
 | Trung bình | `POST /api/v1/auth/logout` hoặc cơ chế thu hồi token | Đăng xuất/thu hồi phiên có hiệu lực phía server nếu cần |
 | Trung bình | `GET /api/v1/reports/inventory` | Báo cáo tồn kho/bản sao theo chi nhánh và trạng thái |
 | Trung bình | `GET /api/v1/ops/audit-logs` với filter/pagination | Tìm kiếm nhật ký có phân trang, lọc actor/action/time |
@@ -238,12 +238,12 @@ Content-Type: application/json
 
 ## 12. Mã nguồn route tương ứng
 
-- `backend/server/routes/authRoutes.ts`: đăng nhập và tài khoản phiên.
-- `backend/server/routes/catalogRoutes.ts`: tra cứu, sách, thể loại, tác giả.
-- `backend/server/routes/readerRoutes.ts`: hồ sơ độc giả.
-- `backend/server/routes/circulationRoutes.ts`: mượn, trả, thu tiền, báo cáo.
-- `backend/server/routes/adminRoutes.ts`: quy định, tài khoản, nhật ký, backup và báo cáo quản trị.
-- `backend/server/routes/operationalRoutes.ts`: bản sao, thẻ, phân quyền và vận hành mở rộng.
-- `backend/server/routes/portalFeaturesRoutes.ts`: môn học, thông báo, tài nguyên số và tìm kiếm học thuật.
-- `backend/server/portalRoutes.ts`: portal, đặt trước, gia hạn và dashboard.
-- `backend/server/chatbotRoute.ts`: chatbot.
+- `backend/src/modules/auth/auth.routes.ts`: đăng nhập và tài khoản phiên.
+- `backend/src/modules/catalog/catalog.routes.ts`: tra cứu, sách, thể loại, tác giả.
+- `backend/src/modules/readers/readers.routes.ts`: hồ sơ độc giả.
+- `backend/src/modules/circulation/circulation.routes.ts`: mượn, trả, thu tiền, báo cáo.
+- `backend/src/modules/admin/admin.routes.ts`: quy định, tài khoản, nhật ký, backup và báo cáo quản trị.
+- `backend/src/modules/operations/operations.routes.ts`: bản sao, thẻ, phân quyền và vận hành mở rộng.
+- `backend/src/modules/portal/portal-features.routes.ts`: môn học, thông báo, tài nguyên số và tìm kiếm học thuật.
+- `backend/src/modules/portal/portal.routes.ts`: portal, đặt trước, gia hạn và dashboard.
+- `backend/src/modules/chatbot/chatbot.routes.ts`: chatbot.

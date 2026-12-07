@@ -1,4 +1,4 @@
-﻿# [Library Management System – Group 19]
+# [Library Management System – Group 19]
 
 **Thành viên:**
 
@@ -29,14 +29,17 @@ API public dùng tiếng Anh cho URL, JSON field và lỗi. Dùng prefix `/api/v
 ### Chạy FE và BE riêng
 
 ```bash
-# Trong backend/
+# Tại thư mục gốc, cài dependencies cho workspace
 npm install
-npm run dev
 
-# Trong frontend/
-npm install
-npm run dev
+# Terminal 1: chạy backend (đọc backend/.env)
+npm run dev:backend
+
+# Terminal 2: chạy frontend
+npm run dev:frontend
 ```
+
+Trước khi chạy backend local, copy `backend/.env.example` thành `backend/.env`, rồi điền connection string PostgreSQL của Supabase và `JWT_SECRET`. Không đưa `DATABASE_URL` vào frontend hoặc commit file `.env`.
 
 **Demo online:** [Sẽ được cập nhật]
 

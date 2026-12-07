@@ -3,9 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx server.ts",
+    "dev": "tsx src/index.ts",
     "build": "tsc --noEmit -p tsconfig.json",
-    "start": "tsx server.ts",
+    "start": "tsx src/index.ts",
     "lint": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {

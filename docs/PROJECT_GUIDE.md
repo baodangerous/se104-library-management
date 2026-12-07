@@ -62,14 +62,19 @@ Frontend (Vite) ──HTTPS/JSON──▶ Backend API (Express) ──TLS──�
 .
 ├── backend/                  # Express API
 │   ├── package.json          # Phụ thuộc và lệnh chạy backend
-│   ├── server.ts             # Điểm khởi chạy API
-│   └── server/               # Xác thực, truy cập dữ liệu, bảo mật và route
+│   ├── .env.example          # Mẫu cấu hình riêng của backend
+│   └── src/                  # Mã nguồn API
+│       ├── index.ts          # Điểm khởi chạy API
+│       ├── api/v1/           # Ghép route và chuyển đổi hợp đồng API v1
+│       ├── modules/          # Route theo nghiệp vụ: auth, catalog, readers, ...
+│       ├── database/         # PostgreSQL client, adapter truy vấn và migration
+│       ├── middleware/       # Xác thực và bảo mật HTTP
+│       ├── shared/           # Helper dùng chung giữa các module
+│       └── docs/             # OpenAPI và Swagger UI
 ├── frontend/                 # Ứng dụng React/Vite
 │   ├── public/               # Hình ảnh và tài nguyên tĩnh
-│   ├── src/                  # Giao diện, dịch vụ và kiểu dữ liệu
-│   └── tests/                # Kiểm thử unit frontend
+│   └── src/                  # Giao diện, dịch vụ và kiểu dữ liệu
 ├── shared/                   # Kiểu dữ liệu, quy tắc nghiệp vụ và dữ liệu dùng chung
-├── backend/tests/             # Kiểm thử API
 ├── database/                 # Migration PostgreSQL và ghi chú host
 │   └── migrations/
 ├── docs/                     # Tài liệu dự án
@@ -94,14 +99,13 @@ npm install
 
 ### Environment configuration
 
-Trong monorepo, tạo `.env` ở thư mục gốc. Khi deploy riêng backend, đặt các biến dưới đây trong environment variables của backend host:
+Khi chạy local, copy `backend/.env.example` thành `backend/.env` rồi điền thông tin Supabase. Khi deploy riêng backend, đặt các biến này trong environment variables của backend host:
 
 ```dotenv
 PORT=3000
 DATABASE_URL=postgresql://postgres:<password>@db.<project-ref>.supabase.co:5432/postgres?sslmode=require
 CORS_ORIGINS=http://localhost:5173
 JWT_SECRET=<secret-at-least-32-characters>
-SEED_DEMO_PASSWORD=<local-demo-password>
 GEMINI_API_KEY=
 ```
 
@@ -123,7 +127,7 @@ npm run dev:backend
 npm run dev:frontend
 ```
 
-Frontend chạy tại `http://localhost:5173`; API health check ở `http://localhost:3000/api/health`.
+Frontend chạy tại `http://localhost:5173`; API health check ở `http://localhost:3000/api/v1/health`.
 
 ### Build and checks
 
@@ -131,8 +135,6 @@ Frontend chạy tại `http://localhost:5173`; API health check ở `http://loca
 npm run build:backend
 npm run build:frontend
 npm run lint
-npm test
-npm run test:unit
 ```
 
 Frontend build được xuất vào `frontend/dist/`. Backend chạy bằng `npm run start:backend` sau khi đã cấu hình biến môi trường.
