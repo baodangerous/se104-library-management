@@ -27,6 +27,9 @@ export function ChatWindow({
 }: ChatWindowProps) {
   const [input, setInput] = React.useState('');
   const listRef = React.useRef<HTMLDivElement>(null);
+  const inputRef = React.useRef<HTMLInputElement>(null);
+
+  React.useEffect(() => { inputRef.current?.focus(); }, []);
 
   React.useEffect(() => {
     if (listRef.current) {
@@ -46,6 +49,7 @@ export function ChatWindow({
     <section
       role="dialog"
       aria-label="Trợ lý AI Thư viện UIT (UIT LibBot)"
+      onKeyDown={(event) => { if (event.key === 'Escape') onClose(); }}
       className="w-[calc(100vw-2rem)] sm:w-[400px] h-[560px] max-h-[calc(100vh-7rem)] rounded-2xl overflow-hidden flex flex-col border border-white/60 bg-white/92 backdrop-blur-xl shadow-2xl ring-1 ring-slate-900/10"
     >
       {/* Glassmorphic UIT Blue Header */}
@@ -89,15 +93,21 @@ export function ChatWindow({
       {/* Messages Area */}
       <div
         ref={listRef}
+        role="log"
+        aria-live="polite"
+        aria-relevant="additions"
+        aria-label="Nội dung hội thoại"
         className="flex-1 overflow-y-auto px-3.5 py-4 space-y-3.5 bg-gradient-to-b from-slate-50/85 to-white/75"
       >
-        {messages.map((msg) => (
+        {messages.map((msg, index) => (
           <ChatMessageItem
             key={msg.id}
             message={msg}
             onInspectBook={onInspectBook}
             onOpenKnowledgeMap={onOpenKnowledgeMap}
             onExecuteAction={onExecuteAction}
+            onSend={onSend}
+            thinking={thinking || index !== messages.length - 1}
           />
         ))}
 
@@ -136,7 +146,10 @@ export function ChatWindow({
         className="p-3 border-t border-slate-200 bg-white flex items-center gap-2 shrink-0"
       >
         <input
+          ref={inputRef}
           type="text"
+          aria-label="Câu hỏi cho chatbot"
+          maxLength={600}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="Hỏi tìm sách, quy định mượn, giờ mở cửa..."
@@ -151,6 +164,9 @@ export function ChatWindow({
           <Send className="w-4 h-4" />
         </button>
       </form>
+      <p className="px-3 pb-2 bg-white text-[10px] text-slate-500">
+        Tra cứu & hướng dẫn · Không thực hiện giao dịch · {input.length}/600
+      </p>
     </section>
   );
 }

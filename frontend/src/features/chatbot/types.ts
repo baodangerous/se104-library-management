@@ -1,13 +1,8 @@
-﻿import type { Sach } from '../../types/library';
-import type { PortalTabId } from '../../types/portal';
+import type { Sach } from '../../types/library';
+import type { ChatAction } from '../../../../shared/types/chatbot';
+export type { ChatAction } from '../../../../shared/types/chatbot';
 
 export type ChatRole = 'user' | 'assistant';
-
-export interface ChatAction {
-  label: string;
-  targetTab: PortalTabId;
-  majorFilter?: string;
-}
 
 export interface ChatMessage {
   id: string;
@@ -17,6 +12,9 @@ export interface ChatMessage {
   actions?: ChatAction[];
   timestamp: string;
   source?: 'ai' | 'local';
+  sources?: string[];
+  hasMore?: boolean;
+  retryQuery?: string;
 }
 
 export interface QuickPromptItem {
@@ -43,15 +41,7 @@ export const QUICK_PROMPTS: QuickPromptItem[] = [
   },
   {
     id: 'qp-hours',
-    label: 'Giờ mở cửa thư viện',
-    query: 'Giờ mở cửa thư viện và cách đặt phòng họp nhóm?',
+    label: 'Hướng dẫn đặt phòng',
+    query: 'Làm sao đặt phòng học nhóm?',
   },
 ];
-
-export interface LibBotReply {
-  text: string;
-  books: Sach[];
-  actions: ChatAction[];
-  intent: 'REGULATIONS' | 'AVAILABLE_BOOKS' | 'BOOK_SEARCH' | 'SERVICES' | 'HOURS' | 'GREETING';
-}
-
