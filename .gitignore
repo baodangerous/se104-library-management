@@ -4,6 +4,8 @@ dist/
 frontend/dist/
 frontend/dist-admin/
 coverage/
+playwright-report/
+test-results/
 .DS_Store
 *.log
 .env*

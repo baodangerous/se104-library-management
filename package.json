@@ -16,7 +16,11 @@
     "build": "npm run build:backend && npm run build:frontend",
     "preview": "npm run preview --prefix frontend",
     "clean": "node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('frontend/dist', { recursive: true, force: true })\"",
-    "lint": "npm run lint --prefix frontend && npm run lint --prefix backend"
+    "lint": "npm run lint --prefix frontend && npm run lint --prefix backend",
+    "dev:chatbot": "tsx backend/chatbotDemo.ts",
+    "check:chatbot": "tsc --noEmit -p tsconfig.chatbot.json",
+    "test:chatbot": "tsx --test tests/unit/chatbot/*.test.ts",
+    "test:chatbot:e2e": "playwright test -c playwright.chatbot.config.ts"
   },
   "devDependencies": {
     "@types/express": "^4.17.21",
@@ -24,7 +28,8 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "tsx": "^4.21.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "@playwright/test": "^1.65.2"
   },
   "optionalDependencies": {
     "@rolldown/binding-linux-x64-gnu": "1.3.4",

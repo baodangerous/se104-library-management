@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "strict": true, "types": ["node", "vite/client"] },
+  "include": [
+    "backend/src/modules/chatbot/**/*.ts",
+    "backend/chatbotDemo.ts",
+    "frontend/src/features/chatbot/**/*.ts",
+    "frontend/src/features/chatbot/**/*.tsx",
+    "shared/types/chatbot.ts",
+    "tests/unit/chatbot/**/*.ts",
+    "tests/e2e/chatbot.spec.ts",
+    "playwright.chatbot.config.ts"
+  ]
+}

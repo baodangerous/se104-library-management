@@ -10,6 +10,8 @@ interface ChatMessageItemProps {
   onInspectBook: (book: Sach) => void;
   onOpenKnowledgeMap: (book: Sach) => void;
   onExecuteAction: (action: ChatAction) => void;
+  onSend: (query: string) => void;
+  thinking: boolean;
 }
 
 function renderFormattedLine(line: string, lineIndex: number): React.ReactNode {
@@ -42,6 +44,8 @@ export function ChatMessageItem({
   onInspectBook,
   onOpenKnowledgeMap,
   onExecuteAction,
+  onSend,
+  thinking,
 }: ChatMessageItemProps) {
   const isUser = message.role === 'user';
 
@@ -96,6 +100,16 @@ export function ChatMessageItem({
           </div>
         ) : null}
 
+        {!isUser && message.sources?.length ? (
+          <p className="text-[10px] text-slate-500 px-1">Nguồn: {message.sources.join(' · ')}</p>
+        ) : null}
+        {!isUser && (message.hasMore || message.retryQuery) ? (
+          <button type="button" disabled={thinking}
+            onClick={() => onSend(message.retryQuery ?? 'Xem thêm')}
+            className="text-xs font-semibold text-[#0054A6] px-2 py-1 rounded border border-slate-200 disabled:opacity-50">
+            {message.retryQuery ? 'Thử lại câu hỏi' : 'Xem thêm sách'}
+          </button>
+        ) : null}
         <span className="text-[10px] text-slate-400 px-1">{message.timestamp}</span>
       </div>
     </div>

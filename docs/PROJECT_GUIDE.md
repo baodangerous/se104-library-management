@@ -107,9 +107,12 @@ DATABASE_URL=postgresql://postgres:<password>@db.<project-ref>.supabase.co:5432/
 CORS_ORIGINS=http://localhost:5173
 JWT_SECRET=<secret-at-least-32-characters>
 GEMINI_API_KEY=
+GEMINI_MODEL=gemini-3.5-flash-lite
+CHATBOT_AI_ENABLED=true
+CHATBOT_TIMEOUT_MS=8000
 ```
 
-`DATABASE_URL` trỏ đến PostgreSQL host; `JWT_SECRET` cần có ít nhất 32 ký tự. `CORS_ORIGINS` nhận danh sách origin frontend, phân tách bằng dấu phẩy. `GEMINI_API_KEY` là tùy chọn cho tích hợp chatbot. Không commit `.env` hoặc thông tin xác thực thật.
+`DATABASE_URL` trỏ đến PostgreSQL host; `JWT_SECRET` cần có ít nhất 32 ký tự. `CORS_ORIGINS` nhận danh sách origin frontend, phân tách bằng dấu phẩy. `GEMINI_API_KEY` là tùy chọn cho tích hợp chatbot. Thiếu key hoặc API lỗi sẽ dùng bộ xử lí theo quy tắc. Xem [hướng dẫn chatbot và demo độc lập](CHATBOT.md). Không commit `.env` hoặc thông tin xác thực thật.
 
 Áp dụng migration `database/migrations/20261128000000_initial_schema.sql` lên PostgreSQL host trước khi chạy backend.
 

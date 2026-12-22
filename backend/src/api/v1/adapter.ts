@@ -565,6 +565,13 @@ function fromEnglishQuery(value: unknown): unknown {
 const routeAdapter = Router();
 routeAdapter.use((req: Request, res: Response, next) => {
   // Chú thích: Chuẩn hóa lỗi phát sinh trước router, chẳng hạn lỗi CORS và giới hạn tốc độ.
+  // Chatbot retains its shared response contract, including Sach cards.
+  if (req.path.startsWith('/chatbot/')) {
+    res.setHeader('X-API-Version', '1');
+    res.setHeader('X-API-Contract', 'chatbot');
+    next();
+    return;
+  }
   const originalJson = res.json.bind(res);
   res.json = ((body: unknown) => {
     if (
@@ -602,6 +609,13 @@ routeAdapter.use((req: Request, res: Response, next) => {
       XacNhanMatKhau: req.body?.confirmPassword,
     };
 
+  // Chatbot retains its shared response contract, including Sach cards.
+  if (req.path.startsWith('/chatbot/')) {
+    res.setHeader('X-API-Version', '1');
+    res.setHeader('X-API-Contract', 'chatbot');
+    next();
+    return;
+  }
   const originalJson = res.json.bind(res);
   res.json = ((body: unknown) => {
     if (

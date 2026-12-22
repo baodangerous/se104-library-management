@@ -186,7 +186,8 @@ Một số endpoint vận hành có quyền chi tiết qua `requirePermission`; 
 | POST | `/api/v1/portal/news` | Admin/quản lý được cấp quyền | Tạo tin portal |
 | PUT | `/api/v1/portal/news/:id` | Admin/quản lý được cấp quyền | Cập nhật tin portal |
 | DELETE | `/api/v1/portal/news/:id` | Admin/quản lý được cấp quyền | Xóa tin portal |
-| POST | `/api/v1/chatbot/ask` | Công khai, có rate limit | Hỏi chatbot; body gồm `query` và `context` theo schema tiếng Anh |
+| POST | `/api/v1/chatbot/ask` | Công khai, có rate limit | Body `{ query, sessionId? }`; server tự lấy dữ liệu. Trả văn bản, thẻ sách, nguồn và điều hướng |
+| DELETE | `/api/v1/chatbot/sessions/:id` | Mã phiên ngẫu nhiên, có rate limit | Xóa ngữ cảnh hội thoại công khai |
 | GET | `/api/v1/notifications` | Đăng nhập | Danh sách thông báo của người dùng |
 | PATCH | `/api/v1/notifications/:id/read` | Đăng nhập | Đánh dấu một thông báo đã đọc |
 | POST | `/api/v1/notifications/read-all` | Đăng nhập | Đánh dấu toàn bộ thông báo đã đọc |

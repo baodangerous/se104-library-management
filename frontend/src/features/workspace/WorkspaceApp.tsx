@@ -79,6 +79,15 @@ export function WorkspaceApp({
   }
 
   function handleChatAction(action: ChatAction) {
+    if (user.VaiTro === 'READER') {
+      const pages: Record<string, NavPageId> = {
+        services: 'reader-services', about: 'reader-about', majors: 'reader-majors', home: 'reader-portal',
+      };
+      if (pages[action.targetTab]) {
+        handleNavigate(pages[action.targetTab]);
+        return;
+      }
+    }
     if (action.targetTab === 'knowledge-map') {
       setActivePage('knowledge-map');
       return;

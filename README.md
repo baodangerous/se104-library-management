@@ -65,3 +65,4 @@ Nội dung chi tiết từ tính năng, vai trò, quy tắc nghiệp vụ đến
 - [Yêu cầu đồ án](docs/REQUIREMENTS_TRACEABILITY.md)
 - [Ghi chú triển khai](docs/IMPLEMENTATION_NOTES.md)
 - [Đặc tả thiết kế](docs/DESIGN_SPEC.md)
+- [Chatbot Gemini: chạy demo, cấu hình và kiểm thử](docs/CHATBOT.md)
