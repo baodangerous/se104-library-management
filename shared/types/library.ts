@@ -6,7 +6,7 @@ export type {
   DashboardSummary,
 } from './reports';
 
-export type UserRole = 'ADMIN' | 'HEAD_LIBRARIAN' | 'LIBRARIAN' | 'CATALOGER' | 'READER';
+export type UserRole = 'ADMIN' | 'LIBRARIAN' | 'READER';
 
 export interface AuthUser {
   MaTaiKhoan: number;
@@ -61,6 +61,8 @@ export interface Sach {
   TacGiaList: string[];
   TacGiaIds?: number[];
   TinhTrang: 'Có sẵn' | 'Đang mượn';
+  SoBanSaoSanSang?: number;
+  TongSoBanSao?: number;
   NguoiDangMuon?: string | null;
   HanTraHienTai?: string | null;
   MaNganh?: string;
@@ -142,6 +144,7 @@ export interface TaiKhoan {
   MaTaiKhoan: number;
   TenDangNhap: string;
   HoTen: string;
+  Email?: string | null;
   VaiTro: UserRole;
   MaDocGia: string | null;
   TrangThai: 'ACTIVE' | 'LOCKED';

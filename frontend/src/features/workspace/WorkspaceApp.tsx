@@ -17,6 +17,8 @@ import { NewsManagePage } from './admin/NewsManagePage';
 import { ServiceRequestsManagePage } from './admin/ServiceRequestsManagePage';
 import { AcquisitionsPage } from './acquisitions/AcquisitionsPage';
 import { BooksPage } from './books/BooksPage';
+import { BookEntryOptionsPage } from './books/BookEntryOptionsPage';
+import { CategoriesPage } from './regulations/CategoriesPage';
 import { DashboardPage } from './dashboard/DashboardPage';
 import { FinesPage } from './fines/FinesPage';
 import { InventoryDisposalPage } from './inventory/InventoryDisposalPage';
@@ -124,6 +126,8 @@ export function WorkspaceApp({
         ) : (
           <BooksPage userRole={user.VaiTro} />
         );
+      case 'book-entry-options':
+        return <BookEntryOptionsPage role={user.VaiTro} />;
       case 'knowledge-map':
         return (
           <KnowledgeMapView
@@ -151,6 +155,8 @@ export function WorkspaceApp({
         return <NewsManagePage />;
       case 'regulations':
         return <RegulationsPage />;
+      case 'categories':
+        return <CategoriesPage />;
       case 'accounts':
         return <AccountsPage currentRole={user.VaiTro} />;
       case 'audit':

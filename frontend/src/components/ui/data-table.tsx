@@ -1,17 +1,24 @@
-﻿import * as React from 'react';
-import { flexRender, type RowData, type SortingState } from '@tanstack/react-table';
+﻿import * as React from "react";
+import {
+  flexRender,
+  type RowData,
+  type SortingState,
+} from "@tanstack/react-table";
 import {
   getCoreRowModel,
   getPaginationRowModel,
   getSortedRowModel,
   useLegacyTable,
   type LegacyColumnDef,
-} from '@tanstack/react-table/legacy';
-import { ArrowUpDown, ChevronLeft, ChevronRight } from 'lucide-react';
-import { cn } from '../../lib/utils';
-import { Button } from './button';
+} from "@tanstack/react-table/legacy";
+import { ArrowUpDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { cn } from "../../lib/utils";
+import { Button } from "./button";
 
-export type DataTableColumn<TData extends RowData> = LegacyColumnDef<TData, any>;
+export type DataTableColumn<TData extends RowData> = LegacyColumnDef<
+  TData,
+  any
+>;
 
 interface DataTableProps<TData extends RowData> {
   columns: DataTableColumn<TData>[];
@@ -26,8 +33,8 @@ export function DataTable<TData extends RowData>({
   columns,
   data,
   loading = false,
-  emptyTitle = 'Chưa có dữ liệu',
-  emptyDescription = 'Không tìm thấy bản ghi phù hợp với điều kiện lọc hiện tại.',
+  emptyTitle = "Chưa có dữ liệu",
+  emptyDescription = "Không tìm thấy bản ghi phù hợp với điều kiện lọc hiện tại.",
   pageSize = 10,
 }: DataTableProps<TData>) {
   const [sorting, setSorting] = React.useState<SortingState>([]);
@@ -80,14 +87,14 @@ export function DataTable<TData extends RowData>({
             {table.getHeaderGroups().map((headerGroup) => (
               <tr
                 key={headerGroup.id}
-                className="border-b border-slate-200 bg-slate-50/70"
+                className="border-b border-slate-200 bg-slate-50/90"
               >
                 {headerGroup.headers.map((header) => {
                   const canSort = header.column.getCanSort();
                   return (
                     <th
                       key={header.id}
-                      className="px-4 py-3 text-xs font-semibold text-slate-600 whitespace-nowrap"
+                      className="px-4 py-3.5 text-[11px] font-bold uppercase tracking-wide text-slate-500 whitespace-nowrap"
                     >
                       {header.isPlaceholder ? null : canSort ? (
                         <button
@@ -97,14 +104,14 @@ export function DataTable<TData extends RowData>({
                         >
                           {flexRender(
                             header.column.columnDef.header,
-                            header.getContext()
+                            header.getContext(),
                           )}
                           <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
                         </button>
                       ) : (
                         flexRender(
                           header.column.columnDef.header,
-                          header.getContext()
+                          header.getContext(),
                         )
                       )}
                     </th>
@@ -117,12 +124,12 @@ export function DataTable<TData extends RowData>({
             {table.getRowModel().rows.map((row) => (
               <tr
                 key={row.id}
-                className="hover:bg-slate-50/80 transition-colors"
+                className="odd:bg-white even:bg-slate-50/35 hover:bg-blue-50/60 transition-colors"
               >
                 {row.getVisibleCells().map((cell) => (
                   <td
                     key={cell.id}
-                    className={cn('px-4 py-3 text-slate-700 align-middle')}
+                    className={cn("px-4 py-3 text-slate-700 align-middle")}
                   >
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}
                   </td>
@@ -136,8 +143,8 @@ export function DataTable<TData extends RowData>({
       {pageCount > 1 ? (
         <div className="flex items-center justify-between px-4 py-3 border-t border-slate-100 text-xs text-slate-500">
           <span className="tabular-nums">
-            Hiển thị {table.getRowModel().rows.length} / {data.length} bản ghi · Trang{' '}
-            {currentPage} / {pageCount}
+            Hiển thị {table.getRowModel().rows.length} / {data.length} bản ghi ·
+            Trang {currentPage} / {pageCount}
           </span>
           <div className="flex items-center gap-1.5">
             <Button
@@ -166,4 +173,3 @@ export function DataTable<TData extends RowData>({
     </div>
   );
 }
-

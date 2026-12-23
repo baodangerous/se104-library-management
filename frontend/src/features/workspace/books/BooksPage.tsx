@@ -10,10 +10,11 @@ import { AuthorsPanel } from './AuthorsPanel';
 import { buildBookColumns } from './bookColumns';
 import { BookFormModal } from './BookFormModal';
 import { useBooks } from './useBooks';
+import { portalService } from '../../../services/portalService';
 
 export function BooksPage({ userRole }: { userRole: UserRole }) {
-  const canManage = userRole === 'ADMIN' || userRole === 'HEAD_LIBRARIAN' || userRole === 'LIBRARIAN';
-  const canDelete = userRole === 'ADMIN' || userRole === 'HEAD_LIBRARIAN';
+  const canManage = userRole === 'ADMIN' || userRole === 'LIBRARIAN';
+  const canDelete = userRole === 'ADMIN';
   const [subTab, setSubTab] = React.useState<'books' | 'authors'>('books');
   const {
     books,
@@ -142,8 +143,8 @@ export function BooksPage({ userRole }: { userRole: UserRole }) {
                 className="h-9 px-3 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#0054A6]"
               >
                 <option value="ALL">Tất cả thể loại</option>
-                {categories.map((c) => (
-                  <option key={c.MaTheLoai} value={c.MaTheLoai}>
+                {categories.map((c, index) => (
+                  <option key={`${c.MaTheLoai || c.TenTheLoai || 'category'}-${index}`} value={c.MaTheLoai}>
                     {c.TenTheLoai}
                   </option>
                 ))}
@@ -188,6 +189,8 @@ export function BooksPage({ userRole }: { userRole: UserRole }) {
           onOpenChange={setModalOpen}
           editing={editing}
           categories={categories}
+          majors={portalService.listMajors()}
+          books={books}
           thamSo={thamSo}
           onSave={saveBook}
         />

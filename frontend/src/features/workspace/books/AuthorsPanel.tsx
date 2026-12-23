@@ -11,8 +11,8 @@ import type { TacGia, UserRole } from '../../../types/library';
 type AuthorRow = TacGia & { SoLuongSach?: number };
 
 export function AuthorsPanel({ userRole }: { userRole: UserRole }) {
-  const canAdd = userRole === 'ADMIN' || userRole === 'HEAD_LIBRARIAN' || userRole === 'LIBRARIAN';
-  const canEditDelete = userRole === 'ADMIN' || userRole === 'HEAD_LIBRARIAN';
+  const canAdd = userRole === 'ADMIN' || userRole === 'LIBRARIAN';
+  const canEditDelete = userRole === 'ADMIN';
 
   const [authors, setAuthors] = React.useState<AuthorRow[]>([]);
   const [loading, setLoading] = React.useState(true);

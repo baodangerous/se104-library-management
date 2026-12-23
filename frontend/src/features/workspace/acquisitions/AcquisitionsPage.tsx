@@ -61,7 +61,7 @@ export function AcquisitionsPage({ userRole }: { userRole: UserRole }) {
     void load();
   }, [load]);
 
-  const canApprovePlan = userRole === 'HEAD_LIBRARIAN';
+  const canApprovePlan = userRole === 'ADMIN';
 
   async function handleCreatePlan(e: React.FormEvent) {
     e.preventDefault();

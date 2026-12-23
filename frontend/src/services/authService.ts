@@ -8,13 +8,17 @@ interface StoredSession {
   mode: 'portal' | 'workspace';
 }
 
-function saveStoredSession(session: StoredSession | null): void {
+function saveStoredSession(session: StoredSession | null, remember = false): void {
   try {
-    if (typeof window === 'undefined' || typeof window.localStorage === 'undefined') return;
+    if (typeof window === 'undefined') return;
     if (!session) {
       window.localStorage.removeItem(SESSION_KEY);
+      window.sessionStorage.removeItem(SESSION_KEY);
     } else {
-      window.localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+      const destination = remember ? window.localStorage : window.sessionStorage;
+      const other = remember ? window.sessionStorage : window.localStorage;
+      destination.setItem(SESSION_KEY, JSON.stringify(session));
+      other.removeItem(SESSION_KEY);
     }
   } catch {
     // Ignore storage errors
@@ -23,8 +27,8 @@ function saveStoredSession(session: StoredSession | null): void {
 
 function readStoredSession(): StoredSession | null {
   try {
-    if (typeof window === 'undefined' || typeof window.localStorage === 'undefined') return null;
-    const raw = window.localStorage.getItem(SESSION_KEY);
+    if (typeof window === 'undefined') return null;
+    const raw = window.localStorage.getItem(SESSION_KEY) || window.sessionStorage.getItem(SESSION_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<StoredSession>;
     if (!parsed.user || typeof parsed.user.MaTaiKhoan !== 'number') return null;
@@ -54,7 +58,8 @@ export const authService = {
     try {
       const res = await apiRequest<{ user: AuthUser }>('/auth/me');
       const current = readStoredSession();
-      saveStoredSession({ user: res.user, mode: current?.mode ?? 'portal' });
+      const remember = typeof window !== 'undefined' && window.localStorage.getItem(SESSION_KEY) !== null;
+      saveStoredSession({ user: res.user, mode: current?.mode ?? 'portal' }, remember);
       return res.user;
     } catch {
       this.logout();
@@ -65,18 +70,50 @@ export const authService = {
   saveMode(userId: number, mode: 'portal' | 'workspace'): void {
     const current = readStoredSession();
     if (current && current.user.MaTaiKhoan === userId) {
-      saveStoredSession({ user: current.user, mode });
+      const remember = typeof window !== 'undefined' && window.localStorage.getItem(SESSION_KEY) !== null;
+      saveStoredSession({ user: current.user, mode }, remember);
     }
   },
 
-  async login(tenDangNhap: string, matKhau: string): Promise<AuthUser> {
+  async login(tenDangNhap: string, matKhau: string, remember = false): Promise<AuthUser> {
     const res = await apiRequest<{ token: string; user: AuthUser }>('/auth/login', {
       method: 'POST',
       body: JSON.stringify({ username: tenDangNhap.trim(), password: matKhau }),
     });
-    setAuthToken(res.token);
-    saveStoredSession({ user: res.user, mode: 'workspace' });
+    setAuthToken(res.token, remember);
+    saveStoredSession({ user: res.user, mode: 'workspace' }, remember);
     return res.user;
+  },
+
+  async loginWithGoogle(credential: string, remember = false): Promise<AuthUser> {
+    const res = await apiRequest<{ token: string; user: AuthUser }>('/auth/google', {
+      method: 'POST',
+      body: JSON.stringify({ credential }),
+    });
+    setAuthToken(res.token, remember);
+    saveStoredSession({ user: res.user, mode: 'workspace' }, remember);
+    return res.user;
+  },
+
+  async register(payload: { fullName: string; email: string; password: string }): Promise<{ success: boolean; message: string }> {
+    return apiRequest('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async verifyRegistration(token: string): Promise<{ success: boolean; message: string }> {
+    return apiRequest('/auth/verify-registration', { method: 'POST', body: JSON.stringify({ token }) });
+  },
+
+  async requestPasswordReset(email: string): Promise<{ success: boolean; message: string }> {
+    return apiRequest('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) });
+  },
+
+  async resetPassword(token: string, newPassword: string, confirmPassword: string): Promise<{ success: boolean; message: string }> {
+    return apiRequest('/auth/reset-password', {
+      method: 'POST', body: JSON.stringify({ token, newPassword, confirmPassword }),
+    });
   },
 
   async demoLogin(role: UserRole): Promise<AuthUser> {

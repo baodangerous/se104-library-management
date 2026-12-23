@@ -37,7 +37,7 @@ const ROLE_BANNERS: Record<Exclude<UserRole, 'READER'>, RoleBannerConfig> = {
   ADMIN: {
     badge: 'Quản trị viên Hệ thống · Toàn quyền',
     subtitle:
-      'Giám sát toàn bộ kho học liệu, phân quyền 4 cấp tài khoản, tin tức Portal, nhật ký bảo mật và sao lưu CSDL SQLite.',
+      'Quản lý tài khoản, phân quyền, quy định, tin tức Portal, nhật ký bảo mật và sao lưu dữ liệu.',
     gradient: 'linear-gradient(135deg, #1e1b4b 0%, #312e81 52%, #0054A6 100%)',
     actions: [
       { target: 'accounts', label: 'Tài khoản & Phân quyền', primary: true, Icon: UserCog },
@@ -46,20 +46,8 @@ const ROLE_BANNERS: Record<Exclude<UserRole, 'READER'>, RoleBannerConfig> = {
       { target: 'backup', label: 'Sao lưu & Khôi phục', Icon: DatabaseBackup },
     ],
   },
-  HEAD_LIBRARIAN: {
-    badge: 'Phụ trách Thư viện · Điều hành',
-    subtitle:
-      'Điều phối chuyên môn, duyệt tin sự kiện Portal, quản lý sách & tác giả, quy định lưu thông và tài khoản nhân sự/độc giả.',
-    gradient: 'linear-gradient(135deg, #064e3b 0%, #0f766e 52%, #0054A6 100%)',
-    actions: [
-      { target: 'news', label: 'Đăng Tin tức & Sự kiện', primary: true, Icon: Newspaper },
-      { target: 'books', label: 'Kho sách & Tác giả', Icon: BookCopy },
-      { target: 'accounts', label: 'Quản lý Tài khoản', Icon: UserCog },
-      { target: 'regulations', label: 'Quy định & Nhật ký', Icon: SlidersHorizontal },
-    ],
-  },
   LIBRARIAN: {
-    badge: 'Chuyên viên Thư viện · Nghiệp vụ quầy',
+    badge: 'Thủ thư · Nghiệp vụ thư viện',
     subtitle:
       'Phục vụ mượn trả nhanh chóng, cấp/gia hạn thẻ độc giả, tiếp nhận sách mới và xử lý đặt phòng họp A2.01 / A2.02.',
     gradient: 'linear-gradient(135deg, #030a24 0%, #0a2b86 58%, #1556d6 100%)',
@@ -68,14 +56,6 @@ const ROLE_BANNERS: Record<Exclude<UserRole, 'READER'>, RoleBannerConfig> = {
       { target: 'returns', label: 'Nhận trả sách', Icon: BookDown },
       { target: 'service-requests', label: 'Yêu cầu & Đặt phòng', Icon: DoorOpen },
       { target: 'readers', label: 'Quản lý độc giả', Icon: Users },
-    ],
-  },
-  CATALOGER: {
-    badge: 'Nhân viên Biên mục · Kho & Bổ sung',
-    subtitle:
-      'Biên mục đầu sách, quản lý bản sao vật lý đa chi nhánh, tiếp nhận đơn đặt mua và đề xuất thanh lý.',
-    gradient: 'linear-gradient(135deg, #1e293b 0%, #0f4c81 55%, #0284c7 100%)',
-    actions: [
       { target: 'books', label: 'Kho sách & Bản sao', primary: true, Icon: BookCopy },
       { target: 'acquisitions', label: 'Tiếp nhận đặt mua', Icon: Newspaper },
       { target: 'transfers', label: 'Điều chuyển chi nhánh', Icon: SlidersHorizontal },
@@ -129,7 +109,7 @@ export function DashboardPage({
   if (!data) return null;
 
   const roleKey: Exclude<UserRole, 'READER'> =
-    user?.VaiTro === 'ADMIN' || user?.VaiTro === 'HEAD_LIBRARIAN'
+    user?.VaiTro === 'ADMIN'
       ? user.VaiTro
       : 'LIBRARIAN';
   const banner = ROLE_BANNERS[roleKey];

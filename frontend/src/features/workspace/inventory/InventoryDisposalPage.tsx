@@ -54,7 +54,7 @@ export function InventoryDisposalPage({ userRole }: { userRole: UserRole }) {
     void load();
   }, [load]);
 
-  const canApprove = userRole === 'HEAD_LIBRARIAN';
+  const canApprove = userRole === 'ADMIN';
 
   async function handleCreateInv(e: React.FormEvent) {
     e.preventDefault();

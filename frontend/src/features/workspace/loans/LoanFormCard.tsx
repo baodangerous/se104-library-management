@@ -55,10 +55,12 @@ export function LoanFormCard({ readers, books, thamSo, onCreateLoan }: LoanFormC
     };
   }, [selectedReader, thamSo, ngayMuon, selectedBookIds.length]);
 
-  function toggleBook(maSach: string) {
-    setSelectedBookIds((prev) =>
-      prev.includes(maSach) ? prev.filter((id) => id !== maSach) : [...prev, maSach]
-    );
+  function toggleBook(maSach: string, change: -1 | 1) {
+    setSelectedBookIds((prev) => {
+      if (change === 1) return [...prev, maSach];
+      const index = prev.lastIndexOf(maSach);
+      return index < 0 ? prev : prev.filter((_, itemIndex) => itemIndex !== index);
+    });
   }
 
   function handleQuickScan(e: React.KeyboardEvent<HTMLInputElement>) {
@@ -75,9 +77,12 @@ export function LoanFormCard({ readers, books, thamSo, onCreateLoan }: LoanFormC
       toast.error(`Sách "${match.TenSach}" (${match.MaSach}) hiện đang được mượn.`);
       return;
     }
-    if (!selectedBookIds.includes(match.MaSach)) {
+    const currentCount = selectedBookIds.filter((id) => id === match.MaSach).length;
+    if (currentCount < (match.SoBanSaoSanSang ?? 1)) {
       setSelectedBookIds((prev) => [...prev, match.MaSach]);
       toast.success(`Đã thêm ${match.MaSach} – ${match.TenSach}`);
+    } else {
+      toast.error(`Đã chọn hết ${match.SoBanSaoSanSang ?? 1} bản sao đang sẵn sàng.`);
     }
     setScanCode('');
     scanInputRef.current?.focus();

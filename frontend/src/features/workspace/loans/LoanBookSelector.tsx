@@ -1,4 +1,5 @@
 ﻿import * as React from 'react';
+import { Minus, Plus } from 'lucide-react';
 import { FieldLabel, TextInput } from '../../../components/ui/input';
 import type { Sach } from '../../../types/library';
 
@@ -11,7 +12,7 @@ interface LoanBookSelectorProps {
   onChangeScanCode: (val: string) => void;
   onScanKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => void;
   onChangeBookSearch: (val: string) => void;
-  onToggleBook: (maSach: string) => void;
+  onToggleBook: (maSach: string, change: -1 | 1) => void;
 }
 
 export function LoanBookSelector({
@@ -57,30 +58,30 @@ export function LoanBookSelector({
           </p>
         ) : (
           availableBooks.map((book) => {
-            const checked = selectedBookIds.includes(book.MaSach);
+            const selectedCount = selectedBookIds.filter((id) => id === book.MaSach).length;
+            const availableCount = book.SoBanSaoSanSang ?? 1;
             return (
-              <label
+              <div
                 key={book.MaSach}
-                className={`flex items-start gap-3 px-3.5 py-2.5 cursor-pointer transition-colors ${
-                  checked ? 'bg-[#EFF6FF]' : 'hover:bg-slate-50'
+                className={`flex items-center gap-3 px-3.5 py-2.5 transition-colors ${
+                  selectedCount > 0 ? 'bg-[#EFF6FF]' : 'hover:bg-slate-50'
                 }`}
               >
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  onChange={() => onToggleBook(book.MaSach)}
-                  className="mt-0.5 rounded border-slate-300 text-[#0054A6]"
-                />
                 <div className="min-w-0 text-xs">
                   <p className="font-medium text-slate-900">
                     <span className="font-mono text-slate-500 mr-1.5">{book.MaSach}</span>
                     {book.TenSach}
                   </p>
                   <p className="text-slate-500 mt-0.5 truncate">
-                    {book.TenTheLoai} · {book.TacGiaList.join(', ')}
+                    {book.TenTheLoai} · {book.TacGiaList.join(', ')} · Còn {availableCount} bản
                   </p>
                 </div>
-              </label>
+                <div className="ml-auto flex items-center gap-1.5">
+                  <button type="button" aria-label={`Giảm số lượng ${book.TenSach}`} disabled={selectedCount === 0} onClick={() => onToggleBook(book.MaSach, -1)} className="h-7 w-7 inline-flex items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 disabled:opacity-40"><Minus className="h-3.5 w-3.5" /></button>
+                  <span className="w-5 text-center tabular-nums text-xs font-semibold">{selectedCount}</span>
+                  <button type="button" aria-label={`Tăng số lượng ${book.TenSach}`} disabled={selectedCount >= availableCount} onClick={() => onToggleBook(book.MaSach, 1)} className="h-7 w-7 inline-flex items-center justify-center rounded-md border border-slate-200 bg-white text-[#0054A6] disabled:opacity-40"><Plus className="h-3.5 w-3.5" /></button>
+                </div>
+              </div>
             );
           })
         )}

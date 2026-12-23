@@ -30,7 +30,12 @@ export const adminService = {
   },
 
   async listCategories(): Promise<TheLoai[]> {
-    return apiRequest<TheLoai[]>('/theloai');
+    const rows = await apiRequest<Array<Record<string, unknown>>>('/theloai');
+    return rows.map((row) => ({
+      MaTheLoai: String(row.MaTheLoai ?? row.categoryId ?? row.maTheLoai ?? row.matheloai ?? ''),
+      TenTheLoai: String(row.TenTheLoai ?? row.categoryName ?? row.tenTheLoai ?? row.tentheloai ?? ''),
+      SoLuongSach: Number(row.SoLuongSach ?? row.bookCount ?? row.soLuongSach ?? row.soluongsach ?? 0),
+    }));
   },
 
   async createCategory(payload: { MaTheLoai: string; TenTheLoai: string }): Promise<TheLoai> {
@@ -61,6 +66,7 @@ export const adminService = {
     TenDangNhap: string;
     MatKhau: string;
     HoTen: string;
+    Email?: string | null;
     VaiTro: UserRole;
     MaDocGia: string | null;
   }): Promise<TaiKhoan> {
@@ -74,6 +80,7 @@ export const adminService = {
     maTaiKhoan: number,
     payload: {
       HoTen?: string;
+      Email?: string | null;
       VaiTro?: UserRole;
       TrangThai?: 'ACTIVE' | 'LOCKED';
       MaDocGia?: string | null;

@@ -48,6 +48,7 @@ export interface LichDatPhong {
   KhungGio: string;
   MucDich: string;
   TrangThai: 'Chờ duyệt' | 'Đã xác nhận' | 'Đã hủy';
+  LaChuSoHuu?: boolean;
 }
 
 export interface YeuCauTaiLieu {

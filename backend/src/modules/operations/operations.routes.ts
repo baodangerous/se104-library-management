@@ -49,7 +49,7 @@ operationalRouter.get("/ops/branches", async (_req, res) => {
 operationalRouter.post(
   "/ops/branches",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN"),
+  requireRole("ADMIN"),
   async (req: AuthenticatedRequest, res) => {
     const schema = z.object({
       MaCN: z.string().trim().min(2).max(10),
@@ -85,7 +85,7 @@ operationalRouter.post(
 operationalRouter.post(
   "/ops/shelves",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN", "CATALOGER"),
+  requireRole("ADMIN", "LIBRARIAN"),
   async (req: AuthenticatedRequest, res) => {
     const schema = z.object({
       MaKe: z.string().trim().min(2).max(15),
@@ -305,7 +305,7 @@ operationalRouter.get(
 operationalRouter.post(
   "/ops/cards/:maDocGia/renew",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN", "LIBRARIAN", "READER"),
+  requireRole("ADMIN", "LIBRARIAN", "READER"),
   async (req: AuthenticatedRequest, res) => {
     const maDocGia = req.params.maDocGia;
     if (req.user!.VaiTro === "READER" && req.user!.MaDocGia !== maDocGia) {
@@ -380,7 +380,7 @@ operationalRouter.post(
 operationalRouter.post(
   "/ops/cards/:maDocGia/lock",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN", "LIBRARIAN"),
+  requireRole("ADMIN", "LIBRARIAN"),
   async (req: AuthenticatedRequest, res) => {
     const schema = z.object({
       LyDoKhoa: z.string().trim().min(3, "Vui lòng nhập lý do khoá thẻ."),
@@ -408,7 +408,7 @@ operationalRouter.post(
 operationalRouter.post(
   "/ops/cards/:maDocGia/report-lost",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN", "LIBRARIAN", "READER"),
+  requireRole("ADMIN", "LIBRARIAN", "READER"),
   async (req: AuthenticatedRequest, res) => {
     const maDocGia = req.params.maDocGia;
     if (req.user!.VaiTro === "READER" && req.user!.MaDocGia !== maDocGia) {
@@ -464,7 +464,7 @@ operationalRouter.post(
 operationalRouter.get(
   "/ops/permissions/matrix",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN"),
+  requireRole("ADMIN"),
   async (_req, res) => {
     const permissions = await db
       .prepare("SELECT * FROM QUYEN ORDER BY NhomChucNang, MaQuyen")
@@ -484,9 +484,7 @@ operationalRouter.put(
     const schema = z.object({
       MaVaiTro: z.enum([
         "ADMIN",
-        "HEAD_LIBRARIAN",
         "LIBRARIAN",
-        "CATALOGER",
         "READER",
       ]),
       MaQuyen: z.string().trim().min(1),
@@ -521,7 +519,7 @@ operationalRouter.put(
 operationalRouter.put(
   "/ops/permissions/branch-scope",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN"),
+  requireRole("ADMIN"),
   async (req: AuthenticatedRequest, res) => {
     const schema = z.object({
       MaTaiKhoan: z.number().int().positive(),
@@ -551,7 +549,7 @@ operationalRouter.put(
 operationalRouter.get(
   "/ops/regulations/history",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN", "LIBRARIAN"),
+  requireRole("ADMIN", "LIBRARIAN"),
   async (_req, res) => {
     const rows = await db
       .prepare(
@@ -568,7 +566,7 @@ operationalRouter.get(
 operationalRouter.get(
   "/ops/acquisitions",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN", "CATALOGER", "LIBRARIAN"),
+  requireRole("ADMIN", "LIBRARIAN"),
   async (_req, res) => {
     const plans = await db
       .prepare("SELECT * FROM KEHOACHMUASAM ORDER BY NgayBatDau DESC")
@@ -645,7 +643,7 @@ operationalRouter.post(
 operationalRouter.post(
   "/ops/acquisitions/suppliers",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN", "CATALOGER"),
+  requireRole("ADMIN", "LIBRARIAN"),
   async (req: AuthenticatedRequest, res) => {
     const schema = z.object({
       TenNCC: z.string().trim().min(2),
@@ -667,7 +665,7 @@ operationalRouter.post(
 operationalRouter.post(
   "/ops/acquisitions/orders",
   requireAuth,
-  requireRole("HEAD_LIBRARIAN", "CATALOGER"),
+  requireRole("ADMIN", "LIBRARIAN"),
   async (req: AuthenticatedRequest, res) => {
     const schema = z.object({
       MaKeHoach: z.string().trim().min(1),
@@ -951,7 +949,7 @@ operationalRouter.post(
 
     if (
       (nextStatus === "Đã duyệt" || nextStatus === "Từ chối") &&
-      req.user!.VaiTro !== "HEAD_LIBRARIAN"
+      req.user!.VaiTro !== "ADMIN"
     ) {
       res
         .status(403)
@@ -1108,7 +1106,7 @@ operationalRouter.post(
   requireAuth,
   requirePermission("INVENTORY_APPROVE"),
   async (req: AuthenticatedRequest, res) => {
-    if (req.user!.VaiTro !== "HEAD_LIBRARIAN") {
+    if (req.user!.VaiTro !== "ADMIN") {
       res
         .status(403)
         .json({
@@ -1157,7 +1155,7 @@ operationalRouter.post(
   requireAuth,
   requirePermission("DISPOSAL_APPROVE"),
   async (req: AuthenticatedRequest, res) => {
-    if (req.user!.VaiTro !== "HEAD_LIBRARIAN") {
+    if (req.user!.VaiTro !== "ADMIN") {
       res
         .status(403)
         .json({
@@ -1199,7 +1197,7 @@ operationalRouter.post(
 operationalRouter.post(
   "/ops/compensations",
   requireAuth,
-  requireRole("HEAD_LIBRARIAN", "LIBRARIAN"),
+  requireRole("ADMIN", "LIBRARIAN"),
   async (req: AuthenticatedRequest, res) => {
     const schema = z.object({
       MaDocGia: z.string().trim().min(1),
@@ -1268,7 +1266,7 @@ operationalRouter.post(
 operationalRouter.get(
   "/ops/finance/reconcile",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN", "LIBRARIAN"),
+  requireRole("ADMIN", "LIBRARIAN"),
   async (_req, res) => {
     const totalSystemCash = (
       await db
@@ -1320,7 +1318,7 @@ operationalRouter.get(
 operationalRouter.post(
   "/ops/finance/adjustments",
   requireAuth,
-  requireRole("HEAD_LIBRARIAN", "LIBRARIAN"),
+  requireRole("ADMIN", "LIBRARIAN"),
   async (req: AuthenticatedRequest, res) => {
     const schema = z.object({
       LoaiChungTu: z.enum(["PhieuPhat", "PhieuBoiThuong", "GiaoDichThanhToan"]),
@@ -1353,7 +1351,7 @@ operationalRouter.post(
   requireAuth,
   requirePermission("FINANCE_ADJUST_APPROVE"),
   async (req: AuthenticatedRequest, res) => {
-    if (req.user!.VaiTro !== "HEAD_LIBRARIAN") {
+    if (req.user!.VaiTro !== "ADMIN") {
       res
         .status(403)
         .json({
@@ -1538,7 +1536,7 @@ operationalRouter.post(
   requireAuth,
   requirePermission("LOAN_OVERRIDE_APPROVE"),
   async (req: AuthenticatedRequest, res) => {
-    if (req.user!.VaiTro !== "HEAD_LIBRARIAN") {
+    if (req.user!.VaiTro !== "ADMIN") {
       res
         .status(403)
         .json({

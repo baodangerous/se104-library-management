@@ -23,7 +23,7 @@ Yêu cầu dự án xác định ba vai trò chính:
 - **LIBRARIAN:** thủ thư phụ trách danh mục, độc giả, quy trình mượn trả và tiền phạt.
 - **READER:** bạn đọc tra cứu danh mục và xem thông tin thư viện của mình.
 
-Phiên bản hiện tại cũng có các vai trò `HEAD_LIBRARIAN` và `CATALOGER`. Middleware phía backend kiểm soát quyền truy cập API theo vai trò và quyền hạn; quyền cụ thể tùy từng endpoint.
+Phiên bản hiện tại cũng có các vai trò `ADMIN` và `LIBRARIAN`. Middleware phía backend kiểm soát quyền truy cập API theo vai trò và quyền hạn; quyền cụ thể tùy từng endpoint.
 
 ## Business Rules
 

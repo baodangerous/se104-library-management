@@ -1,5 +1,5 @@
 ﻿import * as React from 'react';
-import { Globe, KeyRound, LogOut, Menu } from 'lucide-react';
+import { BookOpen, Globe, KeyRound, LogOut, Menu } from 'lucide-react';
 import { Button } from '../../../components/ui/button';
 import type { AuthUser } from '../../../types/library';
 import { ChangePasswordModal } from '../ChangePasswordModal';
@@ -107,7 +107,7 @@ export function AppShell({
       ) : null}
 
       <div className="relative z-10 flex-1 lg:pl-[260px] min-w-0 flex flex-col min-h-screen">
-        <header className="h-16 bg-white border-b border-slate-200 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 sticky top-0 z-20 no-print">
+        <header className="min-h-16 bg-white/90 backdrop-blur-xl border-b border-slate-200/80 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 sticky top-0 z-20 no-print shadow-[0_1px_10px_rgba(15,23,42,0.03)]">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -127,9 +127,10 @@ export function AppShell({
           </div>
 
           <div className="flex items-center gap-2.5 sm:gap-3 shrink-0 text-xs text-slate-600">
-            <span className="hidden xl:inline whitespace-nowrap">
-              {user.HoTen} · {ROLE_LABELS[user.VaiTro]}
-            </span>
+            <div className="hidden xl:flex items-center gap-2.5 mr-1 border-r border-slate-200 pr-4">
+              <span className="grid h-9 w-9 place-items-center rounded-xl bg-blue-50 text-[#0054A6]"><BookOpen className="h-4 w-4" /></span>
+              <span className="min-w-0"><span className="block max-w-40 truncate text-xs font-semibold text-slate-800">{user.HoTen}</span><span className="mt-0.5 block text-[11px] text-slate-500">{ROLE_LABELS[user.VaiTro]}</span></span>
+            </div>
             <Button variant="outline" size="sm" onClick={() => setChangePwOpen(true)} className="gap-1.5">
               <KeyRound className="w-3.5 h-3.5 text-[#0054A6]" />
               <span className="hidden md:inline">Đổi mật khẩu</span>

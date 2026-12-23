@@ -6,6 +6,7 @@ import {
   BookDown,
   BookUp,
   ClipboardCheck,
+  Tags,
   Compass,
   CreditCard,
   DatabaseBackup,
@@ -27,6 +28,7 @@ export type NavPageId =
   | 'dashboard'
   | 'readers'
   | 'books'
+  | 'book-entry-options'
   | 'knowledge-map'
   | 'loans'
   | 'returns'
@@ -38,6 +40,7 @@ export type NavPageId =
   | 'reports'
   | 'news'
   | 'regulations'
+  | 'categories'
   | 'accounts'
   | 'audit'
   | 'backup'
@@ -58,9 +61,7 @@ export interface NavItem {
 
 export const ROLE_LABELS: Record<UserRole, string> = {
   ADMIN: 'Quản trị hệ thống',
-  HEAD_LIBRARIAN: 'Quản lý thư viện',
   LIBRARIAN: 'Thủ thư',
-  CATALOGER: 'Nhân viên biên mục',
   READER: 'Sinh viên / Độc giả',
 };
 
@@ -69,7 +70,7 @@ export const NAV_ITEMS: NavItem[] = [
     id: 'dashboard',
     label: 'Tổng quan',
     section: 'Hoạt động chính',
-    roles: ['ADMIN', 'HEAD_LIBRARIAN', 'LIBRARIAN', 'CATALOGER'],
+    roles: ['ADMIN', 'LIBRARIAN'],
     icon: LayoutDashboard,
   },
   {
@@ -105,98 +106,112 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Kho sách & Bản sao',
     readerLabel: 'Tra cứu học liệu',
     section: 'Học liệu & Độc giả',
-    roles: ['ADMIN', 'HEAD_LIBRARIAN', 'LIBRARIAN', 'CATALOGER', 'READER'],
+    roles: ['ADMIN', 'LIBRARIAN', 'READER'],
     icon: BookCopy,
+  },
+  {
+    id: 'book-entry-options',
+    label: 'Danh mục gợi ý nhập sách',
+    section: 'Học liệu & Độc giả',
+    roles: ['ADMIN', 'LIBRARIAN'],
+    icon: SlidersHorizontal,
   },
   {
     id: 'data-import',
     label: 'Nhập dữ liệu & ảnh',
     section: 'Quản trị hệ thống',
-    roles: ['ADMIN', 'HEAD_LIBRARIAN', 'CATALOGER'],
+    roles: ['ADMIN', 'LIBRARIAN'],
     icon: FileUp,
   },
   {
     id: 'knowledge-map',
     label: 'Bản đồ tri thức',
     section: 'Học liệu & Độc giả',
-    roles: ['ADMIN', 'HEAD_LIBRARIAN', 'LIBRARIAN', 'CATALOGER', 'READER'],
+    roles: ['ADMIN', 'LIBRARIAN', 'READER'],
     icon: Network,
   },
   {
     id: 'acquisitions',
     label: 'Bổ sung & Mua sắm',
     section: 'Học liệu & Độc giả',
-    roles: ['HEAD_LIBRARIAN', 'CATALOGER'],
+    roles: ['ADMIN', 'LIBRARIAN'],
     icon: PackagePlus,
   },
   {
     id: 'transfers',
     label: 'Điều chuyển chi nhánh',
     section: 'Học liệu & Độc giả',
-    roles: ['HEAD_LIBRARIAN', 'LIBRARIAN', 'CATALOGER'],
+    roles: ['ADMIN', 'LIBRARIAN'],
     icon: ArrowLeftRight,
   },
   {
     id: 'inventory',
     label: 'Kiểm kê & Thanh lý',
     section: 'Học liệu & Độc giả',
-    roles: ['HEAD_LIBRARIAN', 'LIBRARIAN', 'CATALOGER'],
+    roles: ['ADMIN', 'LIBRARIAN'],
     icon: ClipboardCheck,
   },
   {
     id: 'readers',
     label: 'Quản lý độc giả',
     section: 'Học liệu & Độc giả',
-    roles: ['ADMIN', 'HEAD_LIBRARIAN', 'LIBRARIAN'],
+    roles: ['ADMIN', 'LIBRARIAN'],
     icon: Users,
   },
   {
     id: 'loans',
     label: 'Cho mượn sách',
     section: 'Lưu thông & Tài chính',
-    roles: ['ADMIN', 'HEAD_LIBRARIAN', 'LIBRARIAN'],
+    roles: ['ADMIN', 'LIBRARIAN'],
     icon: BookUp,
   },
   {
     id: 'returns',
     label: 'Nhận trả sách',
     section: 'Lưu thông & Tài chính',
-    roles: ['ADMIN', 'HEAD_LIBRARIAN', 'LIBRARIAN'],
+    roles: ['ADMIN', 'LIBRARIAN'],
     icon: BookDown,
   },
   {
     id: 'service-requests',
     label: 'Yêu cầu & Đặt phòng',
     section: 'Lưu thông & Tài chính',
-    roles: ['ADMIN', 'HEAD_LIBRARIAN', 'LIBRARIAN'],
+    roles: ['ADMIN', 'LIBRARIAN'],
     icon: SlidersHorizontal,
   },
   {
     id: 'fines',
     label: 'Thu tiền phạt',
     section: 'Lưu thông & Tài chính',
-    roles: ['ADMIN', 'HEAD_LIBRARIAN', 'LIBRARIAN'],
+    roles: ['ADMIN', 'LIBRARIAN'],
     icon: CreditCard,
   },
   {
     id: 'reports',
     label: 'Báo cáo thống kê',
     section: 'Thống kê',
-    roles: ['ADMIN', 'HEAD_LIBRARIAN', 'LIBRARIAN'],
+    roles: ['ADMIN', 'LIBRARIAN'],
     icon: BarChart3,
   },
   {
     id: 'news',
     label: 'Tin tức & Sự kiện',
     section: 'Quản trị hệ thống',
-    roles: ['ADMIN', 'HEAD_LIBRARIAN'],
+    roles: ['ADMIN'],
     icon: Newspaper,
+  },
+  {
+    id: 'categories',
+    label: 'Quản lý thể loại',
+    section: 'Học liệu & Độc giả',
+    roles: ['ADMIN'],
+    icon: Tags,
   },
   {
     id: 'regulations',
     label: 'Quy định thư viện',
     section: 'Quản trị hệ thống',
-    roles: ['ADMIN', 'HEAD_LIBRARIAN'],
+    roles: ['ADMIN'],
     icon: SlidersHorizontal,
   },
   {
@@ -210,7 +225,7 @@ export const NAV_ITEMS: NavItem[] = [
     id: 'audit',
     label: 'Nhật ký hoạt động',
     section: 'Quản trị hệ thống',
-    roles: ['ADMIN', 'HEAD_LIBRARIAN'],
+    roles: ['ADMIN'],
     icon: History,
   },
   {

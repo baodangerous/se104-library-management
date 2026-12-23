@@ -31,6 +31,7 @@ export function CategoriesCard({
         <table className="w-full text-sm">
           <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
             <tr>
+              <th className="px-4 py-3 text-left">STT</th>
               <th className="px-4 py-3 text-left">Mã</th>
               <th className="px-4 py-3 text-left">Tên thể loại</th>
               <th className="px-4 py-3 text-right">Số sách</th>
@@ -38,8 +39,9 @@ export function CategoriesCard({
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {categories.map((cat) => (
-              <tr key={cat.MaTheLoai} className="hover:bg-slate-50">
+            {categories.map((cat, index) => (
+              <tr key={`${cat.MaTheLoai || cat.TenTheLoai || 'category'}-${index}`} className="hover:bg-slate-50">
+                <td className="px-4 py-3 tabular-nums text-slate-500">{index + 1}</td>
                 <td className="px-4 py-3 font-mono font-semibold text-[#0054A6]">
                   {cat.MaTheLoai}
                 </td>

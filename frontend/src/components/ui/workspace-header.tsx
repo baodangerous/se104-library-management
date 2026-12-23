@@ -1,5 +1,5 @@
-﻿import * as React from 'react';
-import { cn } from '../../lib/utils';
+﻿import * as React from "react";
+import { cn } from "../../lib/utils";
 
 interface WorkspacePageHeaderProps {
   eyebrow?: string;
@@ -19,8 +19,8 @@ export function WorkspacePageHeader({
   return (
     <div
       className={cn(
-        'flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-1',
-        className
+        "flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-1",
+        className,
       )}
     >
       <div className="min-w-0">
@@ -29,15 +29,20 @@ export function WorkspacePageHeader({
             {eyebrow}
           </p>
         ) : null}
-        <h2 className="text-xl font-bold text-slate-900 tracking-tight truncate">{title}</h2>
+        <h2 className="text-xl font-bold text-slate-900 tracking-tight truncate">
+          {title}
+        </h2>
         {description ? (
-          <p className="text-xs sm:text-sm text-slate-500 mt-0.5 line-clamp-2">{description}</p>
+          <p className="text-xs sm:text-sm text-slate-500 mt-0.5 line-clamp-2">
+            {description}
+          </p>
         ) : null}
       </div>
       {actions ? (
-        <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {actions}
+        </div>
       ) : null}
     </div>
   );
 }
-

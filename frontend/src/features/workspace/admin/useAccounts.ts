@@ -8,6 +8,7 @@ export interface AccountFormState {
   TenDangNhap: string;
   MatKhau: string;
   HoTen: string;
+  Email: string;
   VaiTro: UserRole;
   MaDocGia: string;
   TrangThai: 'ACTIVE' | 'LOCKED';
@@ -17,6 +18,7 @@ const EMPTY_FORM: AccountFormState = {
   TenDangNhap: '',
   MatKhau: '',
   HoTen: '',
+  Email: '',
   VaiTro: 'LIBRARIAN',
   MaDocGia: '',
   TrangThai: 'ACTIVE',
@@ -64,6 +66,7 @@ export function useAccounts() {
       TenDangNhap: acc.TenDangNhap,
       MatKhau: '',
       HoTen: acc.HoTen,
+      Email: acc.Email || '',
       VaiTro: acc.VaiTro,
       MaDocGia: acc.MaDocGia || '',
       TrangThai: acc.TrangThai,
@@ -78,6 +81,7 @@ export function useAccounts() {
       if (editing) {
         await adminService.updateAccount(editing.MaTaiKhoan, {
           HoTen: form.HoTen,
+          Email: form.Email.trim() || null,
           VaiTro: form.VaiTro,
           TrangThai: form.TrangThai,
           MaDocGia: form.VaiTro === 'READER' ? form.MaDocGia || null : null,
@@ -89,6 +93,7 @@ export function useAccounts() {
           TenDangNhap: form.TenDangNhap.trim(),
           MatKhau: form.MatKhau,
           HoTen: form.HoTen.trim(),
+          Email: form.Email.trim() || null,
           VaiTro: form.VaiTro,
           MaDocGia: form.VaiTro === 'READER' ? form.MaDocGia || null : null,
         });

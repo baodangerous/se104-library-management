@@ -38,7 +38,7 @@ router.get("/loaidocgia", requireAuth, async (_req, res) => {
 router.get(
   "/docgia",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN", "LIBRARIAN"),
+  requireRole("ADMIN", "LIBRARIAN"),
   async (req, res) => {
     const today = todayIsoDate();
     const q =
@@ -98,7 +98,7 @@ const readerBodySchema = z.object({
 router.post(
   "/docgia",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN", "LIBRARIAN"),
+  requireRole("ADMIN", "LIBRARIAN"),
   async (req: AuthenticatedRequest, res) => {
     const parsed = readerBodySchema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);
@@ -162,7 +162,7 @@ router.post(
 router.put(
   "/docgia/:id",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN", "LIBRARIAN"),
+  requireRole("ADMIN", "LIBRARIAN"),
   async (req: AuthenticatedRequest, res) => {
     const id = req.params.id;
     const existing = await db
@@ -228,7 +228,7 @@ router.put(
 router.delete(
   "/docgia/:id",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN", "LIBRARIAN"),
+  requireRole("ADMIN", "LIBRARIAN"),
   async (req: AuthenticatedRequest, res) => {
     const id = req.params.id;
     const existing = await db

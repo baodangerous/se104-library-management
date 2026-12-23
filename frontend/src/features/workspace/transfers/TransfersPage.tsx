@@ -70,7 +70,7 @@ export function TransfersPage({ userRole }: { userRole: UserRole }) {
     }
   }
 
-  const canApprove = userRole === 'HEAD_LIBRARIAN';
+  const canApprove = userRole === 'ADMIN';
 
   return (
     <div className="space-y-6">

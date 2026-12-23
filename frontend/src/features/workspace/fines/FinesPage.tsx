@@ -166,7 +166,7 @@ export function FinesPage({ userRole }: { userRole?: UserRole }) {
                       </Badge>
                     </td>
                     <td className="px-4 py-2.5 text-right space-x-1">
-                      {a.TrangThai === 'Chờ duyệt' && userRole === 'HEAD_LIBRARIAN' && (
+                      {a.TrangThai === 'Chờ duyệt' && userRole === 'ADMIN' && (
                         <>
                           <Button size="sm" variant="primary" onClick={() => handleDecideAdj(a.MaPhieuDieuChinh, 'Đã duyệt')} className="text-xs gap-1">
                             <CheckCircle2 className="w-3.5 h-3.5" /> Duyệt

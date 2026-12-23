@@ -7,20 +7,24 @@ export function apiUrl(path: string): string {
 
 export function getAuthToken(): string | null {
   try {
-    if (typeof window === 'undefined' || typeof window.localStorage === 'undefined') return null;
-    return window.localStorage.getItem(TOKEN_KEY);
+    if (typeof window === 'undefined') return null;
+    return window.localStorage.getItem(TOKEN_KEY) || window.sessionStorage.getItem(TOKEN_KEY);
   } catch {
     return null;
   }
 }
 
-export function setAuthToken(token: string | null): void {
+export function setAuthToken(token: string | null, remember = false): void {
   try {
-    if (typeof window === 'undefined' || typeof window.localStorage === 'undefined') return;
+    if (typeof window === 'undefined') return;
     if (!token) {
       window.localStorage.removeItem(TOKEN_KEY);
+      window.sessionStorage.removeItem(TOKEN_KEY);
     } else {
-      window.localStorage.setItem(TOKEN_KEY, token);
+      const destination = remember ? window.localStorage : window.sessionStorage;
+      const other = remember ? window.sessionStorage : window.localStorage;
+      destination.setItem(TOKEN_KEY, token);
+      other.removeItem(TOKEN_KEY);
     }
   } catch {
     // Chú thích: Bỏ qua lỗi lưu trữ của trình duyệt để không làm gián đoạn yêu cầu API.
@@ -108,7 +112,7 @@ function toCamelCase(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(toCamelCase);
   if (!value || typeof value !== 'object') return value;
   const aliases: Record<string, string> = {
-    TenDangNhap: 'username', tenDangNhap: 'username', MatKhau: 'password', MatKhauHienTai: 'currentPassword', MatKhauMoi: 'newPassword', XacNhanMatKhau: 'confirmPassword',
+    TenDangNhap: 'username', tenDangNhap: 'username', MatKhau: 'password', MatKhauHienTai: 'currentPassword', MatKhauMoi: 'newPassword', XacNhanMatKhau: 'confirmPassword', VaiTro: 'role',
     MaDocGia: 'readerId', MaSach: 'bookId', MaSachList: 'bookIds', MaChiTietMuonList: 'loanDetailIds', NgayTra: 'returnDate', NgayMuon: 'loanDate',
     MaTheLoai: 'categoryId', maTheLoai: 'categoryId', TieuDe: 'title', TomTat: 'summary', NoiDung: 'content', TrangThai: 'status', tinhTrang: 'status', MaPhong: 'roomId', NgayDat: 'date',
     KhungGio: 'timeSlot', HoTen: 'fullName', Email: 'email', DiaChi: 'address', NgaySinh: 'birthDate', MaLoaiDocGia: 'readerTypeId',
@@ -133,6 +137,7 @@ function toCamelCase(value: unknown): unknown {
     NoiBat: 'featured', MaKeSach: 'shelfId', MaKe: 'shelfId', AnhBia: 'coverImage', MoTa: 'description',
     TuoiToiThieu: 'tuoiToiThieu', TuoiToiDa: 'tuoiToiDa', ThoiHanThe: 'thoiHanThe', KhoangCachNamXuatBan: 'khoangCachNamXuatBan',
     SoSachMuonToiDa: 'soSachMuonToiDa', SoNgayMuonToiDa: 'soNgayMuonToiDa',
+    SoBanSaoSanSang: 'availableCopyCount', TongSoBanSao: 'totalCopyCount',
     Khoa: 'faculty', BacDaoTao: 'degreeLevel', MauSac: 'color', Icon: 'icon', ChuongTrinh: 'curriculum', MoTaNgan: 'shortDescription',
     tieuDe: 'title', NgayDang: 'publishedAt', ngayDang: 'publishedAt', ChuyenMuc: 'category', chuyenMuc: 'category', HinhAnh: 'imageUrl', hinhAnh: 'imageUrl', DuongDan: 'url', duongDan: 'url', tomTat: 'summary',
     TenTaiLieu: 'itemName', TacGia: 'author', NguoiGui: 'sender', NgayGui: 'submittedAt', MaYeuCau: 'requestId', TrangThaiDon: 'orderState',
@@ -169,6 +174,7 @@ function toLegacyCase<T>(value: T): T {
     soSachMuonToiDa: 'SoSachMuonToiDa', soNgayMuonToiDa: 'SoNgayMuonToiDa',
     readerTypeName: 'TenLoaiDocGia', totalDebt: 'TongNo', activeLoanCount: 'SoSachDangMuon', overdueLoanCount: 'SoSachQuaHan',
     categoryName: 'TenTheLoai', bookCount: 'SoLuongSach', authorId: 'MaTacGia', createdAt: 'NgayTao', cardCreatedAt: 'NgayLapThe', cardExpiresAt: 'NgayHetHan',
+    availableCopyCount: 'SoBanSaoSanSang', totalCopyCount: 'TongSoBanSao',
     dueDate: 'HanTra', fine: 'TienPhat', returned: 'DaTra', renewalCount: 'SoLanGiaHan', readerName: 'HoTenDocGia',
     detail: 'ChiTiet', detailId: 'MaChiTietMuon', returnDetailId: 'MaChiTietTra', lateDays: 'SoNgayTraTre', receiptId: 'MaPhieuThu', collectedAt: 'NgayThu',
     debtBeforeCollection: 'TongNoTruocThu', remainingDebt: 'ConLai', parameterId: 'MaThamSo', logId: 'MaNhatKy', occurredAt: 'ThoiGian', action: 'HanhDong',

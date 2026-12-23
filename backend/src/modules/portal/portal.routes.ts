@@ -52,16 +52,61 @@ portalRouter.get("/public/datphong", async (req, res) => {
   const rows = ngayDat
     ? await db
         .prepare(
-          `SELECT dp.*, ph.TenPhong FROM DATPHONG dp JOIN PHONGHOP ph ON ph.MaPhong = dp.MaPhong WHERE dp.NgayDat = ? ORDER BY dp.NgayDat DESC`,
+          `SELECT dp.MaDatPhong, dp.MaPhong, ph.TenPhong, dp.NgayDat, dp.KhungGio, dp.TrangThai
+           FROM DATPHONG dp JOIN PHONGHOP ph ON ph.MaPhong = dp.MaPhong
+           WHERE dp.NgayDat = ? AND dp.TrangThai IN ('Chờ duyệt', 'Đã xác nhận')
+           ORDER BY dp.NgayDat DESC`,
         )
         .all(ngayDat)
     : await db
         .prepare(
-          `SELECT dp.*, ph.TenPhong FROM DATPHONG dp JOIN PHONGHOP ph ON ph.MaPhong = dp.MaPhong ORDER BY dp.NgayDat DESC`,
+          `SELECT dp.MaDatPhong, dp.MaPhong, ph.TenPhong, dp.NgayDat, dp.KhungGio, dp.TrangThai
+           FROM DATPHONG dp JOIN PHONGHOP ph ON ph.MaPhong = dp.MaPhong
+           WHERE dp.TrangThai IN ('Chờ duyệt', 'Đã xác nhận')
+           ORDER BY dp.NgayDat DESC`,
         )
         .all();
   res.json(rows);
 });
+
+portalRouter.get(
+  "/datphong",
+  requireAuth,
+  requireRole("ADMIN", "LIBRARIAN", "READER"),
+  async (req: AuthenticatedRequest, res) => {
+    const rows = (await db
+      .prepare(
+        `SELECT dp.*, ph.TenPhong FROM DATPHONG dp
+         JOIN PHONGHOP ph ON ph.MaPhong = dp.MaPhong
+         WHERE dp.TrangThai IN ('Chờ duyệt', 'Đã xác nhận')
+         ORDER BY dp.NgayDat DESC, dp.MaDatPhong DESC`,
+      )
+      .all()) as Array<Record<string, any>>;
+    if (req.user!.VaiTro === "READER") {
+      const readerRows = rows.map((row) => {
+        const LaChuSoHuu =
+          String(row.Email || "").toLowerCase() === req.user!.TenDangNhap.toLowerCase() ||
+          Boolean(req.user!.MaDocGia && row.MaSoSV === req.user!.MaDocGia);
+        return {
+          MaDatPhong: row.MaDatPhong,
+          MaPhong: row.MaPhong,
+          TenPhong: row.TenPhong,
+          NgayDat: row.NgayDat,
+          KhungGio: row.KhungGio,
+          TrangThai: row.TrangThai,
+          LaChuSoHuu,
+          NguoiDat: LaChuSoHuu ? row.NguoiDat : "",
+          MaSoSV: LaChuSoHuu ? row.MaSoSV : "",
+          Email: LaChuSoHuu ? row.Email : "",
+          MucDich: LaChuSoHuu ? row.MucDich : "",
+        };
+      });
+      res.json(readerRows);
+      return;
+    }
+    res.json(rows);
+  },
+);
 
 portalRouter.post("/public/datphong", async (req, res) => {
   const { MaPhong, NguoiDat, MaSoSV, Email, NgayDat, KhungGio, MucDich } =
@@ -126,19 +171,37 @@ portalRouter.post("/public/datphong", async (req, res) => {
   });
 });
 
-portalRouter.patch("/public/datphong/:id/cancel", async (req, res) => {
+portalRouter.patch(
+  "/datphong/:id/cancel",
+  requireAuth,
+  requireRole("ADMIN", "LIBRARIAN", "READER"),
+  async (req: AuthenticatedRequest, res) => {
+  const booking = await db
+    .prepare("SELECT MaSoSV, Email, TrangThai FROM DATPHONG WHERE MaDatPhong = ?")
+    .get(req.params.id) as { MaSoSV: string; Email: string; TrangThai: string } | undefined;
+  if (!booking) return res.status(404).json({ error: "Không tìm thấy lịch đặt phòng." });
+  if (req.user!.VaiTro === "READER") {
+    const ownsBooking =
+      booking.Email.toLowerCase() === req.user!.TenDangNhap.toLowerCase() ||
+      Boolean(req.user!.MaDocGia && booking.MaSoSV === req.user!.MaDocGia);
+    if (!ownsBooking) return res.status(403).json({ error: "Bạn chỉ có thể hủy lịch đặt phòng của mình." });
+  }
+  if (!["Chờ duyệt", "Đã xác nhận"].includes(booking.TrangThai)) {
+    return res.status(400).json({ error: "Lịch đặt phòng này đã được xử lý." });
+  }
   const info = await db
     .prepare(`UPDATE DATPHONG SET TrangThai = 'Đã hủy' WHERE MaDatPhong = ?`)
     .run(req.params.id);
   if (info.changes === 0)
     return res.status(404).json({ error: "Không tìm thấy lịch đặt phòng." });
   res.json({ success: true });
-});
+  },
+);
 
 portalRouter.patch(
   "/datphong/:id/status",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN", "LIBRARIAN"),
+  requireRole("ADMIN", "LIBRARIAN"),
   async (req: AuthenticatedRequest, res) => {
     const allowed = ["Chờ duyệt", "Đã xác nhận", "Đã hủy"];
     const trangThai = String(req.body?.TrangThai || "");
@@ -187,15 +250,20 @@ portalRouter.patch(
   },
 );
 
-portalRouter.get("/public/yeucausach", async (_req, res) => {
-  res.json(
-    await db
-      .prepare(
-        "SELECT * FROM YEUCAUTAILIEU ORDER BY NgayGui DESC, MaYeuCau DESC",
-      )
-      .all(),
-  );
-});
+portalRouter.get(
+  "/yeucausach",
+  requireAuth,
+  requireRole("ADMIN", "LIBRARIAN"),
+  async (_req, res) => {
+    res.json(
+      await db
+        .prepare(
+          "SELECT * FROM YEUCAUTAILIEU ORDER BY NgayGui DESC, MaYeuCau DESC",
+        )
+        .all(),
+    );
+  },
+);
 
 portalRouter.post("/public/yeucausach", async (req, res) => {
   const { TenTaiLieu, TacGia, MaNganh, NguoiGui, Email, LyDo } = req.body ?? {};
@@ -235,7 +303,7 @@ portalRouter.post("/public/yeucausach", async (req, res) => {
 portalRouter.patch(
   "/yeucausach/:id/status",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN", "LIBRARIAN"),
+  requireRole("ADMIN", "LIBRARIAN"),
   async (req: AuthenticatedRequest, res) => {
     const allowed = ["Đang tiếp nhận", "Đã duyệt mua", "Đã bổ sung"];
     const trangThai = String(req.body?.TrangThai || "");
@@ -337,7 +405,18 @@ portalRouter.post(
 portalRouter.patch(
   "/dattruoc/:id/cancel",
   requireAuth,
+  requireRole("ADMIN", "LIBRARIAN", "READER"),
   async (req: AuthenticatedRequest, res) => {
+    const reservation = await db
+      .prepare("SELECT MaDocGia, TrangThai FROM DATTRUOC WHERE MaDatTruoc = ?")
+      .get(req.params.id) as { MaDocGia: string; TrangThai: string } | undefined;
+    if (!reservation) return res.status(404).json({ error: "Không tìm thấy phiếu đặt trước." });
+    if (req.user!.VaiTro === "READER" && reservation.MaDocGia !== req.user!.MaDocGia) {
+      return res.status(403).json({ error: "Bạn chỉ có thể hủy phiếu đặt trước của mình." });
+    }
+    if (!["Đang chờ", "Đã giữ chỗ"].includes(reservation.TrangThai)) {
+      return res.status(400).json({ error: "Phiếu đặt trước này đã được xử lý." });
+    }
     const info = await db
       .prepare(`UPDATE DATTRUOC SET TrangThai = 'Đã hủy' WHERE MaDatTruoc = ?`)
       .run(req.params.id);
@@ -422,14 +501,17 @@ portalRouter.post(
 portalRouter.get(
   "/reader/profile",
   requireAuth,
+  requireRole("READER"),
   async (req: AuthenticatedRequest, res) => {
-    const maDocGia =
-      req.user?.MaDocGia ||
-      (
-        await db.prepare("SELECT MaDocGia FROM DOCGIA LIMIT 1").get() as
-          | { MaDocGia?: string }
-          | undefined
-      )?.MaDocGia;
+    const maDocGia = req.user!.MaDocGia;
+    if (!maDocGia) {
+      return res.json({
+        docGia: null,
+        lichSuMuon: [],
+        phieuThuPhat: [],
+        thamSo: await db.prepare("SELECT * FROM THAMSO WHERE MaThamSo = 1").get(),
+      });
+    }
     const docGia = maDocGia
       ? await db
           .prepare(
@@ -469,7 +551,7 @@ portalRouter.get(
 portalRouter.get(
   "/dashboard/summary",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN", "LIBRARIAN"),
+  requireRole("ADMIN", "LIBRARIAN"),
   async (_req, res) => {
     const today = todayIsoDate();
     const tongSach = (
@@ -594,19 +676,19 @@ portalRouter.get(
 );
 
 /* ===========================
- * PORTAL NEWS & EVENTS CRUD (ADMIN & HEAD_LIBRARIAN)
+ * PORTAL NEWS & EVENTS CRUD (ADMIN)
  * =========================== */
 
 portalRouter.get("/public/tintuc", async (_req, res) => {
   const rows = await db
-    .prepare("SELECT * FROM PORTAL_TINTUC ORDER BY rowid DESC")
+    .prepare("SELECT * FROM PORTAL_TINTUC ORDER BY id DESC")
     .all();
   res.json(rows);
 });
 
 portalRouter.get("/public/nganhhoc", async (_req, res) => {
   const rows = await db
-    .prepare("SELECT * FROM NGANHHOC ORDER BY rowid ASC")
+    .prepare("SELECT * FROM NGANHHOC ORDER BY MaNganh ASC")
     .all() as Array<any>;
   res.json(
     rows.map((r) => ({
@@ -625,14 +707,14 @@ portalRouter.get("/public/nganhhoc", async (_req, res) => {
 
 portalRouter.get("/public/tusach", async (_req, res) => {
   const rows = await db
-    .prepare("SELECT * FROM TUSACH_CHUYENDE ORDER BY rowid ASC")
+    .prepare("SELECT * FROM TUSACH_CHUYENDE ORDER BY id ASC")
     .all();
   res.json(rows);
 });
 
 portalRouter.get("/public/portal-bundle", async (_req, res) => {
   const majorRows = await db
-    .prepare("SELECT * FROM NGANHHOC ORDER BY rowid ASC")
+    .prepare("SELECT * FROM NGANHHOC ORDER BY MaNganh ASC")
     .all() as Array<any>;
   const majors = majorRows.map((r) => ({
     MaNganh: r.MaNganh,
@@ -646,10 +728,10 @@ portalRouter.get("/public/portal-bundle", async (_req, res) => {
     MoTaNgan: r.MoTaNgan,
   }));
   const news = await db
-    .prepare("SELECT * FROM PORTAL_TINTUC ORDER BY rowid DESC")
+    .prepare("SELECT * FROM PORTAL_TINTUC ORDER BY id DESC")
     .all();
   const shelves = await db
-    .prepare("SELECT * FROM TUSACH_CHUYENDE ORDER BY rowid ASC")
+    .prepare("SELECT * FROM TUSACH_CHUYENDE ORDER BY id ASC")
     .all();
   const cfgRow = await db
     .prepare("SELECT valueJson FROM PORTAL_META WHERE key = 'config'")
@@ -669,7 +751,7 @@ portalRouter.get("/public/portal-bundle", async (_req, res) => {
 portalRouter.post(
   "/tintuc",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN"),
+  requireRole("ADMIN"),
   async (req: AuthenticatedRequest, res) => {
     const { tieuDe, ngayDang, chuyenMuc, hinhAnh, duongDan, tomTat } =
       req.body ?? {};
@@ -719,10 +801,75 @@ portalRouter.post(
   },
 );
 
+portalRouter.post(
+  "/admin/import-news",
+  requireAuth,
+  requireRole("ADMIN"),
+  async (req: AuthenticatedRequest, res) => {
+    const items = req.body?.items;
+    if (!Array.isArray(items) || items.length < 1 || items.length > 500) {
+      return res.status(400).json({ error: "Danh sách nhập phải có từ 1 đến 500 bài." });
+    }
+    const invalidItem = items.find((item: Record<string, unknown>) => {
+      const sourceId = String(item.SourceId || "").trim();
+      const title = String(item.TieuDe || "").trim();
+      const summary = String(item.TomTat || "").trim();
+      return !/^[a-zA-Z0-9_-]{1,100}$/.test(sourceId) || title.length < 4 || summary.length < 6;
+    });
+    if (invalidItem) {
+      return res.status(400).json({ error: "Một bài nhập thiếu mã nguồn, tiêu đề hoặc nội dung hợp lệ." });
+    }
+    const normalized = items.map((item: Record<string, unknown>) => {
+      const sourceId = String(item.SourceId).trim();
+      const title = String(item.TieuDe).trim();
+      const summary = String(item.TomTat).trim();
+      return {
+        id: `crawl-${sourceId}`,
+        title: title.slice(0, 500),
+        date: String(item.NgayDang || "").trim(),
+        category: String(item.ChuyenMuc || "Học liệu mới").trim().slice(0, 100),
+        image: String(item.HinhAnh || "").trim() || null,
+        url: String(item.DuongDan || "").trim() || null,
+        summary,
+      };
+    });
+
+    const uniqueIds = new Set(normalized.map((item) => item.id));
+    if (uniqueIds.size !== normalized.length) {
+      return res.status(400).json({ error: "Tệp nhập có mã bài viết bị trùng." });
+    }
+    const importNews = db.transaction(async () => {
+      for (const item of normalized) {
+        await db.prepare(
+          `INSERT INTO PORTAL_TINTUC (id, tieuDe, ngayDang, chuyenMuc, hinhAnh, duongDan, tomTat)
+           VALUES (?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT (id) DO UPDATE SET
+             tieuDe = EXCLUDED.tieuDe,
+             ngayDang = EXCLUDED.ngayDang,
+             chuyenMuc = EXCLUDED.chuyenMuc,
+             hinhAnh = EXCLUDED.hinhAnh,
+             duongDan = EXCLUDED.duongDan,
+             tomTat = EXCLUDED.tomTat`,
+        ).run(item.id, item.title, item.date, item.category, item.image, item.url, item.summary);
+      }
+    });
+    await importNews();
+    await writeAuditLog({
+      MaTaiKhoan: req.user!.MaTaiKhoan,
+      TenDangNhap: req.user!.TenDangNhap,
+      VaiTro: req.user!.VaiTro,
+      HanhDong: "IMPORT_PORTAL_NEWS",
+      BangTacDong: "PORTAL_TINTUC",
+      ChiTiet: `Nhập/cập nhật ${normalized.length} bài crawl từ LibUIT.`,
+    });
+    res.json({ imported: normalized.length, updatedExisting: normalized.length });
+  },
+);
+
 portalRouter.put(
   "/tintuc/:id",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN"),
+  requireRole("ADMIN"),
   async (req: AuthenticatedRequest, res) => {
     const existing = await db
       .prepare("SELECT * FROM PORTAL_TINTUC WHERE id = ?")
@@ -776,7 +923,7 @@ portalRouter.put(
 portalRouter.delete(
   "/tintuc/:id",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN"),
+  requireRole("ADMIN"),
   async (req: AuthenticatedRequest, res) => {
     const existing = await db
       .prepare("SELECT * FROM PORTAL_TINTUC WHERE id = ?")

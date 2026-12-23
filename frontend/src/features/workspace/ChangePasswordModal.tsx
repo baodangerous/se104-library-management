@@ -32,8 +32,8 @@ export function ChangePasswordModal({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (newPassword.length < 6) {
-      toast.error('Mật khẩu mới phải có tối thiểu 6 ký tự.');
+    if (newPassword.length < 8) {
+      toast.error('Mật khẩu mới phải có tối thiểu 8 ký tự.');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -74,7 +74,7 @@ export function ChangePasswordModal({
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="cp-new">Mật khẩu mới (tối thiểu 6 ký tự)</Label>
+          <Label htmlFor="cp-new">Mật khẩu mới (tối thiểu 8 ký tự)</Label>
           <Input
             id="cp-new"
             type="password"
@@ -82,7 +82,7 @@ export function ChangePasswordModal({
             onChange={(e) => setNewPassword(e.target.value)}
             placeholder="Nhập mật khẩu mới"
             autoComplete="new-password"
-            minLength={6}
+            minLength={8}
             required
           />
         </div>
@@ -95,7 +95,7 @@ export function ChangePasswordModal({
             onChange={(e) => setConfirmPassword(e.target.value)}
             placeholder="Nhập lại mật khẩu mới"
             autoComplete="new-password"
-            minLength={6}
+            minLength={8}
             required
           />
         </div>

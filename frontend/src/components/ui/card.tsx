@@ -1,5 +1,5 @@
-﻿import * as React from 'react';
-import { cn } from '../../lib/utils';
+﻿import * as React from "react";
+import { cn } from "../../lib/utils";
 
 export function SurfaceCard({
   className,
@@ -9,8 +9,8 @@ export function SurfaceCard({
   return (
     <div
       className={cn(
-        'bg-white border border-slate-200 rounded-xl shadow-xs',
-        className
+        "bg-white border border-slate-200/90 rounded-2xl shadow-[0_2px_12px_rgba(15,23,42,0.035)]",
+        className,
       )}
       {...props}
     >
@@ -33,8 +33,8 @@ export function SurfaceCardHeader({
   return (
     <div
       className={cn(
-        'flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between px-6 py-4 border-b border-slate-100',
-        className
+        "flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between px-5 sm:px-6 py-4 border-b border-slate-100 bg-gradient-to-r from-white to-slate-50/60 rounded-t-2xl",
+        className,
       )}
     >
       <div className="min-w-0">
@@ -45,7 +45,9 @@ export function SurfaceCardHeader({
           <p className="text-xs text-slate-500 mt-0.5">{description}</p>
         ) : null}
       </div>
-      {action ? <div className="shrink-0 flex items-center gap-2">{action}</div> : null}
+      {action ? (
+        <div className="shrink-0 flex items-center gap-2">{action}</div>
+      ) : null}
     </div>
   );
 }
@@ -56,7 +58,7 @@ export function CardBody({
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn('p-6', className)} {...props}>
+    <div className={cn("p-6", className)} {...props}>
       {children}
     </div>
   );
@@ -64,5 +66,3 @@ export function CardBody({
 
 export const Card = SurfaceCard;
 export const CardHeader = SurfaceCardHeader;
-
-

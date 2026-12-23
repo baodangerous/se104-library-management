@@ -2,6 +2,7 @@
 import type { PortalTabId } from '../types/portal';
 
 export type HashRoute =
+  | { area: 'login' }
   | { area: 'portal'; tab: PortalTabId; bookId?: string }
   | { area: 'workspace'; page: NavPageId };
 
@@ -33,6 +34,8 @@ const STAFF_PAGES: NavPageId[] = [
 export function parseHashRoute(hash: string): HashRoute {
   const clean = hash.replace(/^#\/?/, '').trim();
   if (!clean) return { area: 'portal', tab: 'home' };
+
+  if (clean.split('?')[0] === 'login') return { area: 'login' };
 
   if (clean.startsWith('book/')) {
     const bookId = decodeURIComponent(clean.slice('book/'.length)).trim();

@@ -31,6 +31,8 @@ export interface BookWithStatus {
   TacGiaList: string[];
   TacGiaIds: number[];
   TinhTrang: "Có sẵn" | "Đang mượn";
+  SoBanSaoSanSang: number;
+  TongSoBanSao: number;
   NguoiDangMuon: string | null;
   HanTraHienTai: string | null;
 }
@@ -55,6 +57,8 @@ interface BookQueryRow {
   TacGiaJoined: string | null;
   TacGiaIdsJoined: string | null;
   TinhTrang: "Có sẵn" | "Đang mượn";
+  SoBanSaoSanSang: number;
+  TongSoBanSao: number;
   NguoiDangMuon: string | null;
   HanTraHienTai: string | null;
 }
@@ -75,11 +79,12 @@ export async function getBooksWithStatus(filters?: {
        (SELECT STRING_AGG(tg.matacgia::text, ',')
           FROM sach_tacgia st JOIN tacgia tg ON tg.matacgia = st.matacgia
          WHERE st.masach = s.masach) AS "TacGiaIdsJoined",
+       (SELECT COUNT(*)::int FROM bansao bs
+         WHERE bs.masach = s.masach AND bs.tinhtrang = 'Sẵn sàng') AS "SoBanSaoSanSang",
+       (SELECT COUNT(*)::int FROM bansao bs WHERE bs.masach = s.masach) AS "TongSoBanSao",
        CASE WHEN EXISTS (
-         SELECT 1 FROM chitietphieumuon ct
-         LEFT JOIN chitietphieutra tr ON tr.machitietmuon = ct.machitietmuon
-         WHERE ct.masach = s.masach AND tr.machitiettra IS NULL
-       ) THEN 'Đang mượn' ELSE 'Có sẵn' END AS "TinhTrang",
+         SELECT 1 FROM bansao bs WHERE bs.masach = s.masach AND bs.tinhtrang = 'Sẵn sàng'
+       ) THEN 'Có sẵn' ELSE 'Đang mượn' END AS "TinhTrang",
        (SELECT dg.hoten FROM chitietphieumuon ct
           JOIN phieumuon pm ON pm.maphieumuon = ct.maphieumuon
           JOIN docgia dg ON dg.madocgia = pm.madocgia
@@ -114,6 +119,8 @@ export async function getBooksWithStatus(filters?: {
       ? row.TacGiaIdsJoined.split(",").map(Number)
       : [],
     TinhTrang: row.TinhTrang,
+    SoBanSaoSanSang: Number(row.SoBanSaoSanSang || 0),
+    TongSoBanSao: Number(row.TongSoBanSao || 0),
     NguoiDangMuon: row.NguoiDangMuon,
     HanTraHienTai: row.HanTraHienTai,
   }));

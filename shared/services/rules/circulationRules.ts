@@ -10,7 +10,7 @@ export interface BorrowEligibilityInput {
   ngayLapThe: string;
   ngayHetHan: string;
   activeLoans: { MaSach: string; TenSach: string; HanTra: string }[];
-  requestedBooks: { MaSach: string; TenSach: string; TinhTrang: 'Có sẵn' | 'Đang mượn' }[];
+  requestedBooks: { MaSach: string; MaBanSao?: string; TenSach: string; TinhTrang: 'Có sẵn' | 'Đang mượn' }[];
   thamSo: Pick<ThamSo, 'SoSachMuonToiDa' | 'SoNgayMuonToiDa'>;
 }
 
@@ -29,12 +29,12 @@ export function validateBorrowEligibility(
     return { valid: false, error: 'Vui lòng chọn ít nhất 1 quyển sách để cho mượn.' };
   }
 
-  const seenIds = new Set<string>();
+  const seenCopyIds = new Set<string>();
   for (const b of requestedBooks) {
-    if (seenIds.has(b.MaSach)) {
-      return { valid: false, error: `Sách "${b.TenSach}" (${b.MaSach}) bị chọn trùng lặp.` };
+    if (b.MaBanSao && seenCopyIds.has(b.MaBanSao)) {
+      return { valid: false, error: `Bản sao "${b.MaBanSao}" bị chọn trùng lặp.` };
     }
-    seenIds.add(b.MaSach);
+    if (b.MaBanSao) seenCopyIds.add(b.MaBanSao);
   }
 
   if (diffDaysIso(ngayMuon, ngayLapThe) < 0) {

@@ -80,6 +80,23 @@ export const portalService = {
     return created;
   },
 
+  async importCrawledNews(items: Array<{
+    sourceId: string;
+    title: string;
+    publishedAt: string;
+    category: string;
+    imageUrl?: string;
+    url?: string;
+    summary: string;
+  }>): Promise<{ imported: number; updatedExisting: number }> {
+    const result = await apiRequest<{ imported: number; updatedExisting: number }>(
+      '/admin/import-news',
+      { method: 'POST', body: JSON.stringify({ items }) },
+    );
+    cachedNews = await apiRequest<TinHoatDong[]>('/public/news');
+    return result;
+  },
+
   async updateNews(id: string, payload: Partial<Omit<TinHoatDong, 'id'>>): Promise<TinHoatDong> {
     const updated = await apiRequest<TinHoatDong>(`/tintuc/${encodeURIComponent(id)}`, {
       method: 'PUT',

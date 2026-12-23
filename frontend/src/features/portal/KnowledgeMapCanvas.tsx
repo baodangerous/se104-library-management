@@ -178,7 +178,8 @@ export function KnowledgeMapCanvas({
           onSelectNode(node as KnowledgeNode);
         }}
         nodeCanvasObject={(rawNode, ctx, globalScale) => {
-          const node = rawNode as KnowledgeNode & { x?: number; y?: number };
+          const node = rawNode as Partial<KnowledgeNode> & { x?: number; y?: number };
+          const label = typeof node.label === 'string' ? node.label : '';
           const x = node.x ?? 0;
           const y = node.y ?? 0;
           const isSelected = node.id === selectedNodeId;
@@ -219,7 +220,7 @@ export function KnowledgeMapCanvas({
             const screenPx = isSelected || node.type === 'MAJOR' ? 12 : 10.5;
             const fontSize = Math.max(3, Math.min(11, screenPx / Math.max(0.75, globalScale)));
             ctx.font = `${isSelected || node.type === 'MAJOR' ? '600' : '500'} ${fontSize}px Inter, system-ui, sans-serif`;
-            const text = node.label.length > 24 ? `${node.label.slice(0, 23)}…` : node.label;
+            const text = label.length > 24 ? `${label.slice(0, 23)}…` : label;
             const textWidth = ctx.measureText(text).width;
             const padX = fontSize * 0.4;
             const padY = fontSize * 0.2;

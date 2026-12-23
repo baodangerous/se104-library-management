@@ -197,7 +197,11 @@ export function RoomBookingPanel({ user }: { user: AuthUser | null }) {
         </form>
       </div>
 
-      <RoomBookingList bookings={bookings} onRequestCancel={setCancelTarget} />
+      <RoomBookingList
+        bookings={bookings}
+        onRequestCancel={setCancelTarget}
+        canCancel={(booking) => Boolean(user && (user.VaiTro !== 'READER' || booking.LaChuSoHuu))}
+      />
 
       <ConfirmDialog
         open={Boolean(cancelTarget)}

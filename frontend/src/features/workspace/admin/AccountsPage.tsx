@@ -15,9 +15,7 @@ import { useAccounts } from './useAccounts';
 
 const ROLE_TEXT: Record<UserRole, string> = {
   ADMIN: 'Quản trị hệ thống',
-  HEAD_LIBRARIAN: 'Quản lý thư viện',
   LIBRARIAN: 'Thủ thư',
-  CATALOGER: 'Nhân viên biên mục',
   READER: 'Độc giả UIT',
 };
 
@@ -69,6 +67,11 @@ export function AccountsPage({ currentRole }: { currentRole: UserRole }) {
         accessorKey: 'HoTen',
         header: 'Họ tên',
         cell: ({ row }) => <span className="font-medium text-slate-900">{row.original.HoTen}</span>,
+      },
+      {
+        accessorKey: 'Email',
+        header: 'Email Google',
+        cell: ({ row }) => <span className="text-xs text-slate-500">{row.original.Email || 'Chưa liên kết'}</span>,
       },
       {
         accessorKey: 'VaiTro',
@@ -144,7 +147,7 @@ export function AccountsPage({ currentRole }: { currentRole: UserRole }) {
       <WorkspacePageHeader
         eyebrow="Quản trị & Bảo mật"
         title="Tài khoản & Phân quyền"
-        description="Quản lý tài khoản 5 vai trò và ma trận phân quyền chi tiết theo chức năng."
+        description="Quản lý ba vai trò tài khoản và ma trận phân quyền theo chức năng."
         actions={
           <Button onClick={state.openCreate} size="sm" className="gap-1.5">
             <ShieldPlus className="w-4 h-4" /> Tạo tài khoản
@@ -185,7 +188,7 @@ export function AccountsPage({ currentRole }: { currentRole: UserRole }) {
               <thead className="bg-slate-50 text-slate-500 uppercase border-b border-slate-200">
                 <tr>
                   <th className="px-4 py-2.5">Quyền chức năng</th>
-                  {(['ADMIN', 'HEAD_LIBRARIAN', 'LIBRARIAN', 'CATALOGER', 'READER'] as UserRole[]).map((r) => (
+                  {(['ADMIN', 'LIBRARIAN', 'READER'] as UserRole[]).map((r) => (
                     <th key={r} className="px-3 py-2.5 text-center">{ROLE_TEXT[r]}</th>
                   ))}
                 </tr>
@@ -197,7 +200,7 @@ export function AccountsPage({ currentRole }: { currentRole: UserRole }) {
                       <p className="font-medium text-slate-800">{p.TenQuyen}</p>
                       <p className="font-mono text-[10px] text-slate-400">{p.MaQuyen} · {p.NhomChucNang}</p>
                     </td>
-                    {(['ADMIN', 'HEAD_LIBRARIAN', 'LIBRARIAN', 'CATALOGER', 'READER'] as UserRole[]).map((role) => {
+                    {(['ADMIN', 'LIBRARIAN', 'READER'] as UserRole[]).map((role) => {
                       const checked = matrix.rolePermissions.some(
                         (rp) => rp.MaVaiTro === role && rp.MaQuyen === p.MaQuyen
                       );

@@ -5,9 +5,10 @@ import type { LichDatPhong } from '../../types/portal';
 interface RoomBookingListProps {
   bookings: LichDatPhong[];
   onRequestCancel: (booking: LichDatPhong) => void;
+  canCancel: (booking: LichDatPhong) => boolean;
 }
 
-export function RoomBookingList({ bookings, onRequestCancel }: RoomBookingListProps) {
+export function RoomBookingList({ bookings, onRequestCancel, canCancel }: RoomBookingListProps) {
   return (
     <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-4">
       <div className="flex items-center justify-between">
@@ -39,10 +40,8 @@ export function RoomBookingList({ bookings, onRequestCancel }: RoomBookingListPr
               <Calendar className="w-3.5 h-3.5" />
               {formatDateVN(item.NgayDat)} · {item.KhungGio}
             </p>
-            <p className="text-xs text-slate-600">
-              {item.NguoiDat} ({item.MaSoSV}) — {item.MucDich}
-            </p>
-            {item.TrangThai === 'Đã xác nhận' || item.TrangThai === 'Chờ duyệt' ? (
+            {item.NguoiDat ? <p className="text-xs text-slate-600">{item.NguoiDat} ({item.MaSoSV}) — {item.MucDich}</p> : null}
+            {canCancel(item) && (item.TrangThai === 'Đã xác nhận' || item.TrangThai === 'Chờ duyệt') ? (
               <button
                 type="button"
                 onClick={() => onRequestCancel(item)}

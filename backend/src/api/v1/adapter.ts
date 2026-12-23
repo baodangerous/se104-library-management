@@ -116,7 +116,7 @@ function toCamelCase(value: string): string {
 }
 
 const fieldAliases: Record<string, string> = {
-  username: "Ten Dang Nhap",
+  username: "TenDangNhap",
   password: "MatKhau",
   currentPassword: "MatKhauHienTai",
   newPassword: "MatKhauMoi",
@@ -427,6 +427,8 @@ const fieldAliases: Record<string, string> = {
   TacGia: "author",
   TrangThaiDon: "orderState",
   MoTaNgan: "shortDescription",
+  SoBanSaoSanSang: "availableCopyCount",
+  TongSoBanSao: "totalCopyCount",
 };
 
 const englishFieldAliases: Record<string, string> = Object.fromEntries(
@@ -594,6 +596,7 @@ routeAdapter.use((req: Request, res: Response, next) => {
 routeAdapter.use((req: Request, res: Response, next) => {
   // Chú thích: Giữ route nghiệp vụ hiện tại, chỉ đổi ngôn ngữ hợp đồng tại biên API.
   const originalPath = req.url;
+  const originalBody = req.body;
   const [pathname, query = ""] = originalPath.split("?");
   req.url = `${normalizePath(pathname)}${query ? `?${query}` : ""}`;
   req.query = fromEnglishQuery(req.query) as Request["query"];
@@ -601,12 +604,15 @@ routeAdapter.use((req: Request, res: Response, next) => {
     ? req.body
     : fromEnglishBody(req.body);
   if (pathname === "/auth/login")
-    req.body = { TenDangNhap: req.body?.username, MatKhau: req.body?.password };
+    req.body = {
+      TenDangNhap: originalBody?.username,
+      MatKhau: originalBody?.password,
+    };
   if (pathname === "/auth/change-password")
     req.body = {
-      MatKhauHienTai: req.body?.currentPassword,
-      MatKhauMoi: req.body?.newPassword,
-      XacNhanMatKhau: req.body?.confirmPassword,
+      MatKhauHienTai: originalBody?.currentPassword,
+      MatKhauMoi: originalBody?.newPassword,
+      XacNhanMatKhau: originalBody?.confirmPassword,
     };
 
   // Chatbot retains its shared response contract, including Sach cards.

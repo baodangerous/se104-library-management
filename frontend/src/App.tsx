@@ -1,7 +1,9 @@
 ﻿import * as React from "react";
 import { Toaster, toast } from "sonner";
 import { PublicPortalShell } from "./features/portal/PublicPortalShell";
+import { LoginPage } from "./features/portal/LoginPage";
 import { WorkspaceApp } from "./features/workspace/WorkspaceApp";
+import { ConfirmDialog } from "./components/ui/dialog";
 import { parseHashRoute, setHashRoute } from "./lib/hashRouter";
 import { authService } from "./services/authService";
 import { portalService } from "./services/portalService";
@@ -20,6 +22,16 @@ export default function App() {
     return initialSession?.mode ?? "portal";
   });
   const [portalDataVersion, setPortalDataVersion] = React.useState(0);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = React.useState(false);
+  const [showLoginPage, setShowLoginPage] = React.useState(() =>
+    parseHashRoute(typeof window !== "undefined" ? window.location.hash : "").area === "login",
+  );
+
+  React.useEffect(() => {
+    const syncRoute = () => setShowLoginPage(parseHashRoute(window.location.hash).area === "login");
+    window.addEventListener("hashchange", syncRoute);
+    return () => window.removeEventListener("hashchange", syncRoute);
+  }, []);
 
   React.useEffect(() => {
     portalService
@@ -57,6 +69,7 @@ export default function App() {
     setUser(loggedInUser);
     setMode("workspace");
     authService.saveMode(loggedInUser.MaTaiKhoan, "workspace");
+    setHashRoute("staff/dashboard");
   }
 
   function handleLogout() {
@@ -66,14 +79,24 @@ export default function App() {
     toast.info("Đã đăng xuất khỏi không gian làm việc.");
   }
 
+  function confirmLogout() {
+    setLogoutConfirmOpen(false);
+    handleLogout();
+  }
+
   return (
     <>
       <Toaster position="bottom-right" richColors closeButton />
-      {mode === "workspace" && user ? (
+      {showLoginPage ? (
+        <LoginPage
+          onLoginSuccess={handleLoginSuccess}
+          onBack={() => setHashRoute("")}
+        />
+      ) : mode === "workspace" && user ? (
         <WorkspaceApp
           user={user}
           onBackToPortal={() => updateMode("portal")}
-          onLogout={handleLogout}
+          onLogout={() => setLogoutConfirmOpen(true)}
         />
       ) : (
         <PublicPortalShell
@@ -81,9 +104,18 @@ export default function App() {
           user={user}
           onLoginSuccess={handleLoginSuccess}
           onEnterWorkspace={() => updateMode("workspace")}
-          onLogout={handleLogout}
+          onLogout={() => setLogoutConfirmOpen(true)}
         />
       )}
+      <ConfirmDialog
+        open={logoutConfirmOpen}
+        onOpenChange={setLogoutConfirmOpen}
+        title="Xác nhận đăng xuất"
+        description={`Bạn có chắc muốn đăng xuất khỏi tài khoản${user?.HoTen ? ` ${user.HoTen}` : ''}?`}
+        confirmLabel="Đăng xuất"
+        cancelLabel="Ở lại"
+        onConfirm={confirmLogout}
+      />
     </>
   );
 }

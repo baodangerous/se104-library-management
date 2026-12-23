@@ -1,4 +1,3 @@
-﻿import bcrypt from "bcryptjs";
 import type Database from "better-sqlite3";
 import {
   addDaysIso,
@@ -21,18 +20,18 @@ function ensureColumn(
 
 export function migrateOperationalTables(
   db: Database.Database,
-  seedPassword: string,
+  _seedPassword: string,
 ): void {
   const today = todayIsoDate();
 
-  // 1. Upgrade TAIKHOAN CHECK constraint to allow CATALOGER if needed
+  // 1. Upgrade TAIKHOAN CHECK constraint to allow LIBRARIAN if needed
   const tkTable = db
     .prepare(
       "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'TAIKHOAN'",
     )
     .get() as { sql: string } | undefined;
 
-  if (tkTable && !tkTable.sql.includes("CATALOGER")) {
+  if (tkTable && (!tkTable.sql.includes("'ADMIN'") || !tkTable.sql.includes("'READER'"))) {
     db.pragma("foreign_keys = OFF");
     db.exec(`
       CREATE TABLE TAIKHOAN_NEW (
@@ -40,7 +39,7 @@ export function migrateOperationalTables(
         TenDangNhap TEXT NOT NULL UNIQUE,
         MatKhauHash TEXT NOT NULL,
         HoTen TEXT NOT NULL,
-        VaiTro TEXT NOT NULL CHECK (VaiTro IN ('ADMIN', 'HEAD_LIBRARIAN', 'LIBRARIAN', 'CATALOGER', 'READER')),
+        VaiTro TEXT NOT NULL CHECK (VaiTro IN ('ADMIN', 'LIBRARIAN', 'READER')),
         MaDocGia TEXT,
         TrangThai TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (TrangThai IN ('ACTIVE', 'LOCKED')),
         NgayTao TEXT NOT NULL,
@@ -398,31 +397,6 @@ export function migrateOperationalTables(
   `);
 
   const runSeed = db.transaction(() => {
-    // Seed 5th role: CATALOGER + ensure HEAD_LIBRARIAN exists
-    const passHash = bcrypt.hashSync(seedPassword, 10);
-    const insAccount = db.prepare(
-      `INSERT OR IGNORE INTO TAIKHOAN (TenDangNhap, MatKhauHash, HoTen, VaiTro, MaDocGia, TrangThai, NgayTao, MaCN)
-       VALUES (?, ?, ?, ?, ?, 'ACTIVE', ?, ?)`,
-    );
-    insAccount.run(
-      "head@uit.edu.vn",
-      passHash,
-      "Đỗ Thị Thanh Tuyền",
-      "HEAD_LIBRARIAN",
-      null,
-      today,
-      "CN01",
-    );
-    insAccount.run(
-      "bienmuc@uit.edu.vn",
-      passHash,
-      "Trần Minh Biên Mục",
-      "CATALOGER",
-      null,
-      today,
-      "CN01",
-    );
-
     // Seed LOAIDOCGIA KH + configurable limits
     db.prepare(
       `INSERT OR IGNORE INTO LOAIDOCGIA (MaLoaiDocGia, TenLoaiDocGia, TuoiToiThieu, TuoiToiDa, ThoiHanThe_Thang, SoTaiLieuToiDa, SoNgayMuonToiDa)
@@ -607,6 +581,9 @@ export function migrateOperationalTables(
         READER: ["CATALOG_VIEW", "ACQ_REQUEST"],
         LIBRARIAN: [
           "CATALOG_VIEW",
+          "CATALOG_EDIT",
+          "COPY_MANAGE",
+          "ACQ_RECEIVE",
           "READER_MANAGE",
           "LOAN_CREATE",
           "RETURN_PROCESS",
@@ -616,25 +593,10 @@ export function migrateOperationalTables(
           "DISPOSAL_PROPOSE",
           "FINANCE_COLLECT",
         ],
-        CATALOGER: [
-          "CATALOG_VIEW",
-          "CATALOG_EDIT",
-          "COPY_MANAGE",
-          "ACQ_RECEIVE",
-          "TRANSFER_WAREHOUSE",
-          "INVENTORY_COUNT",
-          "DISPOSAL_PROPOSE",
-        ],
-        HEAD_LIBRARIAN: permissions
+        ADMIN: permissions
           .map((p) => p[0])
-          .filter((id) => id !== "BACKUP_MANAGE"),
-        ADMIN: [
-          "CATALOG_VIEW",
-          "REGULATION_EDIT",
-          "ACCOUNT_MANAGE",
-          "AUDIT_VIEW",
-          "BACKUP_MANAGE",
-        ],
+          .filter((id) => id !== "BACKUP_MANAGE")
+          .concat("BACKUP_MANAGE"),
       };
       const insRolePerm = db.prepare(
         "INSERT OR IGNORE INTO VAITROQUYEN (MaVaiTro, MaQuyen) VALUES (?, ?)",
@@ -662,8 +624,7 @@ export function migrateOperationalTables(
       insScope.run(s.MaTaiKhoan, "CN01");
       if (
         s.VaiTro === "ADMIN" ||
-        s.VaiTro === "HEAD_LIBRARIAN" ||
-        s.VaiTro === "CATALOGER"
+        s.VaiTro === "LIBRARIAN"
       ) {
         insScope.run(s.MaTaiKhoan, "CN02");
       }
@@ -748,12 +709,12 @@ export function migrateOperationalTables(
 
       db.prepare(
         `INSERT INTO KEHOACHMUASAM (MaKeHoach, TenKeHoach, NganSach, NganSachDaDung, NgayBatDau, NgayKetThuc, NguoiDuyet)
-         VALUES ('KH2026-HK1', 'Kế hoạch bổ sung Giáo trình & Tham khảo HK1 2026', 85000000, 12500000, ?, ?, 'head@uit.edu.vn')`,
+         VALUES ('KH2026-HK1', 'Kế hoạch bổ sung Giáo trình & Tham khảo HK1 2026', 85000000, 12500000, ?, ?, 'admin@uit.edu.vn')`,
       ).run(addDaysIso(today, -30), addDaysIso(today, 90));
 
       db.prepare(
         `INSERT INTO DONDATMUA (MaDonDatMua, MaKeHoach, MaNCC, NgayDat, TrangThai, NguoiLap)
-         VALUES ('DM2026-001', 'KH2026-HK1', 'NCC01', ?, 'Đã gửi', 'head@uit.edu.vn')`,
+         VALUES ('DM2026-001', 'KH2026-HK1', 'NCC01', ?, 'Đã gửi', 'admin@uit.edu.vn')`,
       ).run(addDaysIso(today, -10));
 
       db.prepare(

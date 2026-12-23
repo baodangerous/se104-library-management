@@ -1,4 +1,4 @@
-﻿import * as React from 'react';
+import * as React from 'react';
 import { ChevronDown, ChevronsUpDown, HelpCircle } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
@@ -43,7 +43,7 @@ const FAQ_ITEMS: FaqItem[] = [
     category: 'Đề xuất tài liệu',
     question: 'Sinh viên muốn đề xuất mua thêm sách mới hoặc nộp luận văn thì làm ở đâu?',
     answer:
-      'Để đề xuất bổ sung giáo trình/sách chuyên ngành mới, bạn gửi biểu mẫu tại mục Dịch vụ → Yêu cầu bổ sung tài liệu; Thủ thư và Phụ trách thư viện sẽ tiếp nhận và cập nhật trạng thái duyệt mua ngay trên hệ thống. Đối với luận văn/khóa luận tốt nghiệp, bạn nộp bản in tại quầy và tải bản số lên kho lưu trữ ir.vnulib.edu.vn.',
+      'Để đề xuất bổ sung giáo trình/sách chuyên ngành mới, bạn gửi biểu mẫu tại mục Dịch vụ → Yêu cầu bổ sung tài liệu; Thủ thư sẽ tiếp nhận và cập nhật trạng thái duyệt mua ngay trên hệ thống. Đối với luận văn/khóa luận tốt nghiệp, bạn nộp bản in tại quầy và tải bản số lên kho lưu trữ ir.vnulib.edu.vn.',
   },
   {
     id: 'faq-6',

@@ -61,7 +61,7 @@ portalFeaturesRouter.get("/public/courses", async (_req, res) => {
 portalFeaturesRouter.post(
   "/ops/courses/link",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN", "CATALOGER"),
+  requireRole("ADMIN", "LIBRARIAN"),
   async (req: AuthenticatedRequest, res) => {
     const schema = z.object({
       MaSach: z.string().trim().min(1),
@@ -91,7 +91,7 @@ portalFeaturesRouter.post(
 portalFeaturesRouter.delete(
   "/ops/courses/link",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN", "CATALOGER"),
+  requireRole("ADMIN", "LIBRARIAN"),
   async (req: AuthenticatedRequest, res) => {
     const maSach = String(req.query.maSach || "");
     const maMon = String(req.query.maMon || "");

@@ -30,7 +30,7 @@ export const router = createAsyncRouter();
 router.post(
   "/admin/book-covers",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN", "CATALOGER"),
+  requireRole("ADMIN", "LIBRARIAN"),
   express.raw({
     type: () => true,
     limit: "8mb",
@@ -145,7 +145,7 @@ router.get(
 router.get(
   "/dashboard/summary",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN", "LIBRARIAN"),
+  requireRole("ADMIN", "LIBRARIAN"),
   asyncHandler(async (_req, res) => {
     const today = todayIsoDate();
     const books = await getBooksWithStatus();
@@ -335,7 +335,7 @@ const authorBodySchema = z.object({
 router.post(
   "/tacgia",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN", "LIBRARIAN", "CATALOGER"),
+  requireRole("ADMIN", "LIBRARIAN"),
   async (req: AuthenticatedRequest, res) => {
     const parsed = authorBodySchema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);
@@ -371,7 +371,7 @@ router.post(
 router.put(
   "/tacgia/:id",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN", "CATALOGER"),
+  requireRole("ADMIN", "LIBRARIAN"),
   async (req: AuthenticatedRequest, res) => {
     const id = Number(req.params.id);
     const existing = await db
@@ -417,7 +417,7 @@ router.put(
 router.delete(
   "/tacgia/:id",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN"),
+  requireRole("ADMIN"),
   async (req: AuthenticatedRequest, res) => {
     const id = Number(req.params.id);
     const existing = await db
@@ -451,6 +451,33 @@ router.delete(
   },
 );
 
+const bookOptionKind = z.enum(["publisher", "language", "source", "subject"]);
+router.get("/bookEntryOptions/:kind", requireAuth, requireRole("ADMIN", "LIBRARIAN"), asyncHandler(async (req, res) => {
+  const kind = bookOptionKind.safeParse(req.params.kind);
+  if (!kind.success) return res.status(400).json({ error: "Unsupported book option kind." });
+  const rows = await db.prepare("SELECT value FROM book_entry_options WHERE kind = ? ORDER BY LOWER(value), value").all(kind.data);
+  res.json(rows);
+}));
+
+router.post("/bookEntryOptions/:kind", requireAuth, requireRole("ADMIN", "LIBRARIAN"), asyncHandler(async (req: AuthenticatedRequest, res) => {
+  const kind = bookOptionKind.safeParse(req.params.kind);
+  const value = z.string().trim().min(1).max(160).safeParse(req.body?.value);
+  if (!kind.success || !value.success) return res.status(400).json({ error: "A valid option kind and value are required." });
+  await db.prepare("INSERT INTO book_entry_options (kind, value) VALUES (?, ?) ON CONFLICT (kind, value) DO NOTHING").run(kind.data, value.data);
+  await writeAuditLog({ MaTaiKhoan: req.user!.MaTaiKhoan, TenDangNhap: req.user!.TenDangNhap, VaiTro: req.user!.VaiTro, HanhDong: "ADD_BOOK_OPTION", BangTacDong: "BOOK_ENTRY_OPTIONS", ChiTiet: `Added ${kind.data} option: ${value.data}.` });
+  res.status(201).json({ kind: kind.data, value: value.data });
+}));
+
+router.delete("/bookEntryOptions/:kind/:value", requireAuth, requireRole("ADMIN"), asyncHandler(async (req: AuthenticatedRequest, res) => {
+  const kind = bookOptionKind.safeParse(req.params.kind);
+  if (!kind.success) return res.status(400).json({ error: "Unsupported book option kind." });
+  const value = decodeURIComponent(req.params.value);
+  const deleted = await db.prepare("DELETE FROM book_entry_options WHERE kind = ? AND value = ?").run(kind.data, value);
+  if (!deleted.changes) return res.status(404).json({ error: "Book option was not found." });
+  await writeAuditLog({ MaTaiKhoan: req.user!.MaTaiKhoan, TenDangNhap: req.user!.TenDangNhap, VaiTro: req.user!.VaiTro, HanhDong: "DELETE_BOOK_OPTION", BangTacDong: "BOOK_ENTRY_OPTIONS", ChiTiet: `Removed ${kind.data} option: ${value}.` });
+  res.json({ success: true });
+}));
+
 router.get(
   "/sach",
   requireAuth,
@@ -474,7 +501,22 @@ const bookBodySchema = z.object({
   TacGiaList: z
     .array(z.string().trim().min(1))
     .min(1, "Vui lòng nhập ít nhất 1 tác giả."),
+  AnhBia: z.string().url().nullable().optional(),
 });
+
+async function rememberBookOptions(book: Record<string, unknown>): Promise<void> {
+  const insert = db.prepare("INSERT INTO book_entry_options (kind, value) VALUES (?, ?) ON CONFLICT (kind, value) DO NOTHING");
+  const values: Array<[string, unknown]> = [
+    ["publisher", book.NhaXuatBan],
+    ["language", book.NgonNgu],
+    ["source", book.NguonTaiLieu],
+    ["subject", book.ChuDe],
+  ];
+  for (const [kind, raw] of values) {
+    const value = typeof raw === "string" ? raw.trim() : "";
+    if (value) await insert.run(kind, value);
+  }
+}
 
 async function upsertBookAuthors(
   maSach: string,
@@ -506,7 +548,7 @@ async function upsertBookAuthors(
 router.post(
   "/sach",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN", "LIBRARIAN", "CATALOGER"),
+  requireRole("ADMIN", "LIBRARIAN"),
   asyncHandler(async (req: AuthenticatedRequest, res) => {
     const parsed = bookBodySchema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);
@@ -557,6 +599,7 @@ router.post(
         meta.MoTa ?? null,
       );
       await upsertBookAuthors(maSach, data.TacGiaList);
+      await rememberBookOptions({ ...meta, NhaXuatBan: data.NhaXuatBan });
       const copyCode = `BS-${maSach}-01`;
       await db.prepare(
         `INSERT OR IGNORE INTO BANSAO (MaBanSao, MaSach, MaCN, MaKe, TinhTrang, NgayNhap)
@@ -588,7 +631,7 @@ router.post(
 router.put(
   "/sach/:id",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN", "LIBRARIAN", "CATALOGER"),
+  requireRole("ADMIN", "LIBRARIAN"),
   asyncHandler(async (req: AuthenticatedRequest, res) => {
     const id = req.params.id;
     const existing = await db
@@ -623,7 +666,7 @@ router.put(
          SET TenSach = ?, MaTheLoai = ?, NamXuatBan = ?, NhaXuatBan = ?, NgayNhap = ?, TriGia = ?,
              MaNganh = COALESCE(?, MaNganh), NgonNgu = COALESCE(?, NgonNgu),
              NguonTaiLieu = COALESCE(?, NguonTaiLieu), ChuDe = COALESCE(?, ChuDe),
-             MaKeSach = COALESCE(?, MaKeSach), MoTa = COALESCE(?, MoTa)
+             MaKeSach = COALESCE(?, MaKeSach), MoTa = COALESCE(?, MoTa), AnhBia = COALESCE(?, AnhBia)
          WHERE MaSach = ?`,
       ).run(
         data.TenSach,
@@ -638,9 +681,11 @@ router.put(
         meta.ChuDe ?? null,
         meta.MaKeSach ?? null,
         meta.MoTa ?? null,
+        meta.AnhBia ?? null,
         id,
       );
       upsertBookAuthors(id, data.TacGiaList);
+      await rememberBookOptions({ ...meta, NhaXuatBan: data.NhaXuatBan });
     });
     await tx();
 
@@ -661,7 +706,7 @@ router.put(
 router.delete(
   "/sach/:id",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN"),
+  requireRole("ADMIN"),
   async (req: AuthenticatedRequest, res) => {
     const id = req.params.id;
     const existing = await db

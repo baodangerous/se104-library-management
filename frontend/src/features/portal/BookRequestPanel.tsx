@@ -1,13 +1,13 @@
-﻿import * as React from 'react';
-import { BookPlus, Send } from 'lucide-react';
-import { toast } from 'sonner';
-import { Button } from '../../components/ui/button';
-import { FieldLabel, SelectInput, TextInput } from '../../components/ui/input';
-import { formatDateVN } from '../../lib/utils';
-import { portalService } from '../../services/portalService';
-import { serviceRequestService } from '../../services/serviceRequestService';
-import type { AuthUser } from '../../types/library';
-import type { YeuCauTaiLieu } from '../../types/portal';
+﻿import * as React from "react";
+import { BookPlus, Send } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "../../components/ui/button";
+import { FieldLabel, SelectInput, TextInput } from "../../components/ui/input";
+import { formatDateVN } from "../../lib/utils";
+import { portalService } from "../../services/portalService";
+import { serviceRequestService } from "../../services/serviceRequestService";
+import type { AuthUser } from "../../types/library";
+import type { YeuCauTaiLieu } from "../../types/portal";
 
 interface BookRequestPanelProps {
   user: AuthUser | null;
@@ -15,14 +15,17 @@ interface BookRequestPanelProps {
 
 export function BookRequestPanel({ user }: BookRequestPanelProps) {
   const UIT_MAJORS = React.useMemo(() => portalService.listMajors(), []);
-  const getMajorName = React.useCallback((code?: string) => portalService.getMajorName(code), []);
+  const getMajorName = React.useCallback(
+    (code?: string) => portalService.getMajorName(code),
+    [],
+  );
   const [requests, setRequests] = React.useState<YeuCauTaiLieu[]>([]);
-  const [tenTaiLieu, setTenTaiLieu] = React.useState('');
-  const [tacGia, setTacGia] = React.useState('');
-  const [maNganh, setMaNganh] = React.useState('ATTT');
-  const [nguoiGui, setNguoiGui] = React.useState(user?.HoTen || '');
-  const [email, setEmail] = React.useState(user?.TenDangNhap || '');
-  const [lyDo, setLyDo] = React.useState('');
+  const [tenTaiLieu, setTenTaiLieu] = React.useState("");
+  const [tacGia, setTacGia] = React.useState("");
+  const [maNganh, setMaNganh] = React.useState("ATTT");
+  const [nguoiGui, setNguoiGui] = React.useState(user?.HoTen || "");
+  const [email, setEmail] = React.useState(user?.TenDangNhap || "");
+  const [lyDo, setLyDo] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
 
   const loadList = React.useCallback(async () => {
@@ -37,7 +40,7 @@ export function BookRequestPanel({ user }: BookRequestPanelProps) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!tenTaiLieu.trim() || !nguoiGui.trim()) {
-      toast.error('Vui lòng nhập tên tài liệu và họ tên người đề xuất.');
+      toast.error("Vui lòng nhập tên tài liệu và họ tên người đề xuất.");
       return;
     }
     setSubmitting(true);
@@ -50,13 +53,13 @@ export function BookRequestPanel({ user }: BookRequestPanelProps) {
         Email: email,
         LyDo: lyDo,
       });
-      toast.success('Đã gửi đề xuất bổ sung tài liệu tới Thư viện UIT.');
-      setTenTaiLieu('');
-      setTacGia('');
-      setLyDo('');
+      toast.success("Đã gửi đề xuất bổ sung tài liệu tới Thư viện UIT.");
+      setTenTaiLieu("");
+      setTacGia("");
+      setLyDo("");
       await loadList();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Gửi yêu cầu thất bại.');
+      toast.error(err instanceof Error ? err.message : "Gửi yêu cầu thất bại.");
     } finally {
       setSubmitting(false);
     }
@@ -73,16 +76,21 @@ export function BookRequestPanel({ user }: BookRequestPanelProps) {
             <BookPlus className="w-4 h-4" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-slate-900">Đề xuất bổ sung sách / giáo trình</h3>
+            <h3 className="text-sm font-bold text-slate-900">
+              Đề xuất bổ sung sách / giáo trình
+            </h3>
             <p className="text-xs text-slate-500">
-              Giảng viên &amp; sinh viên UIT đề xuất mua mới học liệu phục vụ học tập, nghiên cứu.
+              Giảng viên &amp; sinh viên UIT đề xuất mua mới học liệu phục vụ
+              học tập, nghiên cứu.
             </p>
           </div>
         </div>
 
         <div className="space-y-3.5">
           <div>
-            <FieldLabel htmlFor="req-title" required>Tên tài liệu / Đầu sách</FieldLabel>
+            <FieldLabel htmlFor="req-title" required>
+              Tên tài liệu / Đầu sách
+            </FieldLabel>
             <TextInput
               id="req-title"
               value={tenTaiLieu}
@@ -109,7 +117,9 @@ export function BookRequestPanel({ user }: BookRequestPanelProps) {
                 onChange={(e) => setMaNganh(e.target.value)}
               >
                 {UIT_MAJORS.map((m) => (
-                  <option key={m.MaNganh} value={m.MaNganh}>{m.TenNganh}</option>
+                  <option key={m.MaNganh} value={m.MaNganh}>
+                    {m.TenNganh}
+                  </option>
                 ))}
               </SelectInput>
             </div>
@@ -117,7 +127,9 @@ export function BookRequestPanel({ user }: BookRequestPanelProps) {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <FieldLabel htmlFor="req-sender" required>Họ tên người gửi</FieldLabel>
+              <FieldLabel htmlFor="req-sender" required>
+                Họ tên người gửi
+              </FieldLabel>
               <TextInput
                 id="req-sender"
                 value={nguoiGui}
@@ -138,7 +150,9 @@ export function BookRequestPanel({ user }: BookRequestPanelProps) {
           </div>
 
           <div>
-            <FieldLabel htmlFor="req-reason">Môn học / Lý do đề xuất</FieldLabel>
+            <FieldLabel htmlFor="req-reason">
+              Môn học / Lý do đề xuất
+            </FieldLabel>
             <TextInput
               id="req-reason"
               value={lyDo}
@@ -148,16 +162,25 @@ export function BookRequestPanel({ user }: BookRequestPanelProps) {
           </div>
         </div>
 
-        <Button type="submit" variant="primary" disabled={submitting} className="gap-1.5">
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={submitting}
+          className="gap-1.5"
+        >
           <Send className="w-4 h-4" />
-          {submitting ? 'Đang gửi đề xuất...' : 'Gửi yêu cầu tài liệu'}
+          {submitting ? "Đang gửi đề xuất..." : "Gửi yêu cầu tài liệu"}
         </Button>
       </form>
 
       <div className="lg:col-span-6 bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-4">
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold text-slate-900">Danh sách đề xuất đã tiếp nhận</h3>
-          <span className="text-xs text-slate-500">{requests.length} yêu cầu</span>
+          <h3 className="text-sm font-bold text-slate-900">
+            Danh sách đề xuất đã tiếp nhận
+          </h3>
+          <span className="text-xs text-slate-500">
+            {requests.length} yêu cầu
+          </span>
         </div>
 
         <div className="space-y-3 max-h-[460px] overflow-y-auto pr-1">
@@ -167,7 +190,9 @@ export function BookRequestPanel({ user }: BookRequestPanelProps) {
               className="p-4 rounded-xl border border-slate-200 bg-slate-50/60 space-y-1.5"
             >
               <div className="flex items-start justify-between gap-2">
-                <p className="text-sm font-semibold text-slate-900">{req.TenTaiLieu}</p>
+                <p className="text-sm font-semibold text-slate-900">
+                  {req.TenTaiLieu}
+                </p>
                 <span className="px-2 py-0.5 rounded bg-sky-50 text-[#0054A6] text-[11px] font-semibold shrink-0">
                   {req.TrangThai}
                 </span>
@@ -186,4 +211,3 @@ export function BookRequestPanel({ user }: BookRequestPanelProps) {
     </div>
   );
 }
-

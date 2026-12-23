@@ -13,7 +13,6 @@ import { ContactFeedbackModal } from './ContactFeedbackModal';
 import { usePortalHashSync } from './usePortalRouting';
 import type { HeroSearchQuery } from './HeroSearchSection';
 import { KnowledgeMapView } from './KnowledgeMapView';
-import { LoginModal } from './LoginModal';
 import { MajorsCatalogPage } from './MajorsCatalogPage';
 import { PortalFooter } from './PortalFooter';
 import { PortalHeader } from './PortalHeader';
@@ -55,7 +54,6 @@ export function PublicPortalShell({
   const [mapFocusMajor, setMapFocusMajor] = React.useState<string>('ALL');
   const [mapFocusBookId, setMapFocusBookId] = React.useState<string | null>(null);
   const [selectedBook, setSelectedBook] = React.useState<Sach | null>(null);
-  const [loginOpen, setLoginOpen] = React.useState(false);
   const [feedbackOpen, setFeedbackOpen] = React.useState(false);
   const [paletteOpen, setPaletteOpen] = React.useState(false);
   const loadCatalog = React.useCallback(async () => {
@@ -154,7 +152,7 @@ export function PublicPortalShell({
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
         user={user}
-        onOpenLogin={() => setLoginOpen(true)}
+        onOpenLogin={() => setHashRoute('login')}
         onOpenFeedback={() => setFeedbackOpen(true)}
         onEnterWorkspace={onEnterWorkspace}
         onLogout={onLogout}
@@ -206,7 +204,7 @@ export function PublicPortalShell({
         onOpenKnowledgeMap={handleOpenBookInMap}
         onRequireLogin={() => {
           openBookWithHash(null);
-          setLoginOpen(true);
+          setHashRoute('login');
         }}
       />
 
@@ -216,12 +214,6 @@ export function PublicPortalShell({
         books={books}
         onSelectBook={(b) => openBookWithHash(b)}
         onSelectTab={handleSelectTab}
-      />
-
-      <LoginModal
-        open={loginOpen}
-        onOpenChange={setLoginOpen}
-        onLoginSuccess={onLoginSuccess}
       />
 
       <ContactFeedbackModal

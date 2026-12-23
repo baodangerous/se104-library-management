@@ -7,12 +7,10 @@
 - **Shared**: package `@se104/library-shared` chứa kiểu dữ liệu, quy tắc và seed data. Monorepo dùng `file:../shared`; checkout FE/BE riêng cần cài package từ Git URL hoặc registry.
 - FE, BE và database được deploy/vận hành riêng; backend hiện là một API service duy nhất.
 
-## 2. Tài khoản trải nghiệm (5 vai trò)
+## 2. Vai trò hệ thống (3 vai trò)
 Mật khẩu mặc định cho tất cả tài khoản seed: `Uit@2026` (hoặc dùng nút đăng nhập nhanh trên `LoginModal`):
 - **ADMIN**: `admin@uit.edu.vn`
-- **HEAD_LIBRARIAN**: `head@uit.edu.vn`
 - **LIBRARIAN**: `thuthu@uit.edu.vn`
-- **CATALOGER**: `bienmuc@uit.edu.vn`
 - **READER**: `22520101@gm.uit.edu.vn`
 
 ## 3. Các điểm lưu ý & tích hợp mô phỏng

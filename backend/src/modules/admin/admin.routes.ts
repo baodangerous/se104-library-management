@@ -31,7 +31,7 @@ export const router = createAsyncRouter();
 router.get(
   "/baocao/bm71",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN", "LIBRARIAN"),
+  requireRole("ADMIN", "LIBRARIAN"),
   async (req, res) => {
     const today = todayIsoDate();
     const thang = Number(req.query.thang) || Number(today.slice(5, 7));
@@ -82,7 +82,7 @@ router.get(
 router.get(
   "/baocao/bm72",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN", "LIBRARIAN"),
+  requireRole("ADMIN", "LIBRARIAN"),
   async (req, res) => {
     const ngay =
       typeof req.query.ngay === "string" && isValidIsoDate(req.query.ngay)
@@ -192,7 +192,7 @@ const thamSoSchema = z.object({
 router.put(
   "/thamso",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN"),
+  requireRole("ADMIN"),
   async (req: AuthenticatedRequest, res) => {
     const parsed = thamSoSchema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);
@@ -281,7 +281,7 @@ const categorySchema = z.object({
 router.post(
   "/theloai",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN"),
+  requireRole("ADMIN"),
   async (req: AuthenticatedRequest, res) => {
     const parsed = categorySchema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);
@@ -322,7 +322,7 @@ router.post(
 router.put(
   "/theloai/:id",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN"),
+  requireRole("ADMIN"),
   async (req: AuthenticatedRequest, res) => {
     const id = req.params.id;
     const schema = z.object({
@@ -361,7 +361,7 @@ router.put(
 router.delete(
   "/theloai/:id",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN"),
+  requireRole("ADMIN"),
   async (req: AuthenticatedRequest, res) => {
     const id = req.params.id;
     const existing = await db
@@ -411,7 +411,7 @@ router.get(
   async (_req: AuthenticatedRequest, res) => {
     const rows = await db
       .prepare(
-        `SELECT MaTaiKhoan, TenDangNhap, HoTen, VaiTro, MaDocGia, TrangThai, NgayTao
+        `SELECT MaTaiKhoan, TenDangNhap, HoTen, Email, VaiTro, MaDocGia, TrangThai, NgayTao
          FROM TAIKHOAN ORDER BY MaTaiKhoan ASC`,
       )
       .all();
@@ -423,11 +423,10 @@ const createAccountSchema = z.object({
   TenDangNhap: z.string().trim().min(3, "Tên đăng nhập tối thiểu 3 ký tự."),
   MatKhau: z.string().min(6, "Mật khẩu tối thiểu 6 ký tự."),
   HoTen: z.string().trim().min(2, "Họ tên tối thiểu 2 ký tự."),
+  Email: z.string().trim().email("Email không hợp lệ.").nullable().optional(),
   VaiTro: z.enum([
     "ADMIN",
-    "HEAD_LIBRARIAN",
     "LIBRARIAN",
-    "CATALOGER",
     "READER",
   ]),
   MaDocGia: z.string().trim().nullable().optional(),
@@ -466,10 +465,10 @@ router.post(
     const hash = bcrypt.hashSync(d.MatKhau, 10);
     const info = await db
       .prepare(
-        `INSERT INTO TAIKHOAN (TenDangNhap, MatKhauHash, HoTen, VaiTro, MaDocGia, TrangThai, NgayTao)
-         VALUES (?, ?, ?, ?, ?, 'ACTIVE', ?)`,
+        `INSERT INTO TAIKHOAN (TenDangNhap, MatKhauHash, HoTen, Email, VaiTro, MaDocGia, TrangThai, NgayTao)
+         VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE', ?)`,
       )
-      .run(d.TenDangNhap, hash, d.HoTen, d.VaiTro, maDocGia, todayIsoDate());
+      .run(d.TenDangNhap, hash, d.HoTen, d.Email?.trim().toLowerCase() || null, d.VaiTro, maDocGia, todayIsoDate());
 
     await writeAuditLog({
       MaTaiKhoan: req.user!.MaTaiKhoan,
@@ -482,7 +481,7 @@ router.post(
 
     const created = await db
       .prepare(
-        `SELECT MaTaiKhoan, TenDangNhap, HoTen, VaiTro, MaDocGia, TrangThai, NgayTao
+        `SELECT MaTaiKhoan, TenDangNhap, HoTen, Email, VaiTro, MaDocGia, TrangThai, NgayTao
          FROM TAIKHOAN WHERE MaTaiKhoan = ?`,
       )
       .get(info.lastInsertRowid);
@@ -492,8 +491,9 @@ router.post(
 
 const updateAccountSchema = z.object({
   HoTen: z.string().trim().min(2).optional(),
+  Email: z.string().trim().email("Email không hợp lệ.").nullable().optional(),
   VaiTro: z
-    .enum(["ADMIN", "HEAD_LIBRARIAN", "LIBRARIAN", "CATALOGER", "READER"])
+    .enum(["ADMIN", "LIBRARIAN", "READER"])
     .optional(),
   MaDocGia: z.string().trim().nullable().optional(),
   TrangThai: z.enum(["ACTIVE", "LOCKED"]).optional(),
@@ -551,9 +551,9 @@ router.put(
 
     await db.prepare(
       `UPDATE TAIKHOAN
-       SET HoTen = ?, VaiTro = ?, MaDocGia = ?, TrangThai = ?, MatKhauHash = ?
+       SET HoTen = ?, Email = ?, VaiTro = ?, MaDocGia = ?, TrangThai = ?, MatKhauHash = ?
        WHERE MaTaiKhoan = ?`,
-    ).run(nextHoTen, nextVaiTro, nextMaDocGia, nextTrangThai, nextHash, id);
+    ).run(nextHoTen, d.Email !== undefined ? d.Email?.trim().toLowerCase() || null : existing.Email ?? null, nextVaiTro, nextMaDocGia, nextTrangThai, nextHash, id);
 
     await writeAuditLog({
       MaTaiKhoan: req.user!.MaTaiKhoan,
@@ -566,7 +566,7 @@ router.put(
 
     const updated = await db
       .prepare(
-        `SELECT MaTaiKhoan, TenDangNhap, HoTen, VaiTro, MaDocGia, TrangThai, NgayTao
+        `SELECT MaTaiKhoan, TenDangNhap, HoTen, Email, VaiTro, MaDocGia, TrangThai, NgayTao
          FROM TAIKHOAN WHERE MaTaiKhoan = ?`,
       )
       .get(id);
@@ -609,7 +609,7 @@ router.delete(
 router.get(
   "/nhatky",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN"),
+  requireRole("ADMIN"),
   async (req, res) => {
     const limit = Math.min(200, Math.max(10, Number(req.query.limit) || 100));
     const rows = await db

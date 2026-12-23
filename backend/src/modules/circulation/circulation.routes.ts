@@ -31,7 +31,7 @@ export const router = createAsyncRouter();
 router.get(
   "/phieumuon",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN", "LIBRARIAN"),
+  requireRole("ADMIN", "LIBRARIAN"),
   async (_req, res) => {
     const loans = await db
       .prepare(
@@ -87,21 +87,12 @@ const createLoanSchema = z.object({
 router.post(
   "/phieumuon",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN", "LIBRARIAN"),
+  requireRole("ADMIN", "LIBRARIAN"),
   async (req: AuthenticatedRequest, res) => {
     const parsed = createLoanSchema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);
 
     const { MaDocGia, MaSachList } = parsed.data;
-    if (new Set(MaSachList).size !== MaSachList.length) {
-      res
-        .status(400)
-        .json({
-          error:
-            "Danh sách sách mượn không được chứa mã sách trùng lặp trong cùng một phiếu.",
-        });
-      return;
-    }
     const ngayMuon = parsed.data.NgayMuon || todayIsoDate();
 
     try {
@@ -121,17 +112,18 @@ router.post(
               )
               .get(MaDocGia) as { cnt: number }
           ).cnt;
-          if (totalCards > 0) {
-            const activeCard = await db
-              .prepare(
-                "SELECT 1 FROM THETHUVIEN WHERE MaDocGia = ? AND TrangThai = 'Đang dùng' LIMIT 1",
-              )
-              .get(MaDocGia);
-            if (!activeCard) {
-              throw new Error(
-                "Thẻ thư viện của độc giả hiện đang bị khoá hoặc đã báo mất.",
-              );
-            }
+          if (totalCards === 0) {
+            throw new Error("Độc giả chưa được lập thẻ thư viện.");
+          }
+          const activeCard = await db
+            .prepare(
+              "SELECT 1 FROM THETHUVIEN WHERE MaDocGia = ? AND TrangThai = 'Đang dùng' AND NgayHetHan >= ? LIMIT 1",
+            )
+            .get(MaDocGia, ngayMuon);
+          if (!activeCard) {
+            throw new Error(
+              "Thẻ thư viện của độc giả đã hết hạn, bị khóa hoặc đã báo mất.",
+            );
           }
 
           const activeLoans = await db
@@ -153,19 +145,32 @@ router.post(
           const bookMap = new Map(allBooks.map((b) => [b.MaSach, b]));
           const requestedBooks: {
             MaSach: string;
+            MaBanSao: string;
+            MaCN: string;
             TenSach: string;
-            TinhTrang: "Có sẵn" | "Đang mượn";
+            TinhTrang: "Có sẵn";
           }[] = [];
+          const findReadyCopy = db.prepare(
+            "SELECT MaBanSao, MaCN FROM BANSAO WHERE MaSach = ? AND TinhTrang = 'Sẵn sàng' ORDER BY MaBanSao LIMIT 1 FOR UPDATE SKIP LOCKED",
+          );
 
           for (const maSach of MaSachList) {
             const found = bookMap.get(maSach);
             if (!found) {
               throw new Error(`Không tìm thấy sách có mã ${maSach}.`);
             }
+            const readyCopy = (await findReadyCopy.get(maSach)) as
+              | { MaBanSao: string; MaCN: string }
+              | undefined;
+            if (!readyCopy) {
+              throw new Error(`Sách "${found.TenSach}" (${maSach}) hiện không còn bản sao sẵn sàng.`);
+            }
             requestedBooks.push({
               MaSach: found.MaSach,
+              MaBanSao: readyCopy.MaBanSao,
+              MaCN: readyCopy.MaCN,
               TenSach: found.TenSach,
-              TinhTrang: found.TinhTrang,
+              TinhTrang: "Có sẵn",
             });
           }
 
@@ -201,10 +206,7 @@ router.post(
           ).run(maPhieuMuon, MaDocGia, ngayMuon);
 
           const insertDetail = db.prepare(
-            "INSERT INTO CHITIETPHIEUMUON (MaPhieuMuon, MaSach, HanTra) VALUES (?, ?, ?)",
-          );
-          const findReadyCopy = db.prepare(
-            "SELECT MaBanSao, MaCN FROM BANSAO WHERE MaSach = ? AND TinhTrang = 'Sẵn sàng' LIMIT 1",
+            "INSERT INTO CHITIETPHIEUMUON (MaPhieuMuon, MaSach, MaBanSao, HanTra) VALUES (?, ?, ?, ?)",
           );
           const markCopyBorrowed = db.prepare(
             "UPDATE BANSAO SET TinhTrang = 'Đang mượn' WHERE MaBanSao = ?",
@@ -214,21 +216,16 @@ router.post(
            VALUES (?, 'Sẵn sàng', 'Đang mượn', ?, ?, ?, ?, ?)`,
           );
           for (const book of requestedBooks) {
-            await insertDetail.run(maPhieuMuon, book.MaSach, check.hanTra);
-            const readyCopy = (await findReadyCopy.get(book.MaSach)) as
-              | { MaBanSao: string; MaCN: string }
-              | undefined;
-            if (readyCopy) {
-              await markCopyBorrowed.run(readyCopy.MaBanSao);
-              await logCopyHist.run(
-                readyCopy.MaBanSao,
-                readyCopy.MaCN,
-                readyCopy.MaCN,
-                new Date().toISOString(),
-                req.user!.TenDangNhap,
-                `Cho mượn theo phiếu ${maPhieuMuon}`,
-              );
-            }
+            await insertDetail.run(maPhieuMuon, book.MaSach, book.MaBanSao, check.hanTra);
+            await markCopyBorrowed.run(book.MaBanSao);
+            await logCopyHist.run(
+              book.MaBanSao,
+              book.MaCN,
+              book.MaCN,
+              new Date().toISOString(),
+              req.user!.TenDangNhap,
+              `Cho mượn theo phiếu ${maPhieuMuon}`,
+            );
           }
 
           await writeAuditLog({
@@ -267,7 +264,7 @@ router.post(
 router.get(
   "/docgia/:id/dang-muon",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN", "LIBRARIAN"),
+  requireRole("ADMIN", "LIBRARIAN"),
   async (req, res) => {
     const rows = await db
       .prepare(
@@ -295,7 +292,7 @@ router.get(
 router.get(
   "/phieutra",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN", "LIBRARIAN"),
+  requireRole("ADMIN", "LIBRARIAN"),
   async (_req, res) => {
     const returns = await db
       .prepare(
@@ -345,7 +342,7 @@ const createReturnSchema = z.object({
 router.post(
   "/phieutra",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN", "LIBRARIAN"),
+  requireRole("ADMIN", "LIBRARIAN"),
   async (req: AuthenticatedRequest, res) => {
     const parsed = createReturnSchema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);
@@ -369,6 +366,7 @@ router.post(
           const itemsToReturn: {
             MaChiTietMuon: number;
             MaSach: string;
+            MaBanSao: string | null;
             TenSach: string;
             NgayMuon: string;
             HanTra: string;
@@ -381,7 +379,7 @@ router.post(
           for (const maCTM of uniqueIds) {
             const row = await db
               .prepare(
-                `SELECT ct.MaChiTietMuon, ct.MaSach, s.TenSach, pm.MaDocGia, pm.NgayMuon, ct.HanTra,
+                `SELECT ct.MaChiTietMuon, ct.MaSach, ct.MaBanSao, s.TenSach, pm.MaDocGia, pm.NgayMuon, ct.HanTra,
                       tr.MaChiTietTra
                FROM CHITIETPHIEUMUON ct
                JOIN PHIEUMUON pm ON pm.MaPhieuMuon = ct.MaPhieuMuon
@@ -415,6 +413,7 @@ router.post(
             itemsToReturn.push({
               MaChiTietMuon: row.MaChiTietMuon,
               MaSach: row.MaSach,
+              MaBanSao: row.MaBanSao ?? null,
               TenSach: row.TenSach,
               NgayMuon: row.NgayMuon,
               HanTra: row.HanTra,
@@ -434,6 +433,9 @@ router.post(
           const findBorrowedCopy = db.prepare(
             "SELECT MaBanSao, MaCN FROM BANSAO WHERE MaSach = ? AND TinhTrang = 'Đang mượn' LIMIT 1",
           );
+          const findBorrowedCopyById = db.prepare(
+            "SELECT MaBanSao, MaCN FROM BANSAO WHERE MaBanSao = ? AND TinhTrang = 'Đang mượn'",
+          );
           const markCopyReady = db.prepare(
             "UPDATE BANSAO SET TinhTrang = 'Sẵn sàng' WHERE MaBanSao = ?",
           );
@@ -443,7 +445,9 @@ router.post(
           );
           for (const item of itemsToReturn) {
             await insertCTPT.run(maPhieuTra, item.MaChiTietMuon, item.TienPhat);
-            const borrowedCopy = (await findBorrowedCopy.get(item.MaSach)) as
+            const borrowedCopy = (item.MaBanSao
+              ? await findBorrowedCopyById.get(item.MaBanSao)
+              : await findBorrowedCopy.get(item.MaSach)) as
               | { MaBanSao: string; MaCN: string }
               | undefined;
             if (borrowedCopy) {
@@ -539,7 +543,7 @@ router.post(
 router.get(
   "/phieuthu",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN", "LIBRARIAN"),
+  requireRole("ADMIN", "LIBRARIAN"),
   async (_req, res) => {
     const rows = await db
       .prepare(
@@ -562,7 +566,7 @@ const createFineReceiptSchema = z.object({
 router.post(
   "/phieuthu",
   requireAuth,
-  requireRole("ADMIN", "HEAD_LIBRARIAN", "LIBRARIAN"),
+  requireRole("ADMIN", "LIBRARIAN"),
   async (req: AuthenticatedRequest, res) => {
     const parsed = createFineReceiptSchema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);

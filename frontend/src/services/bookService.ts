@@ -35,6 +35,8 @@ export interface BookSearchFilters {
   hideBorrowerName?: boolean;
 }
 
+export type BookEntryOptionKind = 'publisher' | 'language' | 'source' | 'subject';
+
 function applyClientFilters(
   books: Sach[],
   filters?: BookSearchFilters,
@@ -129,6 +131,19 @@ export const bookService = {
       },
     );
     return result.storageUrl;
+  },
+
+  async listEntryOptions(kind: BookEntryOptionKind): Promise<string[]> {
+    const rows = await apiRequest<Array<{ value: string }>>(`/bookEntryOptions/${kind}`);
+    return rows.map((row) => row.value).filter(Boolean);
+  },
+
+  async addEntryOption(kind: BookEntryOptionKind, value: string): Promise<void> {
+    await apiRequest(`/bookEntryOptions/${kind}`, { method: 'POST', body: JSON.stringify({ value }) });
+  },
+
+  async removeEntryOption(kind: BookEntryOptionKind, value: string): Promise<void> {
+    await apiRequest(`/bookEntryOptions/${kind}/${encodeURIComponent(value)}`, { method: 'DELETE' });
   },
 
   async update(maSach: string, payload: BookInput): Promise<Sach> {

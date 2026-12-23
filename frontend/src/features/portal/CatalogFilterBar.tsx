@@ -1,15 +1,19 @@
-﻿import { Filter, RotateCcw, Search } from 'lucide-react';
-import { Button } from '../../components/ui/button';
-import { cn } from '../../lib/utils';
-import type { TheLoai } from '../../types/library';
-import type { NganhHoc, NguonTaiLieu, TuSachChuyenDe } from '../../types/portal';
+﻿import { Filter, RotateCcw, Search } from "lucide-react";
+import { Button } from "../../components/ui/button";
+import { cn } from "../../lib/utils";
+import type { TheLoai } from "../../types/library";
+import type {
+  NganhHoc,
+  NguonTaiLieu,
+  TuSachChuyenDe,
+} from "../../types/portal";
 
-const SOURCE_TABS: Array<{ value: 'ALL' | NguonTaiLieu; label: string }> = [
-  { value: 'ALL', label: 'Tất cả nguồn' },
-  { value: 'Giáo trình UIT', label: 'Giáo trình UIT' },
-  { value: 'Luận văn UIT', label: 'Luận văn UIT' },
-  { value: 'Sách Tiếng Việt', label: 'Sách Tiếng Việt' },
-  { value: 'Sách Ngoại văn', label: 'Sách Ngoại văn' },
+const SOURCE_TABS: Array<{ value: "ALL" | NguonTaiLieu; label: string }> = [
+  { value: "ALL", label: "Tất cả nguồn" },
+  { value: "Giáo trình UIT", label: "Giáo trình UIT" },
+  { value: "Luận văn UIT", label: "Luận văn UIT" },
+  { value: "Sách Tiếng Việt", label: "Sách Tiếng Việt" },
+  { value: "Sách Ngoại văn", label: "Sách Ngoại văn" },
 ];
 
 export interface CatalogFilterState {
@@ -48,10 +52,10 @@ export function CatalogFilterBar({
             type="button"
             onClick={() => onUpdate({ nguon: tab.value })}
             className={cn(
-              'px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer',
+              "px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer",
               filters.nguon === tab.value
-                ? 'bg-[#0054A6] text-white'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200/70'
+                ? "bg-[#0054A6] text-white"
+                : "bg-slate-100 text-slate-700 hover:bg-slate-200/70",
             )}
           >
             {tab.label}
@@ -71,7 +75,11 @@ export function CatalogFilterBar({
               className="w-full h-10 pl-10 pr-4 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0054A6]/20 focus:border-[#0054A6]"
             />
           </div>
-          <Button variant="outline" onClick={onReset} className="gap-1.5 shrink-0">
+          <Button
+            variant="outline"
+            onClick={onReset}
+            className="gap-1.5 shrink-0"
+          >
             <RotateCcw className="w-3.5 h-3.5" />
             Đặt lại bộ lọc
           </Button>
@@ -134,7 +142,7 @@ export function CatalogFilterBar({
             </span>
             <button
               type="button"
-              onClick={() => onUpdate({ chuDe: 'ALL' })}
+              onClick={() => onUpdate({ chuDe: "ALL" })}
               className="font-semibold hover:underline cursor-pointer"
             >
               Bỏ lọc
@@ -145,5 +153,3 @@ export function CatalogFilterBar({
     </>
   );
 }
-
-

@@ -59,6 +59,19 @@ export function AccountFormModal({
         </div>
 
         <div className="space-y-1.5">
+          <Label htmlFor="acc-email">Email Google liên kết (không bắt buộc)</Label>
+          <Input
+            id="acc-email"
+            type="email"
+            autoComplete="email"
+            placeholder="ten@gmail.com"
+            value={form.Email}
+            onChange={(e) => onChangeForm((p) => ({ ...p, Email: e.target.value }))}
+          />
+          <p className="text-xs text-slate-500">Chỉ email đã xác minh này mới đăng nhập được vào tài khoản.</p>
+        </div>
+
+        <div className="space-y-1.5">
           <Label htmlFor="acc-pass">
             {editing ? 'Mật khẩu mới (để trống nếu giữ nguyên)' : 'Mật khẩu (>= 6 ký tự)'}
           </Label>
@@ -82,14 +95,8 @@ export function AccountFormModal({
                 onChangeForm((p) => ({ ...p, VaiTro: e.target.value as UserRole }))
               }
             >
-              {currentRole === 'ADMIN' ? (
-                <>
-                  <option value="ADMIN">ADMIN (Quản trị viên)</option>
-                  <option value="HEAD_LIBRARIAN">HEAD_LIBRARIAN (Phụ trách thư viện)</option>
-                </>
-              ) : null}
+              {currentRole === 'ADMIN' ? <option value="ADMIN">ADMIN (Quản trị viên)</option> : null}
               <option value="LIBRARIAN">LIBRARIAN (Thủ thư)</option>
-              <option value="CATALOGER">CATALOGER (Nhân viên biên mục)</option>
               <option value="READER">READER (Độc giả)</option>
             </Select>
           </div>

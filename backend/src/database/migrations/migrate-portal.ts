@@ -1,4 +1,3 @@
-﻿import bcrypt from "bcryptjs";
 import type Database from "better-sqlite3";
 import {
   SEED_SACH,
@@ -229,13 +228,13 @@ export function migrateAndSeedPortalTables(db: Database.Database): void {
       }
     }
 
-    // Migrate TAIKHOAN CHECK constraint to allow HEAD_LIBRARIAN and seed phutrach@uit.edu.vn
+    // Migrate legacy role constraints to the three supported roles.
     const tkSqlRow = db
       .prepare(
         "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'TAIKHOAN'",
       )
       .get() as { sql?: string } | undefined;
-    if (tkSqlRow?.sql && !tkSqlRow.sql.includes("HEAD_LIBRARIAN")) {
+    if (tkSqlRow?.sql && !tkSqlRow.sql.includes("'READER'")) {
       db.exec(`
         PRAGMA foreign_keys = OFF;
         CREATE TABLE TAIKHOAN_NEW (
@@ -243,7 +242,7 @@ export function migrateAndSeedPortalTables(db: Database.Database): void {
           TenDangNhap TEXT NOT NULL UNIQUE,
           MatKhauHash TEXT NOT NULL,
           HoTen TEXT NOT NULL,
-          VaiTro TEXT NOT NULL CHECK (VaiTro IN ('ADMIN', 'HEAD_LIBRARIAN', 'LIBRARIAN', 'READER')),
+          VaiTro TEXT NOT NULL CHECK (VaiTro IN ('ADMIN', 'LIBRARIAN', 'READER')),
           MaDocGia TEXT,
           TrangThai TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (TrangThai IN ('ACTIVE', 'LOCKED')),
           NgayTao TEXT NOT NULL,
@@ -257,21 +256,7 @@ export function migrateAndSeedPortalTables(db: Database.Database): void {
       `);
     }
 
-    const hasHead = db
-      .prepare(
-        "SELECT 1 FROM TAIKHOAN WHERE TenDangNhap = 'phutrach@uit.edu.vn'",
-      )
-      .get();
-    if (!hasHead) {
-      const seedPass = process.env.DEMO_SEED_PASSWORD || "UitLib@2026";
-      const hash = bcrypt.hashSync(seedPass, 10);
-      db.prepare(
-        `INSERT INTO TAIKHOAN (TenDangNhap, MatKhauHash, HoTen, VaiTro, MaDocGia, TrangThai, NgayTao)
-         VALUES ('phutrach@uit.edu.vn', ?, 'PGS.TS. Trần Minh Tuấn', 'HEAD_LIBRARIAN', NULL, 'ACTIVE', ?)`,
-      ).run(hash, todayIsoDate());
-    }
-
-    // Portal News & Events table (CRUD for ADMIN & HEAD_LIBRARIAN)
+    // Portal News & Events table (CRUD for administrators).
     db.exec(`
       CREATE TABLE IF NOT EXISTS PORTAL_TINTUC (
         id TEXT PRIMARY KEY,

@@ -1,5 +1,5 @@
 ﻿import type { LichDatPhong, PhongHop, YeuCauTaiLieu } from '../types/portal';
-import { apiRequest } from './apiClient';
+import { apiRequest, getAuthToken } from './apiClient';
 
 export interface RoomBookingInput {
   MaPhong: string;
@@ -27,7 +27,7 @@ export const serviceRequestService = {
 
   async listRoomBookings(ngayDat?: string): Promise<LichDatPhong[]> {
     const query = ngayDat ? `?ngayDat=${encodeURIComponent(ngayDat)}` : '';
-    return apiRequest<LichDatPhong[]>(`/public/datphong${query}`);
+    return apiRequest<LichDatPhong[]>(`${getAuthToken() ? '/datphong' : '/public/datphong'}${query}`);
   },
 
   async createRoomBooking(payload: RoomBookingInput): Promise<LichDatPhong> {
@@ -39,7 +39,7 @@ export const serviceRequestService = {
 
   async cancelRoomBooking(maDatPhong: string): Promise<{ success: boolean }> {
     return apiRequest<{ success: boolean }>(
-      `/public/datphong/${encodeURIComponent(maDatPhong)}/cancel`,
+      `/datphong/${encodeURIComponent(maDatPhong)}/cancel`,
       { method: 'PATCH' }
     );
   },
@@ -55,7 +55,7 @@ export const serviceRequestService = {
   },
 
   async listBookRequests(): Promise<YeuCauTaiLieu[]> {
-    return apiRequest<YeuCauTaiLieu[]>('/public/yeucausach');
+    return apiRequest<YeuCauTaiLieu[]>('/yeucausach');
   },
 
   async createBookRequest(payload: BookRequestInput): Promise<YeuCauTaiLieu> {

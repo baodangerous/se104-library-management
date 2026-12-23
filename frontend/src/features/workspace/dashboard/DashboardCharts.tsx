@@ -79,7 +79,7 @@ export function DashboardCharts({ data }: { data: DashboardSummary }) {
                 >
                   {data.muonTheoTheLoai.map((row, idx) => (
                     <Cell
-                      key={row.MaTheLoai}
+                      key={`${row.MaTheLoai || row.TenTheLoai || 'category'}-${idx}`}
                       fill={CHART_COLORS[idx % CHART_COLORS.length]}
                     />
                   ))}
@@ -94,7 +94,7 @@ export function DashboardCharts({ data }: { data: DashboardSummary }) {
           <div className="mt-3 divide-y divide-slate-100 text-xs">
             {data.muonTheoTheLoai.map((row, idx) => (
               <div
-                key={row.MaTheLoai}
+                key={`${row.MaTheLoai || row.TenTheLoai || 'category'}-${idx}`}
                 className="py-2 flex items-center justify-between gap-2"
               >
                 <span className="text-slate-700 font-medium truncate">
