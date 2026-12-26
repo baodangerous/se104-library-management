@@ -30,7 +30,7 @@ export function RoomBookingPanel({ user }: { user: AuthUser | null }) {
     if (user) {
       setNguoiDat((prev) => prev || user.HoTen);
       setMaSoSV((prev) => prev || user.MaDocGia || '');
-      setEmail((prev) => prev || user.TenDangNhap);
+      setEmail((prev) => prev || user.TenDangNhap || '');
     }
   }, [user]);
 

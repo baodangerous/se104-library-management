@@ -705,6 +705,52 @@ portalRouter.get("/public/nganhhoc", async (_req, res) => {
   );
 });
 
+portalRouter.get("/nganhhoc", requireAuth, requireRole("ADMIN"), async (_req, res) => {
+  const rows = await db.prepare("SELECT * FROM NGANHHOC ORDER BY MaNganh ASC").all() as Array<Record<string, any>>;
+  res.json(rows.map((r) => ({
+    MaNganh: r.MaNganh, TenNganh: r.TenNganh, Khoa: r.Khoa,
+    BacDaoTao: r.BacDaoTao ?? undefined, MauSac: r.MauSac ?? undefined,
+    Icon: r.Icon ?? undefined, HinhAnh: r.HinhAnh ?? undefined,
+    ChuongTrinh: JSON.parse(r.ChuongTrinhJson || "[]"), MoTaNgan: r.MoTaNgan,
+  })));
+});
+
+portalRouter.post("/nganhhoc", requireAuth, requireRole("ADMIN"), async (req: AuthenticatedRequest, res) => {
+  const { MaNganh, TenNganh, Khoa, BacDaoTao, MauSac, Icon, HinhAnh, ChuongTrinh, MoTaNgan } = req.body ?? {};
+  const code = String(MaNganh ?? "").trim().toUpperCase();
+  const name = String(TenNganh ?? "").trim();
+  const faculty = String(Khoa ?? "").trim();
+  if (!code || !name || !faculty) return res.status(400).json({ error: "Mã ngành, tên ngành và khoa là bắt buộc." });
+  if (code.length > 30 || name.length > 150) return res.status(400).json({ error: "Mã ngành hoặc tên ngành vượt quá độ dài cho phép." });
+  await db.prepare(`INSERT INTO NGANHHOC (MaNganh, TenNganh, Khoa, BacDaoTao, MauSac, Icon, HinhAnh, ChuongTrinhJson, MoTaNgan)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(code, name, faculty, BacDaoTao || null, MauSac || null, Icon || null, HinhAnh || null, JSON.stringify(Array.isArray(ChuongTrinh) ? ChuongTrinh : []), String(MoTaNgan ?? "").trim());
+  await writeAuditLog({ MaTaiKhoan: req.user!.MaTaiKhoan, TenDangNhap: req.user!.TenDangNhap, VaiTro: req.user!.VaiTro, HanhDong: "THEM_NGANH_HOC", BangTacDong: "NGANHHOC", ChiTiet: `Thêm ngành ${code} - ${name}.` });
+  res.status(201).json({ MaNganh: code, TenNganh: name, Khoa: faculty, BacDaoTao, MauSac, Icon, HinhAnh, ChuongTrinh: ChuongTrinh ?? [], MoTaNgan });
+});
+
+portalRouter.put("/nganhhoc/:id", requireAuth, requireRole("ADMIN"), async (req: AuthenticatedRequest, res) => {
+  const code = String(req.params.id);
+  const { TenNganh, Khoa, BacDaoTao, MauSac, Icon, HinhAnh, ChuongTrinh, MoTaNgan } = req.body ?? {};
+  const name = String(TenNganh ?? "").trim();
+  const faculty = String(Khoa ?? "").trim();
+  if (!name || !faculty) return res.status(400).json({ error: "Tên ngành và khoa là bắt buộc." });
+  const result = await db.prepare(`UPDATE NGANHHOC SET TenNganh = ?, Khoa = ?, BacDaoTao = ?, MauSac = ?, Icon = ?, HinhAnh = ?, ChuongTrinhJson = ?, MoTaNgan = ? WHERE MaNganh = ?`)
+    .run(name, faculty, BacDaoTao || null, MauSac || null, Icon || null, HinhAnh || null, JSON.stringify(Array.isArray(ChuongTrinh) ? ChuongTrinh : []), String(MoTaNgan ?? "").trim(), code);
+  if (!result.changes) return res.status(404).json({ error: "Không tìm thấy ngành học." });
+  await writeAuditLog({ MaTaiKhoan: req.user!.MaTaiKhoan, TenDangNhap: req.user!.TenDangNhap, VaiTro: req.user!.VaiTro, HanhDong: "SUA_NGANH_HOC", BangTacDong: "NGANHHOC", ChiTiet: `Cập nhật ngành ${code}.` });
+  res.json({ MaNganh: code, TenNganh: name, Khoa: faculty, BacDaoTao, MauSac, Icon, HinhAnh, ChuongTrinh: ChuongTrinh ?? [], MoTaNgan });
+});
+
+portalRouter.delete("/nganhhoc/:id", requireAuth, requireRole("ADMIN"), async (req: AuthenticatedRequest, res) => {
+  const code = String(req.params.id);
+  const used = await db.prepare("SELECT 1 AS present FROM SACH WHERE MaNganh = ? LIMIT 1").get(code);
+  if (used) return res.status(409).json({ error: "Ngành đang được sách sử dụng, không thể xóa." });
+  const result = await db.prepare("DELETE FROM NGANHHOC WHERE MaNganh = ?").run(code);
+  if (!result.changes) return res.status(404).json({ error: "Không tìm thấy ngành học." });
+  await writeAuditLog({ MaTaiKhoan: req.user!.MaTaiKhoan, TenDangNhap: req.user!.TenDangNhap, VaiTro: req.user!.VaiTro, HanhDong: "XOA_NGANH_HOC", BangTacDong: "NGANHHOC", ChiTiet: `Xóa ngành ${code}.` });
+  res.json({ success: true });
+});
+
 portalRouter.get("/public/tusach", async (_req, res) => {
   const rows = await db
     .prepare("SELECT * FROM TUSACH_CHUYENDE ORDER BY id ASC")

@@ -158,7 +158,7 @@ export function PublicPortalShell({
         onLogout={onLogout}
       />
 
-      <main className="relative z-10 flex-1 max-w-[1280px] w-full mx-auto px-4 sm:px-6 py-7">
+      <main className="relative z-10 flex-1 max-w-[1560px] w-full mx-auto px-4 sm:px-6 xl:px-9 2xl:px-12 py-7">
         {activeTab === 'home' ? (
           <PortalHomePage
             books={books}

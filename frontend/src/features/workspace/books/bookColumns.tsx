@@ -51,6 +51,16 @@ export function buildBookColumns(
       ),
     },
     {
+      id: 'copies',
+      header: 'Bản sao sẵn / tổng',
+      enableSorting: false,
+      cell: ({ row }) => (
+        <span className="rounded-md bg-blue-50 px-2.5 py-1 text-xs font-semibold tabular-nums text-[#0054A6]">
+          {row.original.SoBanSaoSanSang ?? 0} / {row.original.TongSoBanSao ?? 0}
+        </span>
+      ),
+    },
+    {
       accessorKey: 'TriGia',
       header: 'Trị giá',
       cell: ({ row }) => (

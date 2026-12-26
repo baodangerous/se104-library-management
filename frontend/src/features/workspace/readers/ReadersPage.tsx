@@ -65,7 +65,7 @@ export function ReadersPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-xl font-bold text-slate-900 tracking-tight">
-            Quản lý thẻ độc giả
+            Lập thẻ độc giả
           </h2>
           <p className="text-sm text-slate-500 mt-0.5">
             {thamSo

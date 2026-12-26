@@ -15,6 +15,8 @@ interface GoogleIdentityApi {
 }
 declare global { interface Window { google?: GoogleIdentityApi } }
 
+let initializedGoogleClientId: string | null = null;
+
 interface LoginPageProps {
   onLoginSuccess: (user: AuthUser) => void;
   onBack: () => void;
@@ -28,14 +30,28 @@ export function LoginPage({ onLoginSuccess, onBack }: LoginPageProps) {
   const [resetToken] = React.useState(() => typeof window === 'undefined' ? '' : new URLSearchParams(window.location.hash.split('?')[1] || '').get('resetToken') || '');
   const [verifyToken] = React.useState(() => typeof window === 'undefined' ? '' : new URLSearchParams(window.location.hash.split('?')[1] || '').get('verifyToken') || '');
   const [fullName, setFullName] = React.useState('');
+  const [birthDate, setBirthDate] = React.useState('');
+  const [address, setAddress] = React.useState('');
   const [email, setEmail] = React.useState('');
-  const [username, setUsername] = React.useState('');
   const [password, setPassword] = React.useState('');
   const [confirmPassword, setConfirmPassword] = React.useState('');
   const [remember, setRemember] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
   const googleButtonRef = React.useRef<HTMLDivElement>(null);
+  const googleCallbackRef = React.useRef<(credential: string) => void>(undefined!);
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim();
+  googleCallbackRef.current = async (credential) => {
+    setLoading(true);
+    try {
+      const user = await authService.loginWithGoogle(credential, remember);
+      toast.success(`Xin chào, ${user.HoTen}!`);
+      onLoginSuccess(user);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Đăng nhập Google thất bại.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   React.useEffect(() => {
     if (!verifyToken) return;
@@ -59,21 +75,13 @@ export function LoginPage({ onLoginSuccess, onBack }: LoginPageProps) {
     const renderButton = () => {
       if (cancelled || !window.google || !host.isConnected) return false;
       host.replaceChildren();
-      window.google.accounts.id.initialize({
-        client_id: googleClientId,
-        callback: async ({ credential }) => {
-          setLoading(true);
-          try {
-            const user = await authService.loginWithGoogle(credential, remember);
-            toast.success(`Xin chào, ${user.HoTen}!`);
-            onLoginSuccess(user);
-          } catch (error) {
-            toast.error(error instanceof Error ? error.message : 'Đăng nhập Google thất bại.');
-          } finally {
-            setLoading(false);
-          }
-        },
-      });
+      if (initializedGoogleClientId !== googleClientId) {
+        window.google.accounts.id.initialize({
+          client_id: googleClientId,
+          callback: ({ credential }) => googleCallbackRef.current(credential),
+        });
+        initializedGoogleClientId = googleClientId;
+      }
       window.google.accounts.id.renderButton(host, {
         type: 'standard', theme: 'outline', size: 'large', text: 'continue_with',
         shape: 'rectangular', width: String(Math.min(400, Math.max(260, Math.floor(host.clientWidth)))),
@@ -86,7 +94,7 @@ export function LoginPage({ onLoginSuccess, onBack }: LoginPageProps) {
       }, 100);
     }
     return () => { cancelled = true; if (interval) clearInterval(interval); };
-  }, [googleClientId, onLoginSuccess, remember]);
+  }, [googleClientId]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -104,14 +112,20 @@ export function LoginPage({ onLoginSuccess, onBack }: LoginPageProps) {
         setFormMode('login');
       } else if (formMode === 'register') {
         if (password !== confirmPassword) throw new Error('Mật khẩu xác nhận không khớp.');
-        const result = await authService.register({ fullName: fullName.trim(), email: email.trim(), password });
+        const result = await authService.register({
+          fullName: fullName.trim(),
+          email: email.trim(),
+          password,
+          birthDate,
+          address: address.trim(),
+        });
         toast.success(result.message);
         setFormMode('login');
         setPassword('');
         setConfirmPassword('');
       } else {
-        if (!username.trim() || !password) throw new Error('Vui lòng nhập đầy đủ tài khoản và mật khẩu.');
-        const user = await authService.login(username.trim(), password, remember);
+        if (!email.trim() || !password) throw new Error('Vui lòng nhập email và mật khẩu.');
+        const user = await authService.login(email.trim(), password, remember);
         toast.success(`Xin chào, ${user.HoTen}!`);
         onLoginSuccess(user);
       }
@@ -150,12 +164,13 @@ export function LoginPage({ onLoginSuccess, onBack }: LoginPageProps) {
               <div className="mb-8 lg:hidden"><UitLogo className="mb-4 h-12 w-12" /><p className="text-sm font-semibold text-[#0054A6]">THƯ VIỆN UIT</p></div>
               <p className="text-sm font-semibold text-[#0054A6]">CỔNG THƯ VIỆN UIT</p>
               <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900">{formMode === 'register' ? 'Tạo tài khoản' : formMode === 'forgot' ? 'Quên mật khẩu' : formMode === 'reset' ? 'Đặt mật khẩu mới' : 'Đăng nhập'}</h2>
-              <p className="mt-2 text-sm leading-6 text-slate-500">{formMode === 'register' ? 'Đăng ký tài khoản độc giả để sử dụng dịch vụ thư viện.' : formMode === 'forgot' ? 'Nhập email đã liên kết, chúng tôi sẽ gửi hướng dẫn đặt lại mật khẩu.' : formMode === 'reset' ? 'Liên kết đặt lại chỉ dùng một lần và hết hạn sau 30 phút.' : 'Dùng tài khoản thư viện hoặc Google đã được liên kết.'}</p>
+              <p className="mt-2 text-sm leading-6 text-slate-500">{formMode === 'register' ? 'Đăng ký tài khoản độc giả. Sau khi xác nhận email, hồ sơ sẽ chờ admin/thủ thư duyệt và cấp thẻ.' : formMode === 'forgot' ? 'Nhập email đã liên kết, chúng tôi sẽ gửi hướng dẫn đặt lại mật khẩu.' : formMode === 'reset' ? 'Liên kết đặt lại chỉ dùng một lần và hết hạn sau 30 phút.' : 'Đăng nhập bằng email đã liên kết với tài khoản thư viện hoặc Google.'}</p>
 
               <form onSubmit={submit} className="mt-8 space-y-5">
                 {formMode === 'register' ? <label className="block space-y-2 text-sm font-medium text-slate-700" htmlFor="register-name">Họ và tên<input id="register-name" required minLength={2} maxLength={120} value={fullName} onChange={(event) => setFullName(event.target.value)} autoComplete="name" className="h-12 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" placeholder="Nguyễn Văn A" /></label> : null}
-                {formMode === 'register' || formMode === 'forgot' ? <label className="block space-y-2 text-sm font-medium text-slate-700" htmlFor="account-email">Email<input id="account-email" type="email" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" className="h-12 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" placeholder="ban@example.com" /></label> : null}
-                {formMode === 'login' ? <label className="block space-y-2 text-sm font-medium text-slate-700" htmlFor="login-username">Tài khoản / Email UIT<span className="relative block"><Mail className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input id="login-username" required value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100" placeholder="Tài khoản của bạn" /></span></label> : null}
+                {formMode === 'register' ? <label className="block space-y-2 text-sm font-medium text-slate-700" htmlFor="register-birth-date">Ngày sinh<input id="register-birth-date" type="date" required value={birthDate} onChange={(event) => setBirthDate(event.target.value)} className="h-12 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" /></label> : null}
+                {formMode === 'register' ? <label className="block space-y-2 text-sm font-medium text-slate-700" htmlFor="register-address">Địa chỉ liên hệ<input id="register-address" required minLength={2} maxLength={300} value={address} onChange={(event) => setAddress(event.target.value)} autoComplete="street-address" className="h-12 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" placeholder="Địa chỉ hiện tại" /></label> : null}
+                {formMode === 'register' || formMode === 'forgot' || formMode === 'login' ? <label className="block space-y-2 text-sm font-medium text-slate-700" htmlFor="account-email">Email<span className="relative block"><Mail className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input id="account-email" type="email" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100" placeholder="ban@example.com" /></span></label> : null}
                 {formMode !== 'forgot' ? <label className="block space-y-2 text-sm font-medium text-slate-700" htmlFor="login-password">{formMode === 'reset' ? 'Mật khẩu mới (tối thiểu 8 ký tự)' : 'Mật khẩu'}<span className="relative block"><LockKeyhole className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input id="login-password" type="password" required minLength={formMode === 'register' || formMode === 'reset' ? 8 : undefined} maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={formMode === 'login' ? 'current-password' : 'new-password'} className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100" placeholder="Nhập mật khẩu" /></span></label> : null}
                 {formMode === 'register' || formMode === 'reset' ? <label className="block space-y-2 text-sm font-medium text-slate-700" htmlFor="confirm-password">Xác nhận mật khẩu<input id="confirm-password" type="password" required minLength={8} maxLength={128} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} autoComplete="new-password" className="h-12 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" placeholder="Nhập lại mật khẩu" /></label> : null}
                 {formMode === 'login' || formMode === 'register' ? <div className="flex items-center justify-between gap-3 text-sm"><label className="inline-flex items-center gap-2 text-slate-600"><input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} className="h-4 w-4 accent-[#0054A6]" />Nhớ đăng nhập</label>{formMode === 'login' ? <button type="button" onClick={() => setFormMode('forgot')} className="font-medium text-[#0054A6] hover:underline">Quên mật khẩu?</button> : null}</div> : null}

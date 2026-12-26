@@ -77,7 +77,7 @@ export function FinesPage({ userRole }: { userRole?: UserRole }) {
     <div className="space-y-6">
       <WorkspacePageHeader
         eyebrow="Lưu thông & Tài chính"
-        title="Tài chính, Thu phạt & Đối soát"
+        title="Lập phiếu thu tiền phạt & Đối soát"
         description="Ghi nhận thu phạt tại quầy, đối soát giao dịch trực tuyến và lập phiếu điều chỉnh chứng từ đã chốt."
         actions={
           tab === 'reconcile' ? (
@@ -92,7 +92,7 @@ export function FinesPage({ userRole }: { userRole?: UserRole }) {
         value={tab}
         onChange={setTab}
         items={[
-          { id: 'collect', label: 'Thu tiền phạt tại quầy', icon: CreditCard },
+          { id: 'collect', label: 'Lập phiếu thu tiền phạt', icon: CreditCard },
           { id: 'reconcile', label: 'Đối soát thu – chi & Phiếu điều chỉnh', icon: Scale },
         ]}
       />

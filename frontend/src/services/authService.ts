@@ -8,6 +8,15 @@ interface StoredSession {
   mode: 'portal' | 'workspace';
 }
 
+export interface ReaderRegistrationRequest {
+  email: string;
+  HoTen: string;
+  NgaySinh: string;
+  DiaChi: string;
+  NgayTao: string;
+  emailVerifiedAt: string;
+}
+
 function saveStoredSession(session: StoredSession | null, remember = false): void {
   try {
     if (typeof window === 'undefined') return;
@@ -75,10 +84,10 @@ export const authService = {
     }
   },
 
-  async login(tenDangNhap: string, matKhau: string, remember = false): Promise<AuthUser> {
+  async login(email: string, matKhau: string, remember = false): Promise<AuthUser> {
     const res = await apiRequest<{ token: string; user: AuthUser }>('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ username: tenDangNhap.trim(), password: matKhau }),
+      body: JSON.stringify({ email: email.trim().toLowerCase(), password: matKhau }),
     });
     setAuthToken(res.token, remember);
     saveStoredSession({ user: res.user, mode: 'workspace' }, remember);
@@ -95,7 +104,7 @@ export const authService = {
     return res.user;
   },
 
-  async register(payload: { fullName: string; email: string; password: string }): Promise<{ success: boolean; message: string }> {
+  async register(payload: { fullName: string; email: string; password: string; birthDate: string; address: string }): Promise<{ success: boolean; message: string }> {
     return apiRequest('/auth/register', {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -104,6 +113,24 @@ export const authService = {
 
   async verifyRegistration(token: string): Promise<{ success: boolean; message: string }> {
     return apiRequest('/auth/verify-registration', { method: 'POST', body: JSON.stringify({ token }) });
+  },
+
+  async listReaderRegistrations(): Promise<ReaderRegistrationRequest[]> {
+    return apiRequest<ReaderRegistrationRequest[]>('/auth/reader-registrations');
+  },
+
+  async approveReaderRegistration(email: string, readerTypeId: string): Promise<{ success: boolean; readerId: string; emailSent: boolean; message: string }> {
+    return apiRequest(`/auth/reader-registrations/${encodeURIComponent(email)}/approve`, {
+      method: 'POST',
+      body: JSON.stringify({ readerTypeId }),
+    });
+  },
+
+  async rejectReaderRegistration(email: string): Promise<{ success: boolean; emailSent: boolean; message: string }> {
+    return apiRequest(`/auth/reader-registrations/${encodeURIComponent(email)}/reject`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
   },
 
   async requestPasswordReset(email: string): Promise<{ success: boolean; message: string }> {

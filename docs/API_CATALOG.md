@@ -23,6 +23,9 @@ Tài liệu này là bản đồ API phiên bản 1. Public contract dùng URL t
 | Đăng nhập | `POST /api/v1/auth/login` |
 | Đăng ký độc giả | `POST /api/v1/auth/register` |
 | Xác nhận email đăng ký | `POST /api/v1/auth/verify-registration` |
+| Danh sách hồ sơ chờ duyệt | `GET /api/v1/auth/reader-registrations` |
+| Duyệt hồ sơ và cấp thẻ | `POST /api/v1/auth/reader-registrations/:email/approve` |
+| Từ chối hồ sơ đăng ký | `POST /api/v1/auth/reader-registrations/:email/reject` |
 | Đăng nhập Google | `POST /api/v1/auth/google` |
 | Quên mật khẩu | `POST /api/v1/auth/forgot-password` |
 | Đặt lại mật khẩu | `POST /api/v1/auth/reset-password` |
@@ -46,9 +49,12 @@ Chú thích tiếng Việt chỉ dùng trong source/docs giải thích; không x
 | Method | Endpoint | Truy cập | Mô tả |
 | --- | --- | --- | --- |
 | GET | `/api/v1/health` | Công khai | Trạng thái server và kết nối PostgreSQL |
-| POST | `/api/v1/auth/login` | Công khai | Đăng nhập bằng username và password; trả JWT và user |
-| POST | `/api/v1/auth/register` | Công khai | Tạo đăng ký độc giả đang chờ xác nhận email |
-| POST | `/api/v1/auth/verify-registration` | Công khai | Xác nhận email và hoàn tất đăng ký độc giả |
+| POST | `/api/v1/auth/login` | Công khai | Đăng nhập bằng email và password; trả JWT và user |
+| POST | `/api/v1/auth/register` | Công khai | Gửi email xác nhận và lưu hồ sơ độc giả chờ duyệt |
+| POST | `/api/v1/auth/verify-registration` | Công khai | Xác nhận email và đưa hồ sơ vào danh sách chờ admin/thủ thư |
+| GET | `/api/v1/auth/reader-registrations` | `ADMIN`, `LIBRARIAN` | Danh sách hồ sơ đã xác nhận email đang chờ duyệt |
+| POST | `/api/v1/auth/reader-registrations/:email/approve` | `ADMIN`, `LIBRARIAN` | Duyệt hồ sơ, tạo tài khoản và thẻ độc giả, gửi email kết quả |
+| POST | `/api/v1/auth/reader-registrations/:email/reject` | `ADMIN`, `LIBRARIAN` | Từ chối hồ sơ và gửi email thông báo |
 | POST | `/api/v1/auth/google` | Công khai | Xác minh Google credential và đăng nhập tài khoản đã liên kết email |
 | POST | `/api/v1/auth/forgot-password` | Công khai | Gửi email chứa liên kết đặt lại mật khẩu nếu tài khoản tồn tại |
 | POST | `/api/v1/auth/reset-password` | Công khai | Đặt mật khẩu mới bằng token một lần còn hạn |
@@ -145,7 +151,7 @@ Các thao tác lập phiếu mượn/trả/thu tiền có kiểm tra dữ liệu
 | Method | Endpoint | Truy cập | Mô tả |
 | --- | --- | --- | --- |
 | GET | `/api/v1/accounts` | `ADMIN` | Danh sách tài khoản |
-| POST | `/api/v1/accounts` | `ADMIN` | Tạo tài khoản nhân viên hoặc độc giả |
+| POST | `/api/v1/accounts` | `ADMIN` | Tạo tài khoản và gửi email xác nhận tạo tài khoản |
 | PUT | `/api/v1/accounts/:id` | `ADMIN` | Cập nhật/khóa tài khoản theo payload hỗ trợ |
 | DELETE | `/api/v1/accounts/:id` | `ADMIN` | Xóa tài khoản theo ràng buộc |
 | GET | `/api/v1/ops/permissions/matrix` | `ADMIN` | Xem quyền, phân quyền vai trò, phạm vi chi nhánh |
@@ -230,7 +236,7 @@ POST /api/v1/auth/login
 Content-Type: application/json
 
 {
-  "username": "admin@uit.edu.vn",
+  "email": "admin@uit.edu.vn",
   "password": "Uit@2026"
 }
 ```

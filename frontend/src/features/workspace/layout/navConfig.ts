@@ -1,12 +1,12 @@
-﻿import * as React from 'react';
+﻿import * as React from "react";
 import {
   ArrowLeftRight,
   BarChart3,
+  BookOpenCheck,
   BookCopy,
   BookDown,
   BookUp,
   ClipboardCheck,
-  Tags,
   Compass,
   CreditCard,
   DatabaseBackup,
@@ -21,34 +21,35 @@ import {
   SlidersHorizontal,
   UserCircle2,
   Users,
-} from 'lucide-react';
-import type { UserRole } from '../../../types/library';
+} from "lucide-react";
+import type { UserRole } from "../../../types/library";
 
 export type NavPageId =
-  | 'dashboard'
-  | 'readers'
-  | 'books'
-  | 'book-entry-options'
-  | 'knowledge-map'
-  | 'loans'
-  | 'returns'
-  | 'acquisitions'
-  | 'transfers'
-  | 'inventory'
-  | 'service-requests'
-  | 'fines'
-  | 'reports'
-  | 'news'
-  | 'regulations'
-  | 'categories'
-  | 'accounts'
-  | 'audit'
-  | 'backup'
-  | 'data-import'
-  | 'reader-portal'
-  | 'reader-services'
-  | 'reader-majors'
-  | 'reader-about';
+  | "dashboard"
+  | "readers"
+  | "reader-registrations"
+  | "books"
+  | "book-entry-options"
+  | "knowledge-map"
+  | "loans"
+  | "returns"
+  | "acquisitions"
+  | "transfers"
+  | "inventory"
+  | "service-requests"
+  | "fines"
+  | "reports"
+  | "news"
+  | "regulations"
+  | "admin-guide"
+  | "accounts"
+  | "audit"
+  | "backup"
+  | "data-import"
+  | "reader-portal"
+  | "reader-services"
+  | "reader-majors"
+  | "reader-about";
 
 export interface NavItem {
   id: NavPageId;
@@ -60,180 +61,193 @@ export interface NavItem {
 }
 
 export const ROLE_LABELS: Record<UserRole, string> = {
-  ADMIN: 'Quản trị hệ thống',
-  LIBRARIAN: 'Thủ thư',
-  READER: 'Sinh viên / Độc giả',
+  ADMIN: "Quản trị hệ thống",
+  LIBRARIAN: "Thủ thư",
+  READER: "Sinh viên / Độc giả",
 };
 
 export const NAV_ITEMS: NavItem[] = [
   {
-    id: 'dashboard',
-    label: 'Tổng quan',
-    section: 'Hoạt động chính',
-    roles: ['ADMIN', 'LIBRARIAN'],
+    id: "dashboard",
+    label: "Tổng quan",
+    section: "Hoạt động chính",
+    roles: ["ADMIN", "LIBRARIAN"],
     icon: LayoutDashboard,
   },
   {
-    id: 'reader-portal',
-    label: 'Thẻ & Lịch sử mượn',
-    section: 'Cổng độc giả UIT',
-    roles: ['READER'],
+    id: "reader-portal",
+    label: "Thẻ & Lịch sử mượn",
+    section: "Cổng độc giả UIT",
+    roles: ["READER"],
     icon: UserCircle2,
   },
   {
-    id: 'reader-services',
-    label: 'Đặt phòng & Yêu cầu',
-    section: 'Cổng độc giả UIT',
-    roles: ['READER'],
+    id: "reader-services",
+    label: "Đặt phòng & Yêu cầu",
+    section: "Cổng độc giả UIT",
+    roles: ["READER"],
     icon: DoorOpen,
   },
   {
-    id: 'reader-majors',
-    label: 'Giáo trình theo ngành',
-    section: 'Học liệu & Độc giả',
-    roles: ['READER'],
+    id: "reader-majors",
+    label: "Giáo trình theo ngành",
+    section: "Học liệu & Độc giả",
+    roles: ["READER"],
     icon: GraduationCap,
   },
   {
-    id: 'reader-about',
-    label: 'Tin tức, Nội quy & CSDL',
-    section: 'Cổng độc giả UIT',
-    roles: ['READER'],
+    id: "reader-about",
+    label: "Tin tức, Nội quy & CSDL",
+    section: "Cổng độc giả UIT",
+    roles: ["READER"],
     icon: Compass,
   },
   {
-    id: 'books',
-    label: 'Kho sách & Bản sao',
-    readerLabel: 'Tra cứu học liệu',
-    section: 'Học liệu & Độc giả',
-    roles: ['ADMIN', 'LIBRARIAN', 'READER'],
+    id: "books",
+    label: "Tiếp nhận sách mới / Tra cứu sách",
+    readerLabel: "Tra cứu sách",
+    section: "Học liệu & Độc giả",
+    roles: ["ADMIN", "LIBRARIAN", "READER"],
     icon: BookCopy,
   },
   {
-    id: 'book-entry-options',
-    label: 'Danh mục gợi ý nhập sách',
-    section: 'Học liệu & Độc giả',
-    roles: ['ADMIN', 'LIBRARIAN'],
+    id: "book-entry-options",
+    label: "Danh mục gợi ý nhập sách",
+    section: "Học liệu & Độc giả",
+    roles: ["ADMIN", "LIBRARIAN"],
     icon: SlidersHorizontal,
   },
   {
-    id: 'data-import',
-    label: 'Nhập dữ liệu & ảnh',
-    section: 'Quản trị hệ thống',
-    roles: ['ADMIN', 'LIBRARIAN'],
+    id: "data-import",
+    label: "Nhập dữ liệu & ảnh",
+    section: "Quản trị hệ thống",
+    roles: ["ADMIN", "LIBRARIAN"],
     icon: FileUp,
   },
   {
-    id: 'knowledge-map',
-    label: 'Bản đồ tri thức',
-    section: 'Học liệu & Độc giả',
-    roles: ['ADMIN', 'LIBRARIAN', 'READER'],
+    id: "knowledge-map",
+    label: "Bản đồ tri thức",
+    section: "Học liệu & Độc giả",
+    roles: ["ADMIN", "LIBRARIAN", "READER"],
     icon: Network,
   },
   {
-    id: 'acquisitions',
-    label: 'Bổ sung & Mua sắm',
-    section: 'Học liệu & Độc giả',
-    roles: ['ADMIN', 'LIBRARIAN'],
+    id: "acquisitions",
+    label: "Bổ sung & Mua sắm",
+    section: "Học liệu & Độc giả",
+    roles: ["ADMIN", "LIBRARIAN"],
     icon: PackagePlus,
   },
   {
-    id: 'transfers',
-    label: 'Điều chuyển chi nhánh',
-    section: 'Học liệu & Độc giả',
-    roles: ['ADMIN', 'LIBRARIAN'],
+    id: "transfers",
+    label: "Điều chuyển chi nhánh",
+    section: "Học liệu & Độc giả",
+    roles: ["ADMIN", "LIBRARIAN"],
     icon: ArrowLeftRight,
   },
   {
-    id: 'inventory',
-    label: 'Kiểm kê & Thanh lý',
-    section: 'Học liệu & Độc giả',
-    roles: ['ADMIN', 'LIBRARIAN'],
+    id: "inventory",
+    label: "Kiểm kê & Thanh lý",
+    section: "Học liệu & Độc giả",
+    roles: ["ADMIN", "LIBRARIAN"],
     icon: ClipboardCheck,
   },
   {
-    id: 'readers',
-    label: 'Quản lý độc giả',
-    section: 'Học liệu & Độc giả',
-    roles: ['ADMIN', 'LIBRARIAN'],
+    id: "readers",
+    label: "Lập thẻ độc giả",
+    section: "Học liệu & Độc giả",
+    roles: ["ADMIN", "LIBRARIAN"],
     icon: Users,
   },
   {
-    id: 'loans',
-    label: 'Cho mượn sách',
-    section: 'Lưu thông & Tài chính',
-    roles: ['ADMIN', 'LIBRARIAN'],
+    id: "reader-registrations",
+    label: "Duyệt đăng ký độc giả",
+    section: "Học liệu & Độc giả",
+    roles: ["ADMIN", "LIBRARIAN"],
+    icon: ClipboardCheck,
+  },
+  {
+    id: "loans",
+    label: "Cho mượn sách",
+    section: "Lưu thông & Tài chính",
+    roles: ["ADMIN", "LIBRARIAN"],
     icon: BookUp,
   },
   {
-    id: 'returns',
-    label: 'Nhận trả sách',
-    section: 'Lưu thông & Tài chính',
-    roles: ['ADMIN', 'LIBRARIAN'],
+    id: "returns",
+    label: "Nhận trả sách",
+    section: "Lưu thông & Tài chính",
+    roles: ["ADMIN", "LIBRARIAN"],
     icon: BookDown,
   },
   {
-    id: 'service-requests',
-    label: 'Yêu cầu & Đặt phòng',
-    section: 'Lưu thông & Tài chính',
-    roles: ['ADMIN', 'LIBRARIAN'],
+    id: "service-requests",
+    label: "Yêu cầu & Đặt phòng",
+    section: "Lưu thông & Tài chính",
+    roles: ["ADMIN", "LIBRARIAN"],
     icon: SlidersHorizontal,
   },
   {
-    id: 'fines',
-    label: 'Thu tiền phạt',
-    section: 'Lưu thông & Tài chính',
-    roles: ['ADMIN', 'LIBRARIAN'],
+    id: "fines",
+    label: "Lập phiếu thu tiền phạt",
+    section: "Lưu thông & Tài chính",
+    roles: ["ADMIN", "LIBRARIAN"],
     icon: CreditCard,
   },
   {
-    id: 'reports',
-    label: 'Báo cáo thống kê',
-    section: 'Thống kê',
-    roles: ['ADMIN', 'LIBRARIAN'],
+    id: "reports",
+    label: "Lập báo cáo",
+    section: "Thống kê",
+    roles: ["ADMIN", "LIBRARIAN"],
     icon: BarChart3,
   },
   {
-    id: 'news',
-    label: 'Tin tức & Sự kiện',
-    section: 'Quản trị hệ thống',
-    roles: ['ADMIN'],
+    id: "news",
+    label: "Tin tức & Sự kiện",
+    section: "Quản trị hệ thống",
+    roles: ["ADMIN"],
     icon: Newspaper,
   },
   {
-    id: 'categories',
-    label: 'Quản lý thể loại',
-    section: 'Học liệu & Độc giả',
-    roles: ['ADMIN'],
-    icon: Tags,
+    id: "majors",
+    label: "Quản lý ngành học",
+    section: "Học liệu & Độc giả",
+    roles: ["ADMIN"],
+    icon: GraduationCap,
   },
   {
-    id: 'regulations',
-    label: 'Quy định thư viện',
-    section: 'Quản trị hệ thống',
-    roles: ['ADMIN'],
+    id: "regulations",
+    label: "Thay đổi quy định",
+    section: "Quản trị hệ thống",
+    roles: ["ADMIN"],
     icon: SlidersHorizontal,
   },
   {
-    id: 'accounts',
-    label: 'Tài khoản & Phân quyền',
-    section: 'Quản trị hệ thống',
-    roles: ['ADMIN'],
+    id: "accounts",
+    label: "Tài khoản & Phân quyền",
+    section: "Quản trị hệ thống",
+    roles: ["ADMIN"],
     icon: UserCircle2,
   },
   {
-    id: 'audit',
-    label: 'Nhật ký hoạt động',
-    section: 'Quản trị hệ thống',
-    roles: ['ADMIN'],
+    id: "audit",
+    label: "Nhật ký hoạt động",
+    section: "Quản trị hệ thống",
+    roles: ["ADMIN"],
     icon: History,
   },
   {
-    id: 'backup',
-    label: 'Sao lưu & Khôi phục',
-    section: 'Quản trị hệ thống',
-    roles: ['ADMIN'],
+    id: "backup",
+    label: "Sao lưu & Khôi phục",
+    section: "Quản trị hệ thống",
+    roles: ["ADMIN"],
     icon: DatabaseBackup,
   },
+  {
+    id: "admin-guide",
+    label: "Hướng dẫn sử dụng",
+    section: "Quản trị hệ thống",
+    roles: ["ADMIN"],
+    icon: BookOpenCheck,
+  },
 ];
-

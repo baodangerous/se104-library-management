@@ -66,11 +66,11 @@ export const adminService = {
     TenDangNhap: string;
     MatKhau: string;
     HoTen: string;
-    Email?: string | null;
+    Email: string;
     VaiTro: UserRole;
     MaDocGia: string | null;
-  }): Promise<TaiKhoan> {
-    return apiRequest<TaiKhoan>('/taikhoan', {
+  }): Promise<TaiKhoan & { emailSent: boolean }> {
+    return apiRequest<TaiKhoan & { emailSent: boolean }>('/taikhoan', {
       method: 'POST',
       body: JSON.stringify(payload),
     });

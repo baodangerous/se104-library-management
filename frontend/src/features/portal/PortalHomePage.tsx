@@ -3,6 +3,7 @@ import { portalService } from '../../services/portalService';
 import type { Sach, TheLoai } from '../../types/library';
 import type { PortalTabId } from '../../types/portal';
 import { FeaturedBooksCarousel } from './FeaturedBooksCarousel';
+import { BooksShowcaseBanner } from './BooksShowcaseBanner';
 import { HeroSearchSection, type HeroSearchQuery } from './HeroSearchSection';
 import { PortalFaqSection } from './PortalFaqSection';
 
@@ -34,6 +35,12 @@ export function PortalHomePage({
         totalBooks={books.length}
         availableBooks={availableCount}
         onSearch={onHeroSearch}
+      />
+
+      <BooksShowcaseBanner
+        books={books}
+        onSelect={onSelectBook}
+        onViewAll={() => onNavigateTab('catalog')}
       />
 
       {/* Block 1: Sách mới */}
@@ -68,12 +75,12 @@ export function PortalHomePage({
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-          {majors.map((major) => {
+          {majors.map((major, index) => {
             const count = books.filter((b) => b.MaNganh === major.MaNganh).length;
             const thumb = major.HinhAnh || portalService.getMajorImage(major.MaNganh);
             return (
               <button
-                key={major.MaNganh}
+                key={`${major.MaNganh || major.TenNganh || 'major'}-${index}`}
                 type="button"
                 onClick={() =>
                   onHeroSearch({

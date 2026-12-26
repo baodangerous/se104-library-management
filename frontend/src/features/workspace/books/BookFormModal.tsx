@@ -27,6 +27,7 @@ interface BookFormState {
   chuDe: string;
   moTa: string;
   noiBat: boolean;
+  soLuongBanSao: string;
 }
 
 function buildBookForm(editing: Sach | null, categories: TheLoai[], majors: NganhHoc[]): BookFormState {
@@ -34,7 +35,7 @@ function buildBookForm(editing: Sach | null, categories: TheLoai[], majors: Ngan
     ? {
         tenSach: editing.TenSach,
         maTheLoai: editing.MaTheLoai,
-        theLoaiText: categories.find((category) => category.MaTheLoai === editing.MaTheLoai)?.TenTheLoai || editing.TenTheLoai || editing.MaTheLoai,
+        theLoaiText: categories.find((category) => String(category?.MaTheLoai || '') === String(editing.MaTheLoai || ''))?.TenTheLoai || editing.TenTheLoai || editing.MaTheLoai,
         tacGiaRaw: editing.TacGiaList.join(', '),
         namXuatBan: String(editing.NamXuatBan),
         nhaXuatBan: editing.NhaXuatBan,
@@ -48,11 +49,12 @@ function buildBookForm(editing: Sach | null, categories: TheLoai[], majors: Ngan
         chuDe: editing.ChuDe || '',
         moTa: editing.MoTa || '',
         noiBat: Boolean(editing.NoiBat),
+        soLuongBanSao: String(editing.TongSoBanSao ?? 1),
       }
     : {
         tenSach: '',
-        maTheLoai: categories[0]?.MaTheLoai || 'A',
-        theLoaiText: categories[0]?.TenTheLoai || '',
+        maTheLoai: categories[0]?.MaTheLoai || '',
+        theLoaiText: categories[0]?.TenTheLoai || categories[0]?.MaTheLoai || '',
         tacGiaRaw: '',
         namXuatBan: String(new Date().getFullYear()),
         nhaXuatBan: 'NXB ĐHQG-HCM',
@@ -66,6 +68,7 @@ function buildBookForm(editing: Sach | null, categories: TheLoai[], majors: Ngan
         chuDe: '',
         moTa: '',
         noiBat: false,
+        soLuongBanSao: '1',
       };
 }
 
@@ -141,6 +144,10 @@ export function BookFormModal({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!form.maTheLoai) {
+      toast.error('Vui lòng chọn thể loại từ danh sách gợi ý.');
+      return;
+    }
     const authors = form.tacGiaRaw.split(',').map((s) => s.trim()).filter(Boolean);
     if (authors.length === 0) {
       toast.error('Vui lòng nhập ít nhất 1 tên tác giả.');
@@ -169,6 +176,7 @@ export function BookFormModal({
         ChuDe: form.chuDe.trim() || undefined,
         MoTa: form.moTa.trim() || undefined,
         NoiBat: form.noiBat,
+        SoLuongBanSao: editing ? undefined : Math.max(1, Number(form.soLuongBanSao) || 1),
       });
       onOpenChange(false);
     } catch (err) {
@@ -196,8 +204,8 @@ export function BookFormModal({
         <datalist id="book-subject-suggestions">{suggestions.subjects.map((value) => <option key={value} value={value} />)}</datalist>
         <datalist id="book-language-suggestions">{suggestions.languages.map((value) => <option key={value} value={value} />)}</datalist>
         <datalist id="book-source-suggestions">{suggestions.sources.map((value) => <option key={value} value={value} />)}</datalist>
-        <datalist id="book-category-suggestions">{categories.map((category) => <option key={category.MaTheLoai} value={category.TenTheLoai} />)}</datalist>
-        <datalist id="book-major-suggestions">{majors.map((major) => <option key={major.MaNganh} value={major.TenNganh} />)}</datalist>
+        <datalist id="book-category-suggestions">{(categories || []).filter((category) => Boolean(category)).map((category, index) => <option key={`${category.MaTheLoai || category.TenTheLoai || 'category'}-${index}`} value={category.TenTheLoai || category.MaTheLoai || ''} />)}</datalist>
+        <datalist id="book-major-suggestions">{(majors || []).filter((major) => Boolean(major)).map((major, index) => <option key={`${major.MaNganh || major.TenNganh || 'major'}-${index}`} value={major.TenNganh || major.MaNganh || ''} />)}</datalist>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="sm:col-span-2">
             <FieldLabel htmlFor="sach-ten" required>Tên sách</FieldLabel>
@@ -223,7 +231,12 @@ export function BookFormModal({
             <FieldLabel htmlFor="sach-theloai" required>Thể loại</FieldLabel>
             <TextInput id="sach-theloai" list="book-category-suggestions" required placeholder="Gõ để tìm thể loại" value={form.theLoaiText} onChange={(e) => {
               const text = e.target.value;
-              const match = categories.find((category) => category.TenTheLoai.toLocaleLowerCase() === text.trim().toLocaleLowerCase() || category.MaTheLoai.toLocaleLowerCase() === text.trim().toLocaleLowerCase());
+              const normalized = text.trim().toLocaleLowerCase();
+              const match = (categories || []).find((category) => {
+                const name = String(category?.TenTheLoai || '').toLocaleLowerCase();
+                const code = String(category?.MaTheLoai || '').toLocaleLowerCase();
+                return name === normalized || code === normalized;
+              });
               setForm((prev) => ({ ...prev, theLoaiText: text, maTheLoai: match?.MaTheLoai || '' }));
             }} />
           </div>
@@ -231,7 +244,8 @@ export function BookFormModal({
             <FieldLabel htmlFor="sach-nganh">Ngành học</FieldLabel>
             <TextInput id="sach-nganh" list="book-major-suggestions" placeholder="Gõ để tìm ngành học" value={form.nganhText} onChange={(e) => {
               const text = e.target.value;
-              const match = majors.find((major) => major.TenNganh.toLocaleLowerCase() === text.trim().toLocaleLowerCase() || major.MaNganh.toLocaleLowerCase() === text.trim().toLocaleLowerCase());
+              const normalized = text.trim().toLocaleLowerCase();
+              const match = majors.find((major) => String(major.TenNganh || '').toLocaleLowerCase() === normalized || String(major.MaNganh || '').toLocaleLowerCase() === normalized);
               setForm((prev) => ({ ...prev, nganhText: text, maNganh: match?.MaNganh || text.trim() }));
             }} />
           </div>
@@ -246,6 +260,11 @@ export function BookFormModal({
           <div>
             <FieldLabel htmlFor="sach-namxb" required>Năm xuất bản</FieldLabel>
             <TextInput id="sach-namxb" type="number" required value={form.namXuatBan} onChange={(e) => setField('namXuatBan', e.target.value)} />
+          </div>
+          <div>
+            <FieldLabel htmlFor="sach-copy-count" required>Số quyển tiếp nhận</FieldLabel>
+            <TextInput id="sach-copy-count" type="number" min={1} max={500} required disabled={Boolean(editing)} value={form.soLuongBanSao} onChange={(e) => setField('soLuongBanSao', e.target.value)} />
+            <p className="mt-1 text-xs text-slate-500">Mỗi quyển sẽ được cấp một mã bản sao riêng.</p>
           </div>
           <div>
             <FieldLabel htmlFor="sach-ngonngu">Ngôn ngữ</FieldLabel>

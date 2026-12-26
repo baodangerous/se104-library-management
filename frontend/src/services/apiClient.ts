@@ -64,7 +64,12 @@ export async function apiRequest<T>(
     if (res.status === 401 && token) {
       setAuthToken(null);
     }
-    throw new Error(data?.message || `Request failed (${res.status}).`);
+    // Chú thích: API trả lỗi nghiệp vụ trong `error`; ưu tiên hiển thị lỗi đó để người dùng biết cần sửa trường nào.
+    const errorMessage =
+      (typeof data?.error === 'string' && data.error) ||
+      (typeof data?.message === 'string' && data.message) ||
+      `Yêu cầu thất bại (${res.status}).`;
+    throw new Error(errorMessage);
   }
 
   return toLegacyCase(data) as T;
@@ -112,7 +117,7 @@ function toCamelCase(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(toCamelCase);
   if (!value || typeof value !== 'object') return value;
   const aliases: Record<string, string> = {
-    TenDangNhap: 'username', tenDangNhap: 'username', MatKhau: 'password', MatKhauHienTai: 'currentPassword', MatKhauMoi: 'newPassword', XacNhanMatKhau: 'confirmPassword', VaiTro: 'role',
+    TenDangNhap: 'username', tenDangNhap: 'username', Email: 'email', MatKhau: 'password', MatKhauHienTai: 'currentPassword', MatKhauMoi: 'newPassword', XacNhanMatKhau: 'confirmPassword', VaiTro: 'role',
     MaDocGia: 'readerId', MaSach: 'bookId', MaSachList: 'bookIds', MaChiTietMuonList: 'loanDetailIds', NgayTra: 'returnDate', NgayMuon: 'loanDate',
     MaTheLoai: 'categoryId', maTheLoai: 'categoryId', TieuDe: 'title', TomTat: 'summary', NoiDung: 'content', TrangThai: 'status', tinhTrang: 'status', MaPhong: 'roomId', NgayDat: 'date',
     KhungGio: 'timeSlot', HoTen: 'fullName', Email: 'email', DiaChi: 'address', NgaySinh: 'birthDate', MaLoaiDocGia: 'readerTypeId',
@@ -159,6 +164,8 @@ function toLegacyCase<T>(value: T): T {
   if (!value || typeof value !== 'object') return value;
   const aliases: Record<string, string> = {
     readerId: 'MaDocGia', bookId: 'MaSach', bookTitle: 'TenSach', categoryId: 'MaTheLoai', status: 'TrangThai',
+    maTheLoai: 'MaTheLoai', tenTheLoai: 'TenTheLoai',
+    maLoaiDocGia: 'MaLoaiDocGia', tenLoaiDocGia: 'TenLoaiDocGia',
     bookIds: 'MaSachList', loanDetailIds: 'MaChiTietMuonList', returnDate: 'NgayTra', loanDate: 'NgayMuon',
     readerTypeId: 'MaLoaiDocGia', authorName: 'TenTacGia',
     paymentAmount: 'SoTien', reason: 'LyDo', subject: 'ChuDe', coverImage: 'AnhBia',
@@ -194,7 +201,7 @@ function toLegacyCase<T>(value: T): T {
     orderTotal: 'TongTien', orderReceiptId: 'MaPhieuTiepNhan', orderState: 'TrangThaiDon', requestId: 'MaYeuCau', itemName: 'TenTaiLieu', author: 'TacGia', sender: 'NguoiGui', submittedAt: 'NgayGui',
     roleId: 'MaVaiTro', courseId: 'MaMon', courseName: 'TenMon', semester: 'HocKy', resourceCount: 'SoTaiLieu', resources: 'TaiLieu',
     deliveryChannel: 'KenhGui', notificationType: 'LoaiTB', publishedAt: 'NgayDang', category: 'ChuyenMuc', imageUrl: 'HinhAnh', url: 'DuongDan', shortDescription: 'MoTaNgan',
-    khoa: 'Khoa', bacDaoTao: 'BacDaoTao', mauSac: 'MauSac', icon: 'Icon', chuongTrinh: 'ChuongTrinh', moTaNgan: 'MoTaNgan',
+    khoa: 'Khoa', bacDaoTao: 'BacDaoTao', mauSac: 'MauSac', icon: 'Icon', curriculum: 'ChuongTrinh', chuongTrinh: 'ChuongTrinh', moTaNgan: 'MoTaNgan',
   };
   return Object.fromEntries(Object.entries(value).map(([key, entry]) => [aliases[key] || key, toLegacyCase(entry)])) as T;
 }

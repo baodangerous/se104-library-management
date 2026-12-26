@@ -37,7 +37,7 @@ export function RegulationsPage() {
     <div className="space-y-6">
       <WorkspacePageHeader
         eyebrow="Quản trị & Cấu hình"
-        title="Quy định thư viện"
+        title="Thay đổi quy định thư viện"
         description="Điều chỉnh tham số hoạt động, theo dõi lịch sử hiệu lực (QĐ31) và quản lý thể loại, chi nhánh."
       />
 

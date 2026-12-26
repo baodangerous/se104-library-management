@@ -10,15 +10,16 @@ import { KnowledgeMapView } from '../portal/KnowledgeMapView';
 import { MajorsCatalogPage } from '../portal/MajorsCatalogPage';
 import { ServicesPage } from '../portal/ServicesPage';
 import { AccountsPage } from './admin/AccountsPage';
+import { AdminGuidePage } from './admin/AdminGuidePage';
 import { AuditLogPage } from './admin/AuditLogPage';
 import { BackupPage } from './admin/BackupPage';
 import { DataImportPage } from './admin/DataImportPage';
 import { NewsManagePage } from './admin/NewsManagePage';
+import { MajorsManagePage } from './admin/MajorsManagePage';
 import { ServiceRequestsManagePage } from './admin/ServiceRequestsManagePage';
 import { AcquisitionsPage } from './acquisitions/AcquisitionsPage';
 import { BooksPage } from './books/BooksPage';
 import { BookEntryOptionsPage } from './books/BookEntryOptionsPage';
-import { CategoriesPage } from './regulations/CategoriesPage';
 import { DashboardPage } from './dashboard/DashboardPage';
 import { FinesPage } from './fines/FinesPage';
 import { InventoryDisposalPage } from './inventory/InventoryDisposalPage';
@@ -28,6 +29,7 @@ import { LoansPage } from './loans/LoansPage';
 import { ReaderCatalogView } from './reader-portal/ReaderCatalogView';
 import { ReaderPortalPage } from './reader-portal/ReaderPortalPage';
 import { ReadersPage } from './readers/ReadersPage';
+import { ReaderRegistrationsPage } from './readers/ReaderRegistrationsPage';
 import { RegulationsPage } from './regulations/RegulationsPage';
 import { ReportsPage } from './reports/ReportsPage';
 import { ReturnsPage } from './returns/ReturnsPage';
@@ -120,6 +122,8 @@ export function WorkspaceApp({
         return <DashboardPage user={user} onNavigate={handleNavigate} />;
       case 'readers':
         return <ReadersPage />;
+      case 'reader-registrations':
+        return <ReaderRegistrationsPage />;
       case 'books':
         return user.VaiTro === 'READER' ? (
           <ReaderCatalogView onSelectBook={setInspectedBook} />
@@ -155,8 +159,10 @@ export function WorkspaceApp({
         return <NewsManagePage />;
       case 'regulations':
         return <RegulationsPage />;
-      case 'categories':
-        return <CategoriesPage />;
+      case 'admin-guide':
+        return <AdminGuidePage />;
+      case 'majors':
+        return <MajorsManagePage />;
       case 'accounts':
         return <AccountsPage currentRole={user.VaiTro} />;
       case 'audit':

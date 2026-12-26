@@ -59,6 +59,21 @@ const knownMessages = new Map<string, string>([
     "This origin is not allowed to access the API.",
   ],
   ["Dữ liệu đầu vào không hợp lệ.", "The input is invalid."],
+  ["Tên sách phải có ít nhất 2 ký tự.", "The book title must contain at least 2 characters."],
+  ["Vui lòng chọn thể loại sách.", "Select a book category."],
+  ["Năm xuất bản phải là số nguyên.", "The publication year must be a whole number."],
+  ["Vui lòng nhập nhà xuất bản.", "Enter the publisher."],
+  ["Trị giá sách phải lớn hơn hoặc bằng 0.", "The replacement cost must be zero or greater."],
+  ["Vui lòng nhập ít nhất 1 tác giả.", "Enter at least one author."],
+  ["Thể loại sách không tồn tại.", "The selected book category does not exist."],
+  ["Ngày nhập sách không hợp lệ.", "The intake date is invalid."],
+  ["Năm xuất bản không hợp lệ.", "The publication year is invalid."],
+  ["Trị giá sách phải là số không âm.", "The replacement cost must be a non-negative number."],
+  ["Họ tên độc giả phải có ít nhất 2 ký tự.", "The reader name must contain at least 2 characters."],
+  ["Vui lòng chọn loại độc giả.", "Select a reader type."],
+  ["Vui lòng nhập địa chỉ.", "Enter the reader's address."],
+  ["Email không đúng định dạng.", "The email address is invalid."],
+  ["Loại độc giả không tồn tại.", "The selected reader type does not exist."],
   [
     "Quá nhiều lần thử đăng nhập. Vui lòng đợi 1 phút.",
     "Too many login attempts. Please wait one minute.",
@@ -105,6 +120,14 @@ function translateMessage(message: string): string {
   if (message.startsWith("Độc giả đang còn nợ phạt")) {
     return "The reader has an outstanding fine. Please pay it before renewing the library card.";
   }
+  const futureYear = message.match(/^Năm xuất bản \((\d+)\) không được lớn hơn năm nhập \((\d+)\)\.$/);
+  if (futureYear) return `Publication year (${futureYear[1]}) cannot be later than intake year (${futureYear[2]}).`;
+  const publicationWindow = message.match(/^Chỉ tiếp nhận sách xuất bản trong vòng (\d+) năm so với năm nhập \(sách này cách (\d+) năm\)\.$/);
+  if (publicationWindow) return `Only books published within ${publicationWindow[1]} years of the intake year can be accepted (this book is ${publicationWindow[2]} years old).`;
+  const readerAge = message.match(/^Tuổi độc giả tại ngày lập thẻ \((\d+) tuổi\) phải từ (\d+) đến (\d+) tuổi theo quy định thư viện\.$/);
+  if (readerAge) return `Reader age on the card issue date (${readerAge[1]}) must be between ${readerAge[2]} and ${readerAge[3]} under library rules.`;
+  if (message === "Ngày sinh không hợp lệ (định dạng YYYY-MM-DD).") return "The birth date is invalid (expected YYYY-MM-DD).";
+  if (message === "Ngày lập thẻ không hợp lệ (định dạng YYYY-MM-DD).") return "The card issue date is invalid (expected YYYY-MM-DD).";
   if (/[\u00C0-\u024F\u1E00-\u1EFF]/.test(message))
     return "The request could not be completed.";
   return message;
@@ -191,6 +214,7 @@ const fieldAliases: Record<string, string> = {
   overdueLoanCount: "SoSachQuaHan",
   categoryName: "TenTheLoai",
   bookCount: "SoLuongSach",
+  copyCount: "SoLuongBanSao",
   authorId: "MaTacGia",
   createdAt: "NgayTao",
   cardCreatedAt: "NgayLapThe",
@@ -435,6 +459,15 @@ const englishFieldAliases: Record<string, string> = Object.fromEntries(
   Object.entries(fieldAliases).map(([english, legacy]) => [legacy, english]),
 );
 
+// Chú thích: Một số truy vấn PostgreSQL trả tên cột camelCase viết thường chữ đầu.
+// Chuẩn hóa chúng để FE nhận cùng hợp đồng tiếng Anh như các response legacy PascalCase.
+const legacyCamelFieldAliases: Record<string, string> = {
+  maTheLoai: "categoryId",
+  tenTheLoai: "categoryName",
+  maLoaiDocGia: "readerTypeId",
+  tenLoaiDocGia: "readerTypeName",
+};
+
 function toEnglish(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(toEnglish);
   if (value && typeof value === "object") {
@@ -444,7 +477,7 @@ function toEnglish(value: unknown): unknown {
         /^[A-Z][a-zA-Z0-9_]*$/.test(key) ||
         /^[a-z]+[A-Z]/.test(key) ||
         /^[a-z]+$/.test(key)
-          ? englishFieldAliases[key] || key
+          ? englishFieldAliases[key] || legacyCamelFieldAliases[key] || key
           : key;
       result[translatedKey] = toEnglish(entry);
     }
@@ -493,6 +526,7 @@ function legacyPath(path: string): string {
     [/^\/public\/book-requests(?=\/|$)/, "/public/yeucausach"],
     [/^\/public\/news(?=\/|$)/, "/public/tintuc"],
     [/^\/public\/majors(?=\/|$)/, "/public/nganhhoc"],
+    [/^\/majors(?=\/|$)/, "/nganhhoc"],
     [/^\/public\/collections(?=\/|$)/, "/public/tusach"],
     [/^\/public\/rooms(?=\/|$)/, "/public/rooms"],
     [/^\/public\/portal-bundle(?=\/|$)/, "/public/portal-bundle"],
@@ -605,7 +639,7 @@ routeAdapter.use((req: Request, res: Response, next) => {
     : fromEnglishBody(req.body);
   if (pathname === "/auth/login")
     req.body = {
-      TenDangNhap: originalBody?.username,
+      Email: originalBody?.email,
       MatKhau: originalBody?.password,
     };
   if (pathname === "/auth/change-password")

@@ -25,7 +25,7 @@ export function MajorBooksPanel({
             <GraduationCap className="w-4 h-4" />
             <span>{major.Khoa}</span>
             <span>·</span>
-            <span>{major.ChuongTrinh.join(' / ')}</span>
+            <span>{(Array.isArray(major.ChuongTrinh) ? major.ChuongTrinh : []).join(' / ') || 'Chương trình đào tạo UIT'}</span>
           </div>
           <h2 className="text-lg font-bold text-slate-900">{major.TenNganh}</h2>
           <p className="text-xs text-slate-600 max-w-2xl">{major.MoTaNgan}</p>

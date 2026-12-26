@@ -21,6 +21,7 @@ export interface BookInput {
   bookShelfId?: string;
   MoTa?: string;
   AnhBia?: string;
+  SoLuongBanSao?: number;
 }
 
 export interface BookSearchFilters {

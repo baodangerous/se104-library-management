@@ -93,9 +93,9 @@ export function CatalogFilterBar({
             className="h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-700"
           >
             <option value="ALL">Tất cả thể loại</option>
-            {categories.map((c) => (
-              <option key={c.MaTheLoai} value={c.MaTheLoai}>
-                {c.TenTheLoai}
+            {categories.map((c, index) => (
+              <option key={`${c.MaTheLoai || c.TenTheLoai || 'category'}-${index}`} value={c.MaTheLoai}>
+                {c.TenTheLoai || c.MaTheLoai}
               </option>
             ))}
           </select>
@@ -106,9 +106,9 @@ export function CatalogFilterBar({
             className="h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-700"
           >
             <option value="ALL">Tất cả {majors.length} ngành UIT</option>
-            {majors.map((m) => (
-              <option key={m.MaNganh} value={m.MaNganh}>
-                {m.TenNganh}
+            {majors.map((m, index) => (
+              <option key={`${m.MaNganh || m.TenNganh || 'major'}-${index}`} value={m.MaNganh}>
+                {m.TenNganh || m.MaNganh}
               </option>
             ))}
           </select>

@@ -21,7 +21,7 @@ function buildReaderForm(editing: DocGia | null, loaiList: LoaiDocGia[]): Reader
   }
   return {
     HoTen: '',
-    MaLoaiDocGia: loaiList[0]?.MaLoaiDocGia || 'X',
+    MaLoaiDocGia: loaiList[0]?.MaLoaiDocGia || '',
     NgaySinh: '2005-05-10',
     DiaChi: '',
     Email: '',
@@ -60,6 +60,10 @@ export function ReaderFormModal({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!loaiList.some((loai) => loai.MaLoaiDocGia === form.MaLoaiDocGia)) {
+      toast.error('Vui lòng chọn loại độc giả từ danh sách.');
+      return;
+    }
     setSaving(true);
     try {
       await onSave(editing, form);

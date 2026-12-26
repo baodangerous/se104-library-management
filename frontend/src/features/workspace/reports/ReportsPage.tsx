@@ -13,7 +13,7 @@ export function ReportsPage() {
     <div className="space-y-6">
       <WorkspacePageHeader
         eyebrow="Thống kê & Kết xuất"
-        title="Báo cáo & Thống kê"
+        title="Lập báo cáo"
         description="Thống kê động tình hình mượn sách theo thể loại và danh sách sách trả trễ, hỗ trợ in ấn và xuất CSV."
         actions={
           <Button variant="outline" size="sm" onClick={() => window.print()}>

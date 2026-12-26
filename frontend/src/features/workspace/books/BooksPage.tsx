@@ -70,7 +70,7 @@ export function BooksPage({ userRole }: { userRole: UserRole }) {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-xl font-bold text-slate-900 tracking-tight">
-            {canManage ? 'Kho sách & Tra cứu học liệu' : 'Tra cứu học liệu Thư viện UIT'}
+            {canManage ? 'Tiếp nhận sách mới / Tra cứu sách' : 'Tra cứu sách Thư viện UIT'}
           </h2>
           <p className="text-sm text-slate-500 mt-0.5">
             Tình trạng sách được xác định động theo phiếu mượn/trả hiện hành ·{' '}

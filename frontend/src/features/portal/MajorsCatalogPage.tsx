@@ -23,7 +23,13 @@ export function MajorsCatalogPage({
   onSelectBook,
   onExploreMajorInMap,
 }: MajorsCatalogPageProps) {
-  const UIT_MAJORS = React.useMemo(() => portalService.listMajors(), []);
+  const UIT_MAJORS = React.useMemo(
+    () => portalService.listMajors().filter((major) => Boolean(major?.MaNganh)).map((major) => ({
+      ...major,
+      ChuongTrinh: Array.isArray(major.ChuongTrinh) ? major.ChuongTrinh : [],
+    })),
+    []
+  );
   const [program, setProgram] = React.useState<'ALL' | ChuongTrinhDaoTao>('ALL');
   const [selectedMajor, setSelectedMajor] = React.useState<string>('ATTT');
 
@@ -77,12 +83,12 @@ export function MajorsCatalogPage({
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        {visibleMajors.map((major) => {
+        {visibleMajors.map((major, index) => {
           const count = books.filter((b) => b.MaNganh === major.MaNganh).length;
           const active = activeMajor?.MaNganh === major.MaNganh;
           return (
             <button
-              key={major.MaNganh}
+              key={`${major.MaNganh || major.TenNganh || 'major'}-${index}`}
               type="button"
               onClick={() => setSelectedMajor(major.MaNganh)}
               className={cn(

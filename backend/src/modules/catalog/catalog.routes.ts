@@ -36,13 +36,23 @@ router.post(
     limit: "8mb",
   }),
   asyncHandler(async (req, res) => {
-    const supabaseUrl = process.env.SUPABASE_URL?.trim().replace(/\/+$/, "");
+    const configuredSupabaseUrl = process.env.SUPABASE_URL?.trim();
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
     const bucket = process.env.SUPABASE_STORAGE_BUCKET?.trim() || "book-covers";
 
+    let supabaseUrl = "";
+    try {
+      const parsedUrl = new URL(configuredSupabaseUrl || "");
+      if ((parsedUrl.protocol === "https:" || parsedUrl.protocol === "http:") && !parsedUrl.username && !parsedUrl.password) {
+        supabaseUrl = parsedUrl.origin;
+      }
+    } catch {
+      // Chú thích: URL Storage không hợp lệ thì yêu cầu cấu hình lại, không gửi request.
+    }
+
     if (!supabaseUrl || !serviceKey) {
       res.status(503).json({
-        error: "Book cover storage is not configured on the server.",
+        error: "Book cover storage is not configured correctly. Set SUPABASE_URL to the project HTTPS URL and provide SUPABASE_SERVICE_ROLE_KEY.",
       });
       return;
     }
@@ -502,6 +512,7 @@ const bookBodySchema = z.object({
     .array(z.string().trim().min(1))
     .min(1, "Vui lòng nhập ít nhất 1 tác giả."),
   AnhBia: z.string().url().nullable().optional(),
+  SoLuongBanSao: z.coerce.number().int().min(1).max(500).optional(),
 });
 
 async function rememberBookOptions(book: Record<string, unknown>): Promise<void> {
@@ -600,15 +611,18 @@ router.post(
       );
       await upsertBookAuthors(maSach, data.TacGiaList);
       await rememberBookOptions({ ...meta, NhaXuatBan: data.NhaXuatBan });
-      const copyCode = `BS-${maSach}-01`;
-      await db.prepare(
-        `INSERT OR IGNORE INTO BANSAO (MaBanSao, MaSach, MaCN, MaKe, TinhTrang, NgayNhap)
-         VALUES (?, ?, 'CN01', 'KE01-A1', 'Sẵn sàng', ?)`,
-      ).run(copyCode, maSach, ngayNhap);
-      await db.prepare(
-        `INSERT INTO LICHSUTRANGTHAIBANSAO (MaBanSao, TrangThaiCu, TrangThaiMoi, ChiNhanhCu, ChiNhanhMoi, ThoiGian, NguoiThucHien, LyDo)
-         VALUES (?, NULL, 'Sẵn sàng', NULL, 'CN01', ?, ?, 'Biên mục sách mới')`,
-      ).run(copyCode, new Date().toISOString(), req.user!.TenDangNhap);
+      const copyCount = Math.min(500, Math.max(1, Number(meta.SoLuongBanSao) || 1));
+      for (let index = 1; index <= copyCount; index += 1) {
+        const copyCode = `BS-${maSach}-${String(index).padStart(3, '0')}`;
+        await db.prepare(
+          `INSERT INTO BANSAO (MaBanSao, MaSach, MaCN, MaKe, TinhTrang, NgayNhap)
+           VALUES (?, ?, 'CN01', 'KE01-A1', 'Sẵn sàng', ?)`,
+        ).run(copyCode, maSach, ngayNhap);
+        await db.prepare(
+          `INSERT INTO LICHSUTRANGTHAIBANSAO (MaBanSao, TrangThaiCu, TrangThaiMoi, ChiNhanhCu, ChiNhanhMoi, ThoiGian, NguoiThucHien, LyDo)
+           VALUES (?, NULL, 'Sẵn sàng', NULL, 'CN01', ?, ?, 'Biên mục sách mới')`,
+        ).run(copyCode, new Date().toISOString(), req.user!.TenDangNhap);
+      }
     });
     await tx();
 

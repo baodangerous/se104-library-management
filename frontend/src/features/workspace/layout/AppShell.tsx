@@ -76,7 +76,7 @@ export function AppShell({
           }}
         />
       </div>
-      <aside className="hidden lg:block w-[260px] shrink-0 fixed inset-y-0 left-0 z-30 no-print">
+      <aside className="hidden lg:block w-[272px] 2xl:w-[288px] shrink-0 fixed inset-y-0 left-0 z-30 no-print">
         <Sidebar
           user={user}
           activePage={activePage}
@@ -106,8 +106,8 @@ export function AppShell({
         </div>
       ) : null}
 
-      <div className="relative z-10 flex-1 lg:pl-[260px] min-w-0 flex flex-col min-h-screen">
-        <header className="min-h-16 bg-white/90 backdrop-blur-xl border-b border-slate-200/80 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 sticky top-0 z-20 no-print shadow-[0_1px_10px_rgba(15,23,42,0.03)]">
+      <div className="relative z-10 flex-1 lg:pl-[272px] 2xl:pl-[288px] min-w-0 flex flex-col min-h-screen">
+        <header className="min-h-[68px] bg-white/90 backdrop-blur-xl border-b border-slate-200/80 px-4 sm:px-6 xl:px-9 2xl:px-12 flex items-center justify-between gap-4 sticky top-0 z-20 no-print shadow-[0_1px_10px_rgba(15,23,42,0.03)]">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -146,7 +146,7 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 max-w-[1360px] w-full mx-auto">
+        <main className="flex-1 px-4 py-6 sm:px-6 xl:px-9 2xl:px-12 max-w-[1720px] w-full mx-auto">
           {children}
         </main>
       </div>

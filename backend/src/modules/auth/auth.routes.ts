@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import type { AuthUser } from "@se104/library-shared/types/library";
+import { todayIsoDate, validateReaderCard } from "@se104/library-shared/lib/businessRules";
 import {
   requireAuth,
   requireRole,
@@ -10,6 +11,9 @@ import {
   type AuthenticatedRequest,
 } from "../../middleware/auth";
 import { postgres, withPostgresTransaction, asyncHandler, createAsyncRouter } from "../../database/postgres";
+import { db, generateNextId, writeAuditLog } from "../../database/legacy-db";
+import { sendAuthEmail } from "../../shared/auth-email";
+import { getThamSo } from "../../shared/route-utils";
 import { createRateLimiter } from "../../middleware/security";
 
 function sendZodError(
@@ -37,10 +41,7 @@ const recoveryLimiter = createRateLimiter({
 export const router = createAsyncRouter();
 
 const loginSchema = z.object({
-  TenDangNhap: z
-    .string()
-    .trim()
-    .min(1, "Vui lòng nhập tên đăng nhập hoặc email UIT."),
+  Email: z.string().trim().email("Vui lòng nhập email hợp lệ.").max(254),
   MatKhau: z.string().min(1, "Vui lòng nhập mật khẩu."),
 });
 
@@ -68,18 +69,18 @@ router.post(
     const parsed = loginSchema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);
 
-    const { TenDangNhap, MatKhau } = parsed.data;
+    const { Email, MatKhau } = parsed.data;
     const row = await postgres.one<AuthUser & { MatKhauHash: string }>(
       `SELECT mataikhoan AS "MaTaiKhoan", tendangnhap AS "TenDangNhap", matkhauhash AS "MatKhauHash",
             hoten AS "HoTen", vaitro AS "VaiTro", madocgia AS "MaDocGia", trangthai AS "TrangThai"
-     FROM taikhoan WHERE LOWER(tendangnhap) = LOWER($1)`,
-      [TenDangNhap],
+     FROM taikhoan WHERE LOWER(email) = LOWER($1)`,
+      [Email.toLowerCase()],
     );
 
     if (!row || !(await bcrypt.compare(MatKhau, row.MatKhauHash))) {
       res
         .status(401)
-        .json({ error: "Tên đăng nhập hoặc mật khẩu không chính xác." });
+        .json({ error: "Email hoặc mật khẩu không chính xác." });
       return;
     }
     if (row.TrangThai !== "ACTIVE") {
@@ -104,6 +105,8 @@ const registerSchema = z.object({
   HoTen: z.string().trim().min(2).max(120),
   Email: z.string().trim().email().max(254),
   MatKhau: z.string().min(8).max(128),
+  NgaySinh: z.string().trim().min(1),
+  DiaChi: z.string().trim().min(2).max(300),
 });
 
 router.post("/auth/register", loginLimiter, asyncHandler(async (req: AuthenticatedRequest, res) => {
@@ -129,23 +132,22 @@ router.post("/auth/register", loginLimiter, asyncHandler(async (req: Authenticat
   const token = randomBytes(32).toString("base64url");
   const tokenHash = createHash("sha256").update(token).digest("hex");
   await postgres.execute(
-    `INSERT INTO pending_reader_registrations (email, full_name, password_hash, token_hash, expires_at)
-     VALUES ($1, $2, $3, $4, NOW() + INTERVAL '30 minutes')
+    `INSERT INTO pending_reader_registrations
+       (email, full_name, password_hash, token_hash, expires_at, birth_date, address, email_verified_at)
+     VALUES ($1, $2, $3, $4, NOW() + INTERVAL '30 minutes', $5, $6, NULL)
      ON CONFLICT (email) DO UPDATE SET full_name = EXCLUDED.full_name, password_hash = EXCLUDED.password_hash,
-       token_hash = EXCLUDED.token_hash, expires_at = EXCLUDED.expires_at, created_at = NOW()`,
-    [email, parsed.data.HoTen.trim(), passwordHash, tokenHash],
+       token_hash = EXCLUDED.token_hash, expires_at = EXCLUDED.expires_at, birth_date = EXCLUDED.birth_date,
+       address = EXCLUDED.address, email_verified_at = NULL, created_at = NOW()`,
+    [email, parsed.data.HoTen.trim(), passwordHash, tokenHash, parsed.data.NgaySinh, parsed.data.DiaChi.trim()],
   );
   const frontendUrl = (process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/$/, "");
   const verifyUrl = `${frontendUrl}/#/login?verifyToken=${encodeURIComponent(token)}`;
-  const emailResult = await fetch("https://api.resend.com/emails", {
-    method: "POST", headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      from: sender, to: [email], subject: "Xác nhận tài khoản Thư viện UIT",
-      html: `<p>Xin chào ${escapeHtml(parsed.data.HoTen.trim())},</p><p>Vui lòng xác nhận email để hoàn tất đăng ký tài khoản độc giả.</p><p><a href="${verifyUrl}" style="display:inline-block;padding:12px 18px;background:#0054a6;color:white;text-decoration:none;border-radius:8px">Xác nhận email</a></p><p>Liên kết hết hạn sau 30 phút.</p>`,
-    }),
-  });
-  if (!emailResult.ok) throw new Error("Verification email could not be delivered.");
-  res.status(202).json({ success: true, message: "Đã gửi email xác nhận. Hãy mở liên kết trong hộp thư để hoàn tất đăng ký." });
+  await sendAuthEmail(
+    email,
+    "Xác nhận đăng ký Thư viện UIT",
+    `<p>Xin chào ${escapeHtml(parsed.data.HoTen.trim())},</p><p>Vui lòng xác nhận email. Sau đó hồ sơ sẽ chờ admin hoặc thủ thư duyệt trước khi tạo tài khoản và thẻ độc giả.</p><p><a href="${verifyUrl}" style="display:inline-block;padding:12px 18px;background:#0054a6;color:white;text-decoration:none;border-radius:8px">Xác nhận email</a></p><p>Liên kết hết hạn sau 30 phút.</p>`,
+  );
+  res.status(202).json({ success: true, message: "Đã gửi email xác nhận. Sau khi xác nhận, hồ sơ sẽ chờ admin/thủ thư duyệt." });
 }));
 
 router.post("/auth/verify-registration", recoveryLimiter, asyncHandler(async (req: AuthenticatedRequest, res) => {
@@ -157,20 +159,170 @@ router.post("/auth/verify-registration", recoveryLimiter, asyncHandler(async (re
      FROM pending_reader_registrations WHERE token_hash = $1 AND expires_at > NOW()`, [tokenHash],
   );
   if (!pending) return res.status(400).json({ error: "Verification link is invalid or expired." });
-  const user = await withPostgresTransaction(async (tx) => {
-    const created = await tx.one<AuthUser>(
-      `INSERT INTO taikhoan (tendangnhap, matkhauhash, hoten, email, vaitro, madocgia, trangthai, ngaytao)
-       VALUES ($1, $2, $3, $1, 'READER', NULL, 'ACTIVE', $4)
-       RETURNING mataikhoan AS "MaTaiKhoan", tendangnhap AS "TenDangNhap", hoten AS "HoTen",
-         vaitro AS "VaiTro", madocgia AS "MaDocGia", trangthai AS "TrangThai"`,
-      [pending.Email, pending.MatKhauHash, pending.HoTen, new Date().toISOString().slice(0, 10)],
-    );
-    await tx.execute("DELETE FROM pending_reader_registrations WHERE token_hash = $1", [tokenHash]);
-    return created;
-  });
-  if (!user) throw new Error("Could not create the verified library account.");
-  res.json({ success: true, message: "Email đã xác nhận. Bạn có thể đăng nhập bằng tài khoản vừa tạo." });
+  await postgres.execute(
+    "UPDATE pending_reader_registrations SET email_verified_at = COALESCE(email_verified_at, NOW()) WHERE token_hash = $1",
+    [tokenHash],
+  );
+  res.json({ success: true, message: "Email đã xác nhận. Hồ sơ đang chờ admin/thủ thư duyệt trước khi cấp thẻ độc giả." });
 }));
+
+router.get(
+  "/auth/reader-registrations",
+  requireAuth,
+  requireRole("ADMIN", "LIBRARIAN"),
+  asyncHandler(async (_req, res) => {
+    const rows = await postgres.query(
+      `SELECT email, full_name AS "fullName", birth_date AS "birthDate", address,
+              created_at AS "createdAt", email_verified_at AS "emailVerifiedAt"
+       FROM pending_reader_registrations
+       WHERE email_verified_at IS NOT NULL
+       ORDER BY email_verified_at ASC, created_at ASC`,
+    );
+    res.json(rows);
+  }),
+);
+
+const approveReaderRegistrationSchema = z.object({
+  MaLoaiDocGia: z.string().trim().min(1, "Vui lòng chọn loại độc giả."),
+});
+
+router.post(
+  "/auth/reader-registrations/:email/approve",
+  requireAuth,
+  requireRole("ADMIN", "LIBRARIAN"),
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const parsed = approveReaderRegistrationSchema.safeParse(req.body);
+    if (!parsed.success) return sendZodError(res, parsed.error);
+    const email = req.params.email.trim().toLowerCase();
+    const pending = await postgres.one<{
+      Email: string; HoTen: string; MatKhauHash: string; NgaySinh: string | null; DiaChi: string | null;
+    }>(
+      `SELECT email AS "Email", full_name AS "HoTen", password_hash AS "MatKhauHash",
+              birth_date AS "NgaySinh", address AS "DiaChi"
+       FROM pending_reader_registrations WHERE email = $1 AND email_verified_at IS NOT NULL`,
+      [email],
+    );
+    if (!pending) return res.status(404).json({ error: "Reader registration was not found." });
+    if (!pending.NgaySinh || !pending.DiaChi) {
+      return res.status(400).json({ error: "Registration is missing birth date or address. Ask the applicant to register again." });
+    }
+
+    const readerType = await postgres.one<{ code: string }>(
+      "SELECT maloaidocgia AS code FROM loaidocgia WHERE maloaidocgia = $1",
+      [parsed.data.MaLoaiDocGia],
+    );
+    if (!readerType) return res.status(400).json({ error: "The selected reader type does not exist." });
+    const account = await postgres.one<{ exists: number }>(
+      "SELECT 1 AS present FROM taikhoan WHERE LOWER(email) = LOWER($1) OR LOWER(tendangnhap) = LOWER($1) LIMIT 1",
+      [email],
+    );
+    if (account) return res.status(409).json({ error: "An account already uses this email address." });
+
+    const issueDate = todayIsoDate();
+    const regulations = await getThamSo();
+    const readerCheck = validateReaderCard(pending.NgaySinh, issueDate, regulations);
+    if (!readerCheck.valid || !readerCheck.ngayHetHan) {
+      return res.status(400).json({ error: readerCheck.error || "Reader card details are invalid." });
+    }
+
+    const created = await withPostgresTransaction(async (tx) => {
+      await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["reader-card-id-generation"]);
+      const locked = await tx.one<{ email: string }>(
+        "SELECT email FROM pending_reader_registrations WHERE email = $1 AND email_verified_at IS NOT NULL FOR UPDATE",
+        [email],
+      );
+      if (!locked) return undefined;
+
+      const maDocGia = await generateNextId("DOCGIA", "MaDocGia", "DG");
+      await tx.execute(
+        `INSERT INTO docgia (madocgia, hoten, maloaidocgia, ngaysinh, diachi, email, ngaylapthe, ngayhethan, tongno)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 0)`,
+        [maDocGia, pending.HoTen, parsed.data.MaLoaiDocGia, pending.NgaySinh, pending.DiaChi, email, issueDate, readerCheck.ngayHetHan],
+      );
+      await tx.execute(
+        `INSERT INTO thethuvien (mathe, madocgia, ngaylap, ngayhethan, trangthai, lydokhoa)
+         VALUES ($1, $2, $3, $4, 'Đang dùng', NULL)`,
+        [`TV-${maDocGia}`, maDocGia, issueDate, readerCheck.ngayHetHan],
+      );
+      const user = await tx.one<AuthUser>(
+        `INSERT INTO taikhoan (tendangnhap, matkhauhash, hoten, email, vaitro, madocgia, trangthai, ngaytao)
+         VALUES ($1, $2, $3, $1, 'READER', $4, 'ACTIVE', $5)
+         RETURNING mataikhoan AS "MaTaiKhoan", tendangnhap AS "TenDangNhap", hoten AS "HoTen",
+           vaitro AS "VaiTro", madocgia AS "MaDocGia", trangthai AS "TrangThai"`,
+        [email, pending.MatKhauHash, pending.HoTen, maDocGia, issueDate],
+      );
+      await tx.execute("DELETE FROM pending_reader_registrations WHERE email = $1", [email]);
+      await writeAuditLog({
+        MaTaiKhoan: req.user!.MaTaiKhoan,
+        TenDangNhap: req.user!.TenDangNhap,
+        VaiTro: req.user!.VaiTro,
+        HanhDong: "DUYET_DANG_KY_DOC_GIA",
+        BangTacDong: "DOCGIA",
+        ChiTiet: `Duyệt hồ sơ ${email}; tạo thẻ độc giả ${maDocGia}.`,
+      });
+      return { user, maDocGia };
+    });
+    if (!created) return res.status(404).json({ error: "Reader registration was not found." });
+
+    let emailSent = true;
+    try {
+      await sendAuthEmail(
+        email,
+        "Hồ sơ Thư viện UIT đã được duyệt",
+        `<p>Xin chào ${escapeHtml(pending.HoTen)},</p><p>Hồ sơ của bạn đã được duyệt và thẻ độc giả <strong>${created.maDocGia}</strong> đã được tạo.</p><p>Bạn có thể đăng nhập bằng email và mật khẩu đã đăng ký.</p>`,
+      );
+    } catch {
+      emailSent = false;
+    }
+    res.json({
+      success: true,
+      readerId: created.maDocGia,
+      emailSent,
+      message: emailSent
+        ? "Registration approved; the reader card was created and an email was sent."
+        : "Registration approved and the reader card was created, but the email could not be sent.",
+    });
+  }),
+);
+
+router.post(
+  "/auth/reader-registrations/:email/reject",
+  requireAuth,
+  requireRole("ADMIN", "LIBRARIAN"),
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const email = req.params.email.trim().toLowerCase();
+    const pending = await postgres.one<{ HoTen: string }>(
+      `SELECT full_name AS "HoTen" FROM pending_reader_registrations
+       WHERE email = $1 AND email_verified_at IS NOT NULL`,
+      [email],
+    );
+    if (!pending) return res.status(404).json({ error: "Reader registration was not found." });
+
+    await withPostgresTransaction(async (tx) => {
+      await tx.execute("DELETE FROM pending_reader_registrations WHERE email = $1 AND email_verified_at IS NOT NULL", [email]);
+      await writeAuditLog({
+        MaTaiKhoan: req.user!.MaTaiKhoan,
+        TenDangNhap: req.user!.TenDangNhap,
+        VaiTro: req.user!.VaiTro,
+        HanhDong: "TU_CHOI_DANG_KY_DOC_GIA",
+        BangTacDong: "PENDING_READER_REGISTRATIONS",
+        ChiTiet: `Từ chối hồ sơ đăng ký độc giả ${email}.`,
+      });
+    });
+
+    let emailSent = true;
+    try {
+      await sendAuthEmail(
+        email,
+        "Cập nhật hồ sơ đăng ký Thư viện UIT",
+        `<p>Xin chào ${escapeHtml(pending.HoTen)},</p><p>Hồ sơ đăng ký thẻ độc giả của bạn chưa được duyệt. Vui lòng liên hệ thư viện để được hướng dẫn.</p>`,
+      );
+    } catch {
+      emailSent = false;
+    }
+    res.json({ success: true, emailSent, message: "Registration rejected." });
+  }),
+);
 
 const forgotPasswordSchema = z.object({ Email: z.string().trim().email().max(254) });
 router.post("/auth/forgot-password", recoveryLimiter, asyncHandler(async (req: AuthenticatedRequest, res) => {

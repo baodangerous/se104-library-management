@@ -89,15 +89,16 @@ export function useAccounts() {
         });
         toast.success(`Đã cập nhật tài khoản ${editing.TenDangNhap}.`);
       } else {
-        await adminService.createAccount({
+        const result = await adminService.createAccount({
           TenDangNhap: form.TenDangNhap.trim(),
           MatKhau: form.MatKhau,
           HoTen: form.HoTen.trim(),
-          Email: form.Email.trim() || null,
+          Email: form.Email.trim(),
           VaiTro: form.VaiTro,
           MaDocGia: form.VaiTro === 'READER' ? form.MaDocGia || null : null,
         });
-        toast.success(`Đã tạo tài khoản ${form.TenDangNhap.trim()}.`);
+        if (result.emailSent) toast.success(`Đã tạo tài khoản ${form.TenDangNhap.trim()} và gửi email xác nhận.`);
+        else toast.warning(`Đã tạo tài khoản ${form.TenDangNhap.trim()}, nhưng chưa gửi được email xác nhận.`);
       }
       setModalOpen(false);
       await loadData();

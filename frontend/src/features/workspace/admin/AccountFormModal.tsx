@@ -59,12 +59,13 @@ export function AccountFormModal({
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="acc-email">Email Google liên kết (không bắt buộc)</Label>
+          <Label htmlFor="acc-email">Email Google liên kết{editing ? ' (không bắt buộc)' : ' *'}</Label>
           <Input
             id="acc-email"
             type="email"
             autoComplete="email"
             placeholder="ten@gmail.com"
+            required={!editing}
             value={form.Email}
             onChange={(e) => onChangeForm((p) => ({ ...p, Email: e.target.value }))}
           />

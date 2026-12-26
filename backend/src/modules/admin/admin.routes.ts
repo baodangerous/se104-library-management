@@ -22,6 +22,7 @@ import {
 } from "../../middleware/auth";
 import { db, generateNextId, writeAuditLog } from "../../database/legacy-db";
 import { getThamSo, getBooksWithStatus, sendZodError } from "../../shared/route-utils";
+import { escapeEmailHtml, isAuthEmailConfigured, sendAuthEmail } from "../../shared/auth-email";
 
 export const router = createAsyncRouter();
 /* ===========================
@@ -423,7 +424,7 @@ const createAccountSchema = z.object({
   TenDangNhap: z.string().trim().min(3, "Tên đăng nhập tối thiểu 3 ký tự."),
   MatKhau: z.string().min(6, "Mật khẩu tối thiểu 6 ký tự."),
   HoTen: z.string().trim().min(2, "Họ tên tối thiểu 2 ký tự."),
-  Email: z.string().trim().email("Email không hợp lệ.").nullable().optional(),
+  Email: z.string().trim().email("Email không hợp lệ."),
   VaiTro: z.enum([
     "ADMIN",
     "LIBRARIAN",
@@ -439,6 +440,9 @@ router.post(
   async (req: AuthenticatedRequest, res) => {
     const parsed = createAccountSchema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);
+    if (!isAuthEmailConfigured()) {
+      return res.status(503).json({ error: "Email confirmation is not configured." });
+    }
 
     const d = parsed.data;
     const exists = await db
@@ -448,6 +452,13 @@ router.post(
       res
         .status(400)
         .json({ error: "Tên đăng nhập đã tồn tại trong hệ thống." });
+      return;
+    }
+    const emailExists = await db
+      .prepare("SELECT 1 FROM TAIKHOAN WHERE LOWER(COALESCE(Email, '')) = LOWER(?)")
+      .get(d.Email.trim());
+    if (emailExists) {
+      res.status(400).json({ error: "Email đã được dùng cho tài khoản khác." });
       return;
     }
 
@@ -468,7 +479,7 @@ router.post(
         `INSERT INTO TAIKHOAN (TenDangNhap, MatKhauHash, HoTen, Email, VaiTro, MaDocGia, TrangThai, NgayTao)
          VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE', ?)`,
       )
-      .run(d.TenDangNhap, hash, d.HoTen, d.Email?.trim().toLowerCase() || null, d.VaiTro, maDocGia, todayIsoDate());
+      .run(d.TenDangNhap, hash, d.HoTen, d.Email.trim().toLowerCase(), d.VaiTro, maDocGia, todayIsoDate());
 
     await writeAuditLog({
       MaTaiKhoan: req.user!.MaTaiKhoan,
@@ -485,7 +496,18 @@ router.post(
          FROM TAIKHOAN WHERE MaTaiKhoan = ?`,
       )
       .get(info.lastInsertRowid);
-    res.status(201).json(created);
+    let emailSent = true;
+    try {
+      await sendAuthEmail(
+        d.Email.trim().toLowerCase(),
+        "Tài khoản Thư viện UIT đã được tạo",
+        `<p>Xin chào ${escapeEmailHtml(d.HoTen)},</p><p>Tài khoản Thư viện UIT của bạn đã được quản trị viên tạo.</p><p>Tên đăng nhập: <strong>${escapeEmailHtml(d.TenDangNhap)}</strong></p><p>Email này không chứa mật khẩu. Nếu bạn không mong đợi tài khoản này, hãy liên hệ thư viện.</p>`,
+      );
+    } catch (error) {
+      console.error("Account creation email failed to send.", error);
+      emailSent = false;
+    }
+    res.status(201).json({ ...(created as object), emailSent });
   },
 );
 
