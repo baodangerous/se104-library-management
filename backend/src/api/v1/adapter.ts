@@ -4,6 +4,27 @@ import { chatbotRouter } from "../../modules/chatbot/chatbot.routes";
 import { createRateLimiter } from "../../middleware/security";
 
 const knownMessages = new Map<string, string>([
+  ["Email hoặc mật khẩu không chính xác.", "Email or password is incorrect."],
+  [
+    "RESEND_API_KEY bị từ chối hoặc không hợp lệ.",
+    "Resend rejected the API key. Check RESEND_API_KEY in backend/.env.",
+  ],
+  [
+    "Resend chưa cho phép sender/recipient này; kiểm tra domain của AUTH_EMAIL_FROM đã xác minh chưa.",
+    "Resend blocked this sender or recipient. Verify the sender domain in Resend; onboarding@resend.dev can only send to your own Resend account email.",
+  ],
+  [
+    "Địa chỉ sender hoặc recipient không hợp lệ; kiểm tra AUTH_EMAIL_FROM.",
+    "Resend rejected the sender or recipient address. Check AUTH_EMAIL_FROM and the recipient address.",
+  ],
+  [
+    "Resend không chấp nhận yêu cầu gửi thư.",
+    "Resend rejected the email request. Check the backend terminal for the Resend status and code.",
+  ],
+  [
+    "Không gửi được email xác nhận. Kiểm tra cấu hình Resend và thử lại.",
+    "Could not send the verification email. Check the backend Resend configuration and try again.",
+  ],
   [
     "Tên đăng nhập hoặc mật khẩu không chính xác.",
     "Invalid username or password.",

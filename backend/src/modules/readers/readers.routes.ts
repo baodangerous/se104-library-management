@@ -1,3 +1,4 @@
+import { issueUnlinkedCard } from "../../shared/issue-unlinked-card";
 import { createAsyncRouter } from "../../database/postgres";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
@@ -20,7 +21,7 @@ import {
   signToken,
   type AuthenticatedRequest,
 } from "../../middleware/auth";
-import { db, generateNextId, writeAuditLog } from "../../database/legacy-db";
+import { db, writeAuditLog } from "../../database/legacy-db";
 import { getThamSo, getBooksWithStatus, sendZodError } from "../../shared/route-utils";
 
 export const router = createAsyncRouter();
@@ -91,6 +92,7 @@ router.get(
 );
 
 const readerBodySchema = z.object({
+  MaTaiKhoan: z.number().int().positive().optional(),
   HoTen: z.string().trim().min(2, "Họ tên độc giả phải có ít nhất 2 ký tự."),
   MaLoaiDocGia: z.string().trim().min(1, "Vui lòng chọn loại độc giả."),
   NgaySinh: z.string().trim(),
@@ -108,6 +110,10 @@ router.post(
     if (!parsed.success) return sendZodError(res, parsed.error);
 
     const data = parsed.data;
+    if (!data.MaTaiKhoan) {
+      res.status(400).json({ error: "Vui lòng chọn tài khoản đã đăng ký để lập thẻ độc giả." });
+      return;
+    }
     const ngayLapThe = data.NgayLapThe || todayIsoDate();
     const loaiExists = await db
       .prepare("SELECT 1 FROM LOAIDOCGIA WHERE MaLoaiDocGia = ?")
@@ -124,24 +130,12 @@ router.post(
       return;
     }
 
-    const maDocGia = await generateNextId("DOCGIA", "MaDocGia", "DG");
-    await db.prepare(
-      `INSERT INTO DOCGIA (MaDocGia, HoTen, MaLoaiDocGia, NgaySinh, DiaChi, Email, NgayLapThe, NgayHetHan, TongNo)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)`,
-    ).run(
-      maDocGia,
-      data.HoTen,
-      data.MaLoaiDocGia,
-      data.NgaySinh,
-      data.DiaChi,
-      data.Email,
-      ngayLapThe,
-      check.ngayHetHan,
-    );
-    await db.prepare(
-      `INSERT OR IGNORE INTO THETHUVIEN (MaThe, MaDocGia, NgayLap, NgayHetHan, TrangThai, LyDoKhoa)
-       VALUES (?, ?, ?, ?, 'Đang dùng', NULL)`,
-    ).run(`TV-${maDocGia}`, maDocGia, ngayLapThe, check.ngayHetHan);
+    const linkedReader = await issueUnlinkedCard(data.MaTaiKhoan, data, ngayLapThe, check.ngayHetHan);
+    if (!linkedReader) {
+      res.status(409).json({ error: "Tài khoản không còn trong danh sách chờ lập thẻ." });
+      return;
+    }
+    const { maDocGia, account } = linkedReader;
 
     await writeAuditLog({
       MaTaiKhoan: req.user!.MaTaiKhoan,
@@ -149,7 +143,7 @@ router.post(
       VaiTro: req.user!.VaiTro,
       HanhDong: "LAP_THE_DOC_GIA",
       BangTacDong: "DOCGIA",
-      ChiTiet: `Lập thẻ độc giả ${maDocGia} – ${data.HoTen} (Hết hạn: ${check.ngayHetHan}).`,
+      ChiTiet: `Lập thẻ độc giả ${maDocGia} – ${account.HoTen}; liên kết tài khoản ${account.Email} (Hết hạn: ${check.ngayHetHan}).`,
     });
 
     const created = await db

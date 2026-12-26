@@ -1,3 +1,4 @@
+import { issueUnlinkedCard } from "../../shared/issue-unlinked-card";
 import { registrationPasswordError } from "@se104/library-shared/lib/registrationPassword";
 import bcrypt from "bcryptjs";
 import { createHash, randomBytes } from "node:crypto";
@@ -232,6 +233,77 @@ router.get("/auth/reader-registrations/count", requireAuth, requireRole("ADMIN",
 router.get("/auth/reader-registrations", requireAuth, requireRole("ADMIN", "LIBRARIAN"), asyncHandler(async (_req, res) => {
   res.json(await postgres.query(pendingApplications + " ORDER BY a.submitted_at"));
 }));
+
+router.get(
+  "/auth/unlinked-reader-accounts",
+  requireAuth,
+  requireRole("ADMIN", "LIBRARIAN"),
+  asyncHandler(async (_req, res) => {
+    const rows = await postgres.query(
+      `SELECT mataikhoan AS "MaTaiKhoan", email AS "Email", hoten AS "HoTen", ngaytao AS "NgayTao"
+       FROM taikhoan
+       WHERE vaitro = 'READER' AND trangthai = 'ACTIVE' AND madocgia IS NULL
+          AND NOT EXISTS (SELECT 1 FROM reader_card_applications WHERE account_id = taikhoan.mataikhoan AND rejection_reason IS NULL)
+          AND email IS NOT NULL AND BTRIM(email) <> ''
+       ORDER BY ngaytao ASC, mataikhoan ASC`,
+    );
+    res.json(rows);
+  }),
+);
+
+const linkReaderAccountSchema = z.object({
+  MaLoaiDocGia: z.string().trim().min(1, "Vui lòng chọn loại độc giả."),
+  NgaySinh: z.string().date(),
+  DiaChi: z.string().trim().min(2, "Vui lòng nhập địa chỉ.").max(300),
+});
+
+router.post(
+  "/auth/unlinked-reader-accounts/:accountId/approve",
+  requireAuth,
+  requireRole("ADMIN", "LIBRARIAN"),
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const parsed = linkReaderAccountSchema.safeParse(req.body);
+    if (!parsed.success) return sendZodError(res, parsed.error);
+    const accountId = Number(req.params.accountId);
+    if (!Number.isInteger(accountId) || accountId <= 0) {
+      return res.status(400).json({ error: "Mã tài khoản không hợp lệ." });
+    }
+    const readerType = await postgres.one<{ code: string }>(
+      "SELECT maloaidocgia AS code FROM loaidocgia WHERE maloaidocgia = $1",
+      [parsed.data.MaLoaiDocGia],
+    );
+    if (!readerType) return res.status(400).json({ error: "Loại độc giả đã chọn không tồn tại." });
+
+    const issueDate = todayIsoDate();
+    const regulations = await getThamSo();
+    const readerCheck = validateReaderCard(parsed.data.NgaySinh, issueDate, regulations);
+    if (!readerCheck.valid || !readerCheck.ngayHetHan) {
+      return res.status(400).json({ error: readerCheck.error || "Thông tin thẻ độc giả không hợp lệ." });
+    }
+    const created = await issueUnlinkedCard(accountId, parsed.data, issueDate, readerCheck.ngayHetHan);
+    if (!created) return res.status(409).json({ error: "Tài khoản không còn trong danh sách chờ lập thẻ." });
+    const { account } = created;
+    await writeAuditLog({
+      MaTaiKhoan: req.user!.MaTaiKhoan,
+      TenDangNhap: req.user!.TenDangNhap,
+      VaiTro: req.user!.VaiTro,
+      HanhDong: "DUYET_LIEN_KET_THE_DOC_GIA",
+      BangTacDong: "TAIKHOAN",
+      ChiTiet: `Duyệt tài khoản ${account.Email}; tạo và liên kết thẻ độc giả ${created.maDocGia}.`,
+    });
+    let emailSent = true;
+    try {
+      await sendAuthEmail(
+        account.Email,
+        "Thẻ độc giả Thư viện UIT đã được cấp",
+        `<p>Xin chào ${escapeHtml(account.HoTen)},</p><p>Tài khoản của bạn đã được duyệt và liên kết với thẻ độc giả <strong>${created.maDocGia}</strong>.</p>`,
+      );
+    } catch {
+      emailSent = false;
+    }
+    res.json({ success: true, readerId: created.maDocGia, emailSent, message: "Đã duyệt tài khoản và liên kết thẻ độc giả." });
+  }),
+);
 
 const approveReaderRegistrationSchema = z.object({
   MaLoaiDocGia: z.string().trim().min(1, "Vui lòng chọn loại độc giả."),

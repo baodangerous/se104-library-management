@@ -27,6 +27,8 @@ test('Library services through the HTTP adapter with isolated PostgreSQL', async
     JWT_SECRET: crypto.randomUUID(),
     ENV_FILE: 'nonexistent',
     CHATBOT_AI_ENABLED: 'false',
+    AUTH_EMAIL_PROVIDER: 'gmail',
+    GMAIL_APP_PASSWORD: '',
   });
   // One connection is sufficient here because the test performs requests serially.
   // Match pg's default conversion of PostgreSQL bigint (including COUNT) to string.
@@ -72,8 +74,8 @@ test('Library services through the HTTP adapter with isolated PostgreSQL', async
   const svc = async (name) =>
     (await import('../../frontend/src/services/' + name + 'Service.ts'))[name + 'Service'];
   const { apiRequest, setAuthToken } = await import('../../frontend/src/services/apiClient.ts');
-  const [cir, room, op, resv, read] = await Promise.all(
-    ['circulation', 'serviceRequest', 'operational', 'reservation', 'reader'].map(svc),
+  const [cir, room, op, resv, read, auth] = await Promise.all(
+    ['circulation', 'serviceRequest', 'operational', 'reservation', 'reader', 'auth'].map(svc),
   );
   const login = async ([email, password]) => {
     setAuthToken(null);
@@ -130,10 +132,39 @@ test('Library services through the HTTP adapter with isolated PostgreSQL', async
     for (const format of ['bibtex', 'ieee', 'apa', 'marc21', 'dublincore'])
       assert.ok((await op.exportCitation(book, format)).content);
   });
+  async function newReaderAccount(email, status = 'ACTIVE') {
+    const result = await db.query(
+      `INSERT INTO taikhoan(tendangnhap,matkhauhash,hoten,email,vaitro,trangthai,ngaytao)
+       SELECT $1,matkhauhash,'QA User 2',$1,'READER',$2,$3 FROM taikhoan WHERE tendangnhap='qa'
+       RETURNING mataikhoan`, [email, status, day],
+    );
+    return result.rows[0].mataikhoan;
+  }
+  await t.test('direct issuance requires an active account without a pending application', async () => {
+    setAuthToken(admin);
+    const inactive = await newReaderAccount('inactive@example.test', 'PENDING');
+    const applicant = await newReaderAccount('waiting@example.test');
+    const active = await newReaderAccount('direct@example.test');
+    await db.query("INSERT INTO reader_card_applications(account_id,birth_date,address) VALUES ($1,'2003-04-14','Hanoi')", [applicant]);
+    const list = await auth.listUnlinkedReaderAccounts();
+    assert.deepEqual(list.map(a => a.MaTaiKhoan), [active]);
+    assert.equal(list[0].Email, 'direct@example.test');
+    const issue = account => auth.approveUnlinkedReaderAccount(account, {
+      readerTypeId: 'X', birthDate: '2003-04-14', address: 'Hanoi',
+    });
+    await assert.rejects(issue(inactive));
+    await assert.rejects(issue(applicant));
+    assert.ok((await issue(active)).MaDocGia);
+    await assert.rejects(issue(active));
+    assert.equal(await auth.pendingCardCount(), 1);
+    assert.ok((await auth.approveReaderRegistration('waiting@example.test', 'X')).MaDocGia);
+    assert.equal(await auth.pendingCardCount(), 0);
+  });
   await t.test('reservation priority, cancellation, promotion on return and fulfillment', async () => {
     setAuthToken(admin);
     const other = (
       await read.create({
+        MaTaiKhoan: await newReaderAccount('test2@example.test'),
         HoTen: 'QA User 2',
         MaLoaiDocGia: 'X',
         NgaySinh: '2003-04-14',

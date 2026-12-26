@@ -25,6 +25,13 @@ export interface CardApplication {
   DiaChi?: string;
 }
 
+export interface UnlinkedReaderAccount {
+  MaTaiKhoan: number;
+  Email: string;
+  HoTen: string;
+  NgayTao: string;
+}
+
 function saveStoredSession(session: StoredSession | null, remember = false): void {
   try {
     if (typeof window === 'undefined') return;
@@ -151,6 +158,17 @@ export const authService = {
     return apiRequest(`/auth/reader-registrations/${encodeURIComponent(email)}/reject`, {
       method: 'POST',
       body: JSON.stringify({ reason }),
+    });
+  },
+
+  async listUnlinkedReaderAccounts(): Promise<UnlinkedReaderAccount[]> {
+    return apiRequest<UnlinkedReaderAccount[]>('/auth/unlinked-reader-accounts');
+  },
+
+  async approveUnlinkedReaderAccount(accountId: number, details: { readerTypeId: string; birthDate: string; address: string }): Promise<{ success: boolean; MaDocGia: string; emailSent: boolean; message: string }> {
+    return apiRequest(`/auth/unlinked-reader-accounts/${accountId}/approve`, {
+      method: 'POST',
+      body: JSON.stringify(details),
     });
   },
 

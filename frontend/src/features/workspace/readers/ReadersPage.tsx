@@ -13,6 +13,7 @@ import { useReaders } from './useReaders';
 export function ReadersPage() {
   const {
     readers,
+    unlinkedAccounts,
     loaiList,
     thamSo,
     loading,
@@ -69,8 +70,8 @@ export function ReadersPage() {
           </h2>
           <p className="text-sm text-slate-500 mt-0.5">
             {thamSo
-              ? `Độ tuổi lập thẻ từ ${thamSo.TuoiToiThieu} đến ${thamSo.TuoiToiDa} tuổi · Thời hạn thẻ ${thamSo.ThoiHanThe} tháng.`
-              : 'Lập thẻ mới và theo dõi hiệu lực thẻ độc giả UIT.'}
+              ? `Chọn tài khoản đã đăng ký để cấp thẻ · Độ tuổi ${thamSo.TuoiToiThieu}–${thamSo.TuoiToiDa} · Thời hạn ${thamSo.ThoiHanThe} tháng.`
+              : 'Chọn tài khoản đã đăng ký để lập và liên kết thẻ độc giả UIT.'}
           </p>
         </div>
         <Button
@@ -131,6 +132,7 @@ export function ReadersPage() {
         open={modalOpen}
         onOpenChange={setModalOpen}
         editing={editing}
+        unlinkedAccounts={unlinkedAccounts}
         loaiList={loaiList}
         thamSo={thamSo}
         onSave={saveReader}
