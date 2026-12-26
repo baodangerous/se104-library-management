@@ -179,6 +179,7 @@ export function KnowledgeMapCanvas({
         }}
         nodeCanvasObject={(rawNode, ctx, globalScale) => {
           const node = rawNode as Partial<KnowledgeNode> & { x?: number; y?: number };
+          if (!node.id) return;
           const label = typeof node.label === 'string' ? node.label : '';
           const x = node.x ?? 0;
           const y = node.y ?? 0;
@@ -203,7 +204,7 @@ export function KnowledgeMapCanvas({
 
           ctx.beginPath();
           ctx.arc(x, y, radius, 0, 2 * Math.PI, false);
-          ctx.fillStyle = node.color;
+          ctx.fillStyle = node.color ?? '#64748B';
           ctx.fill();
           ctx.lineWidth = isSelected ? 1.8 / Math.max(1, globalScale * 0.5) : 0.7;
           ctx.strokeStyle = isSelected ? '#FFFFFF' : 'rgba(255,255,255,0.45)';

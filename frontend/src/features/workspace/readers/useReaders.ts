@@ -55,10 +55,8 @@ export function useReaders() {
   }
 
   async function renewReaderCard(reader: DocGia) {
-    const updated = await readerService.renewCard(reader.MaDocGia);
-    toast.success(
-      `Đã gia hạn thẻ ${updated.MaDocGia} đến ${formatDateVn(updated.NgayHetHan)}`
-    );
+    await readerService.renewCard(reader.MaDocGia);
+    toast.success('Đã gửi yêu cầu gia hạn đến quản trị viên.');
     await loadData();
   }
 

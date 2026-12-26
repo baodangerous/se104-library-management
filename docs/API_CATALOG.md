@@ -50,11 +50,14 @@ Chú thích tiếng Việt chỉ dùng trong source/docs giải thích; không x
 | --- | --- | --- | --- |
 | GET | `/api/v1/health` | Công khai | Trạng thái server và kết nối PostgreSQL |
 | POST | `/api/v1/auth/login` | Công khai | Đăng nhập bằng email và password; trả JWT và user |
-| POST | `/api/v1/auth/register` | Công khai | Gửi email xác nhận và lưu hồ sơ độc giả chờ duyệt |
-| POST | `/api/v1/auth/verify-registration` | Công khai | Xác nhận email và đưa hồ sơ vào danh sách chờ admin/thủ thư |
-| GET | `/api/v1/auth/reader-registrations` | `ADMIN`, `LIBRARIAN` | Danh sách hồ sơ đã xác nhận email đang chờ duyệt |
-| POST | `/api/v1/auth/reader-registrations/:email/approve` | `ADMIN`, `LIBRARIAN` | Duyệt hồ sơ, tạo tài khoản và thẻ độc giả, gửi email kết quả |
-| POST | `/api/v1/auth/reader-registrations/:email/reject` | `ADMIN`, `LIBRARIAN` | Từ chối hồ sơ và gửi email thông báo |
+| POST | `/api/v1/auth/register` | Công khai | Họ tên, email và mật khẩu từ 8 ký tự gồm chữ hoa, chữ thường, số và ký tự đặc biệt (tối đa 72 byte) |
+| POST | `/api/v1/auth/verify-registration` | Công khai | Xác nhận email để kích hoạt tài khoản đăng nhập ngay |
+| GET | `/api/v1/auth/card-application` | `READER` | Xem trạng thái hồ sơ thẻ và lý do từ chối |
+| POST | `/api/v1/auth/card-application` | `READER` | Gửi ngày sinh và địa chỉ để xin thẻ lần đầu hoặc gửi lại sau khi bị từ chối |
+| GET | `/api/v1/auth/reader-registrations/count` | `ADMIN`, `LIBRARIAN` | Số hồ sơ thẻ đang chờ duyệt |
+| GET | `/api/v1/auth/reader-registrations` | `ADMIN`, `LIBRARIAN` | Danh sách hồ sơ thẻ đang chờ duyệt |
+| POST | `/api/v1/auth/reader-registrations/:email/approve` | `ADMIN`, `LIBRARIAN` | Cấp thẻ cho tài khoản hiện có, gửi email kết quả |
+| POST | `/api/v1/auth/reader-registrations/:email/reject` | `ADMIN`, `LIBRARIAN` | Ghi lý do từ chối bắt buộc và gửi email thông báo |
 | POST | `/api/v1/auth/google` | Công khai | Xác minh Google credential và đăng nhập tài khoản đã liên kết email |
 | POST | `/api/v1/auth/forgot-password` | Công khai | Gửi email chứa liên kết đặt lại mật khẩu nếu tài khoản tồn tại |
 | POST | `/api/v1/auth/reset-password` | Công khai | Đặt mật khẩu mới bằng token một lần còn hạn |
@@ -72,7 +75,7 @@ Chú thích tiếng Việt chỉ dùng trong source/docs giải thích; không x
 | GET | `/api/v1/public/regulations` | Công khai | Tham số quy định hiện hành được công khai |
 | GET | `/api/v1/public/rooms` | Công khai | Danh sách phòng học nhóm |
 | GET | `/api/v1/public/room-bookings?date=YYYY-MM-DD` | Công khai | Tra cứu lịch đặt phòng, có thể lọc ngày |
-| POST | `/api/v1/public/room-bookings` | Công khai | Tạo yêu cầu đặt phòng |
+| POST | `/api/v1/public/room-bookings` | Nhân viên hoặc độc giả có thẻ còn hiệu lực | Tạo yêu cầu đặt phòng |
 | PATCH | `/api/v1/public/room-bookings/:id/cancel` | Công khai | Hủy yêu cầu đặt phòng theo mã |
 | GET | `/api/v1/public/book-requests` | Công khai | Xem danh sách đề xuất tài liệu |
 | POST | `/api/v1/public/book-requests` | Công khai | Gửi đề xuất bổ sung tài liệu |
@@ -114,7 +117,10 @@ Chú thích tiếng Việt chỉ dùng trong source/docs giải thích; không x
 | PUT | `/api/v1/readers/:id` | Nhân viên thư viện | Cập nhật hồ sơ độc giả |
 | DELETE | `/api/v1/readers/:id` | Nhân viên được cấp quyền | Xóa độc giả nếu không có dữ liệu giao dịch ràng buộc |
 | GET | `/api/v1/ops/cards/:readerId` | Đăng nhập có quyền phù hợp | Tra cứu thẻ của độc giả |
-| POST | `/api/v1/ops/cards/:readerId/renew` | Theo permission của route | Gia hạn/cấp lại thẻ theo luồng hiện có |
+| POST | `/api/v1/ops/cards/:readerId/renew` | Chủ thẻ hoặc nhân viên | Gia hạn 6 tháng khi admin duyệt, tính từ ngày muộn hơn giữa ngày duyệt và ngày hết hạn |
+| POST | `/api/v1/ops/cards/:readerId/report-lost` | Chủ thẻ hoặc nhân viên | Khóa thẻ ngay, thay yêu cầu gia hạn bằng yêu cầu cấp lại |
+| GET | `/api/v1/ops/card-requests` | Đăng nhập | Trạng thái của chính độc giả hoặc danh sách chờ theo vai trò nhân viên |
+| POST | `/api/v1/ops/card-requests/:id/decision` | Admin duyệt hoặc từ chối gia hạn, admin hoặc thủ thư xác nhận cấp lại | `approveCard` và `denialNote` khi từ chối |
 | GET | `/api/v1/reader/profile` | `READER` | Hồ sơ, lịch sử mượn, phiếu thu và tham số; chỉ phạm vi độc giả đăng nhập |
 
 ## 5. Mượn, trả, đặt trước và gia hạn
@@ -151,7 +157,9 @@ Các thao tác lập phiếu mượn/trả/thu tiền có kiểm tra dữ liệu
 | Method | Endpoint | Truy cập | Mô tả |
 | --- | --- | --- | --- |
 | GET | `/api/v1/accounts` | `ADMIN` | Danh sách tài khoản |
-| POST | `/api/v1/accounts` | `ADMIN` | Tạo tài khoản và gửi email xác nhận tạo tài khoản |
+| POST | `/api/v1/accounts` | `ADMIN` | Tạo tài khoản PENDING không cần mật khẩu. Kiểm tra emailSent để biết thư mời đã được gửi hay chưa |
+| POST | `/api/v1/accounts/:id/resend-activation` | `ADMIN` | Gửi lại lời mời cho tài khoản PENDING và vô hiệu hóa liên kết cũ |
+| POST | `/api/v1/auth/activate` | Công khai | Gửi token, newPassword và confirmPassword trùng nhau (8–128 ký tự). Liên kết dùng một lần trong 30 phút. Khi thành công, tài khoản chuyển sang ACTIVE |
 | PUT | `/api/v1/accounts/:id` | `ADMIN` | Cập nhật/khóa tài khoản theo payload hỗ trợ |
 | DELETE | `/api/v1/accounts/:id` | `ADMIN` | Xóa tài khoản theo ràng buộc |
 | GET | `/api/v1/ops/permissions/matrix` | `ADMIN` | Xem quyền, phân quyền vai trò, phạm vi chi nhánh |

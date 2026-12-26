@@ -28,7 +28,11 @@ export default function App() {
   );
 
   React.useEffect(() => {
-    const syncRoute = () => setShowLoginPage(parseHashRoute(window.location.hash).area === "login");
+    const syncRoute = () => {
+      const route = parseHashRoute(window.location.hash);
+      setShowLoginPage(route.area === "login");
+      if (route.area !== "login") setMode(route.area);
+    };
     window.addEventListener("hashchange", syncRoute);
     return () => window.removeEventListener("hashchange", syncRoute);
   }, []);
@@ -62,6 +66,8 @@ export default function App() {
     }
     if (nextMode === "portal") {
       setHashRoute("");
+    } else {
+      setHashRoute(user?.VaiTro === "READER" ? "staff/reader-portal" : "staff/dashboard");
     }
   }
 
@@ -69,11 +75,12 @@ export default function App() {
     setUser(loggedInUser);
     setMode("workspace");
     authService.saveMode(loggedInUser.MaTaiKhoan, "workspace");
-    setHashRoute("staff/dashboard");
+    setHashRoute(loggedInUser.VaiTro === "READER" ? "staff/reader-portal" : "staff/dashboard");
   }
 
   function handleLogout() {
     authService.logout();
+    setHashRoute("");
     setUser(null);
     setMode("portal");
     toast.info("Đã đăng xuất khỏi không gian làm việc.");
@@ -94,6 +101,9 @@ export default function App() {
         />
       ) : mode === "workspace" && user ? (
         <WorkspaceApp
+          onCardIssued={(MaDocGia, hasActiveCard) => setUser(current =>
+            current?.MaTaiKhoan === user.MaTaiKhoan ? { ...current, MaDocGia, hasActiveCard } : current
+          )}
           user={user}
           onBackToPortal={() => updateMode("portal")}
           onLogout={() => setLogoutConfirmOpen(true)}

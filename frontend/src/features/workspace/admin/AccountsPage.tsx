@@ -1,5 +1,5 @@
 ﻿import * as React from 'react';
-import { Pencil, ShieldCheck, ShieldPlus, Trash2, Users } from 'lucide-react';
+import { Check, LockKeyhole, Pencil, ShieldCheck, ShieldPlus, Trash2, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '../../../components/ui/button';
 import { Card, CardBody, CardHeader } from '../../../components/ui/card';
@@ -22,6 +22,7 @@ const ROLE_TEXT: Record<UserRole, string> = {
 export function AccountsPage({ currentRole }: { currentRole: UserRole }) {
   const state = useAccounts();
   const [tab, setTab] = React.useState<'accounts' | 'matrix'>('accounts');
+  const [matrixError, setMatrixError] = React.useState(false);
   const [matrix, setMatrix] = React.useState<{
     permissions: QuyenItem[];
     rolePermissions: VaiTroQuyen[];
@@ -30,11 +31,13 @@ export function AccountsPage({ currentRole }: { currentRole: UserRole }) {
   } | null>(null);
 
   const loadMatrix = React.useCallback(async () => {
+    setMatrixError(false);
     try {
       const data = await operationalService.getPermissionMatrix();
       setMatrix(data);
     } catch {
-      // ignore
+      setMatrix(null);
+      setMatrixError(true);
     }
   }, []);
 
@@ -42,7 +45,7 @@ export function AccountsPage({ currentRole }: { currentRole: UserRole }) {
     if (tab === 'matrix') void loadMatrix();
   }, [tab, loadMatrix]);
 
-  async function handleTogglePerm(role: UserRole, maQuyen: string, enabled: boolean) {
+  async function handleTogglePerm(role: Exclude<UserRole, 'ADMIN'>, maQuyen: string, enabled: boolean) {
     try {
       await operationalService.toggleRolePermission({ MaVaiTro: role, MaQuyen: maQuyen, enabled });
       await loadMatrix();
@@ -70,7 +73,7 @@ export function AccountsPage({ currentRole }: { currentRole: UserRole }) {
       },
       {
         accessorKey: 'Email',
-        header: 'Email Google',
+        header: 'Email đăng nhập',
         cell: ({ row }) => <span className="text-xs text-slate-500">{row.original.Email || 'Chưa liên kết'}</span>,
       },
       {
@@ -97,10 +100,10 @@ export function AccountsPage({ currentRole }: { currentRole: UserRole }) {
         cell: ({ row }) => (
           <span
             className={`text-xs font-semibold ${
-              row.original.TrangThai === 'ACTIVE' ? 'text-emerald-700' : 'text-rose-700'
+              row.original.TrangThai === 'ACTIVE' ? 'text-emerald-700' : row.original.TrangThai === 'PENDING' ? 'text-amber-700' : 'text-rose-700'
             }`}
           >
-            {row.original.TrangThai === 'ACTIVE' ? 'Hoạt động' : 'Đã khóa'}
+            {row.original.TrangThai === 'ACTIVE' ? 'Hoạt động' : row.original.TrangThai === 'LOCKED' ? 'Đã khóa' : row.original.TrangThai === 'PENDING' ? 'Chờ kích hoạt' : 'Chưa rõ'}
           </span>
         ),
       },
@@ -119,6 +122,12 @@ export function AccountsPage({ currentRole }: { currentRole: UserRole }) {
         enableSorting: false,
         cell: ({ row }) => (
           <div className="flex items-center justify-end gap-1">
+            {row.original.TrangThai === 'PENDING' ? (
+              <Button variant="outline" size="sm" disabled={state.saving}
+                onClick={() => state.resendActivation(row.original)}>
+                Gửi lại thư mời
+              </Button>
+            ) : (
             <Button
               variant="ghost"
               size="icon"
@@ -127,6 +136,7 @@ export function AccountsPage({ currentRole }: { currentRole: UserRole }) {
             >
               <Pencil className="w-3.5 h-3.5 text-slate-600" />
             </Button>
+            )}
             <Button
               variant="ghost"
               size="icon"
@@ -182,18 +192,36 @@ export function AccountsPage({ currentRole }: { currentRole: UserRole }) {
         <div className="space-y-5">
           <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
             <div className="px-4 py-3 border-b border-slate-200 font-semibold text-sm text-slate-900">
-              Ma trận phân quyền theo chức năng (QUYEN – VAITROQUYEN)
+              Ma trận phân quyền theo chức năng
+              <p className="mt-1 font-normal text-slate-600">
+                Quản trị viên luôn có toàn quyền. Bạn có thể điều chỉnh quyền của Thủ thư và Độc giả.
+              </p>
             </div>
             <table className="w-full text-xs text-left">
               <thead className="bg-slate-50 text-slate-500 uppercase border-b border-slate-200">
                 <tr>
                   <th className="px-4 py-2.5">Quyền chức năng</th>
                   {(['ADMIN', 'LIBRARIAN', 'READER'] as UserRole[]).map((r) => (
-                    <th key={r} className="px-3 py-2.5 text-center">{ROLE_TEXT[r]}</th>
+                    <th key={r} className="px-3 py-2.5 text-center">
+                      {r === 'ADMIN' ? (
+                        <>
+                          Quản trị viên
+                          <span className="mt-1 flex items-center justify-center gap-1 font-medium normal-case">
+                            <LockKeyhole size={13} aria-hidden="true" /> Chỉ đọc
+                          </span>
+                        </>
+                      ) : ROLE_TEXT[r]}
+                    </th>
                   ))}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
+                {!matrix?.permissions.length && (
+                  <tr><td colSpan={4} className="p-5 text-center text-slate-500">
+                    {matrixError ? <>Không tải được phân quyền. <Button variant="outline" onClick={loadMatrix}>Thử lại</Button></>
+                      : matrix ? 'Chưa có quyền chức năng nào được cấu hình.' : 'Đang tải phân quyền…'}
+                  </td></tr>
+                )}
                 {matrix?.permissions.map((p) => (
                   <tr key={p.MaQuyen} className="hover:bg-slate-50">
                     <td className="px-4 py-2">
@@ -201,6 +229,14 @@ export function AccountsPage({ currentRole }: { currentRole: UserRole }) {
                       <p className="font-mono text-[10px] text-slate-400">{p.MaQuyen} · {p.NhomChucNang}</p>
                     </td>
                     {(['ADMIN', 'LIBRARIAN', 'READER'] as UserRole[]).map((role) => {
+                      if (role === 'ADMIN') {
+                        return (
+                          <td key={role} className="bg-slate-50/60 px-3 py-2 text-center">
+                            <Check size={18} className="mx-auto text-emerald-700" aria-hidden="true" />
+                            <span className="sr-only">Luôn có quyền</span>
+                          </td>
+                        );
+                      }
                       const checked = matrix.rolePermissions.some(
                         (rp) => rp.MaVaiTro === role && rp.MaQuyen === p.MaQuyen
                       );
@@ -208,6 +244,7 @@ export function AccountsPage({ currentRole }: { currentRole: UserRole }) {
                         <td key={role} className="px-3 py-2 text-center">
                           <input
                             type="checkbox"
+                            aria-label={`${ROLE_TEXT[role]} – ${p.TenQuyen}`}
                             checked={checked}
                             disabled={currentRole !== 'ADMIN'}
                             onChange={(e) => handleTogglePerm(role, p.MaQuyen, e.target.checked)}

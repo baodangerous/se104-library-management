@@ -50,20 +50,24 @@ router.get(
         `SELECT
           dg.*,
           ldg.TenLoaiDocGia,
+          (SELECT MAX(tv.NgayHetHan) FROM THETHUVIEN tv
+           WHERE tv.MaDocGia = dg.MaDocGia AND tv.TrangThai = 'Đang dùng') AS "usableCardUntil",
+          (SELECT COALESCE(json_agg(json_build_object('untilDate', n.HanApDung, 'extraBooks', n.SoLuongThem)), '[]')
+           FROM NGOAILEMUON n WHERE n.MaDocGia = dg.MaDocGia AND n.TrangThai = 'Đã duyệt') AS "loanAllowances",
           (
             SELECT COUNT(*)
             FROM CHITIETPHIEUMUON ct
             JOIN PHIEUMUON pm ON pm.MaPhieuMuon = ct.MaPhieuMuon
             LEFT JOIN CHITIETPHIEUTRA tr ON tr.MaChiTietMuon = ct.MaChiTietMuon
             WHERE pm.MaDocGia = dg.MaDocGia AND tr.MaChiTietTra IS NULL
-          ) AS SoSachDangMuon,
+          )::int AS SoSachDangMuon,
           (
             SELECT COUNT(*)
             FROM CHITIETPHIEUMUON ct
             JOIN PHIEUMUON pm ON pm.MaPhieuMuon = ct.MaPhieuMuon
             LEFT JOIN CHITIETPHIEUTRA tr ON tr.MaChiTietMuon = ct.MaChiTietMuon
             WHERE pm.MaDocGia = dg.MaDocGia AND tr.MaChiTietTra IS NULL AND ct.HanTra < ?
-          ) AS SoSachQuaHan
+          )::int AS SoSachQuaHan
         FROM DOCGIA dg
         JOIN LOAIDOCGIA ldg ON ldg.MaLoaiDocGia = dg.MaLoaiDocGia
         ORDER BY dg.MaDocGia ASC`,

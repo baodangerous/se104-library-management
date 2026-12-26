@@ -9,6 +9,7 @@ interface ReaderCardSummaryProps {
   activeCount: number;
   overdueCount: number;
   isExpired: boolean;
+  unavailable?: boolean;
 }
 
 export function ReaderCardSummary({
@@ -17,6 +18,7 @@ export function ReaderCardSummary({
   activeCount,
   overdueCount,
   isExpired,
+  unavailable,
 }: ReaderCardSummaryProps) {
   return (
     <>
@@ -33,8 +35,8 @@ export function ReaderCardSummary({
             </div>
             <div className="pt-2 border-t border-white/15 flex items-center justify-between text-xs tabular-nums">
               <span>Hạn thẻ: {formatDateVn(docGia.NgayHetHan)}</span>
-              <span className={isExpired ? 'text-amber-300 font-semibold' : 'text-emerald-300'}>
-                {isExpired ? 'Đã hết hạn' : 'Đang hiệu lực'}
+              <span className={unavailable || isExpired ? 'text-amber-300 font-semibold' : 'text-emerald-300'}>
+                {unavailable ? 'Đã khóa' : isExpired ? 'Đã hết hạn' : 'Đang hiệu lực'}
               </span>
             </div>
           </CardBody>

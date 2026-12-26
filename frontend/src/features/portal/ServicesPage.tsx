@@ -54,7 +54,14 @@ export function ServicesPage({ user }: ServicesPageProps) {
         </Tabs.List>
 
         <Tabs.Content value="rooms">
-          <RoomBookingPanel user={user} />
+          {user && (user.VaiTro !== 'READER' || (user.MaDocGia && user.hasActiveCard !== false)) ?
+            <RoomBookingPanel user={user} /> :
+            <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm">
+              Đặt phòng cần thẻ độc giả còn hiệu lực.{' '}
+              <a className="font-semibold text-blue-700 underline" href={user ? '#/staff/reader-portal' : '#/login'}>
+                {user ? 'Xem thẻ độc giả' : 'Đăng nhập'}
+              </a>
+            </p>}
         </Tabs.Content>
 
         <Tabs.Content value="requests">

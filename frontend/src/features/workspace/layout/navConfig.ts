@@ -42,6 +42,7 @@ export type NavPageId =
   | "news"
   | "regulations"
   | "admin-guide"
+  | "majors"
   | "accounts"
   | "audit"
   | "backup"
@@ -161,7 +162,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     id: "reader-registrations",
-    label: "Duyệt đăng ký độc giả",
+    label: "Duyệt thẻ độc giả",
     section: "Học liệu & Độc giả",
     roles: ["ADMIN", "LIBRARIAN"],
     icon: ClipboardCheck,

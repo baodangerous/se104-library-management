@@ -9,12 +9,20 @@ interface StoredSession {
 }
 
 export interface ReaderRegistrationRequest {
-  email: string;
+  Email: string;
   HoTen: string;
   NgaySinh: string;
   DiaChi: string;
-  NgayTao: string;
-  emailVerifiedAt: string;
+  NgayGui: string;
+}
+
+export interface CardApplication {
+  MaDocGia?: string;
+  hasActiveCard?: boolean;
+  applicationStatus: 'NONE' | 'PENDING' | 'REJECTED' | 'APPROVED';
+  rejectionReason?: string;
+  NgaySinh?: string;
+  DiaChi?: string;
 }
 
 function saveStoredSession(session: StoredSession | null, remember = false): void {
@@ -104,7 +112,7 @@ export const authService = {
     return res.user;
   },
 
-  async register(payload: { fullName: string; email: string; password: string; birthDate: string; address: string }): Promise<{ success: boolean; message: string }> {
+  async register(payload: { fullName: string; email: string; password: string }): Promise<{ success: boolean; message: string }> {
     return apiRequest('/auth/register', {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -115,26 +123,45 @@ export const authService = {
     return apiRequest('/auth/verify-registration', { method: 'POST', body: JSON.stringify({ token }) });
   },
 
+  async cardApplication(): Promise<CardApplication> {
+    return apiRequest('/auth/card-application');
+  },
+
+  async applyForCard(birthDate: string, address: string): Promise<CardApplication> {
+    return apiRequest('/auth/card-application', { method: 'POST', body: JSON.stringify({ birthDate, address }) });
+  },
+
+  async pendingCardCount(): Promise<number> {
+    const data = await apiRequest<{ pendingCards: number }>('/auth/reader-registrations/count');
+    return data.pendingCards;
+  },
+
   async listReaderRegistrations(): Promise<ReaderRegistrationRequest[]> {
     return apiRequest<ReaderRegistrationRequest[]>('/auth/reader-registrations');
   },
 
-  async approveReaderRegistration(email: string, readerTypeId: string): Promise<{ success: boolean; readerId: string; emailSent: boolean; message: string }> {
+  async approveReaderRegistration(email: string, readerTypeId: string): Promise<{ success: boolean; MaDocGia: string; emailSent: boolean; message: string }> {
     return apiRequest(`/auth/reader-registrations/${encodeURIComponent(email)}/approve`, {
       method: 'POST',
       body: JSON.stringify({ readerTypeId }),
     });
   },
 
-  async rejectReaderRegistration(email: string): Promise<{ success: boolean; emailSent: boolean; message: string }> {
+  async rejectReaderRegistration(email: string, reason: string): Promise<{ success: boolean; emailSent: boolean; message: string }> {
     return apiRequest(`/auth/reader-registrations/${encodeURIComponent(email)}/reject`, {
       method: 'POST',
-      body: JSON.stringify({}),
+      body: JSON.stringify({ reason }),
     });
   },
 
   async requestPasswordReset(email: string): Promise<{ success: boolean; message: string }> {
     return apiRequest('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) });
+  },
+
+  async activate(token: string, newPassword: string, confirmPassword: string) {
+    return apiRequest('/auth/activate', {
+      method: 'POST', body: JSON.stringify({ token, newPassword, confirmPassword }),
+    });
   },
 
   async resetPassword(token: string, newPassword: string, confirmPassword: string): Promise<{ success: boolean; message: string }> {

@@ -41,10 +41,8 @@ export const readerService = {
     });
   },
 
-  async renewCard(maDocGia: string): Promise<{ MaDocGia: string; NgayHetHan: string }> {
-    return apiRequest<{ MaDocGia: string; NgayHetHan: string }>(`/ops/cards/${encodeURIComponent(maDocGia)}/renew`, {
-      method: 'POST',
-    });
+  async renewCard(maDocGia: string): Promise<{ success: boolean }> {
+    return apiRequest(`/ops/cards/${encodeURIComponent(maDocGia)}/renew`, { method: 'POST' });
   },
 
   async remove(maDocGia: string): Promise<{ success: boolean }> {

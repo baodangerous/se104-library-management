@@ -1,4 +1,5 @@
-import { createAsyncRouter } from "../../database/postgres";
+import { lockTitles, syncReservations } from "../../shared/reservation-queue";
+import { createAsyncRouter, postgres, withPostgresTransaction } from "../../database/postgres";
 import { z } from "zod";
 import {
   addMonthsIso,
@@ -11,7 +12,9 @@ import {
   type AuthenticatedRequest,
 } from "../../middleware/auth";
 import { db, writeAuditLog } from "../../database/legacy-db";
-import { getThamSo, sendZodError } from "../../shared/route-utils";
+import { sendZodError } from "../../shared/route-utils";
+
+const CARD_RENEWAL_MONTHS = 6;
 
 export const operationalRouter = createAsyncRouter();
 
@@ -96,7 +99,8 @@ operationalRouter.post(
     if (!parsed.success) return sendZodError(res, parsed.error);
     const d = parsed.data;
     await db.prepare(
-      "INSERT OR REPLACE INTO KESACH (MaKe, MaCN, ViTri) VALUES (?, ?, ?)",
+      `INSERT INTO KESACH (MaKe, MaCN, ViTri) VALUES (?, ?, ?)
+       ON CONFLICT (MaKe) DO UPDATE SET MaCN = EXCLUDED.MaCN, ViTri = EXCLUDED.ViTri`,
     ).run(d.MaKe, d.MaCN, d.ViTri);
     res.status(201).json(d);
   },
@@ -157,17 +161,18 @@ operationalRouter.post(
     if (!parsed.success) return sendZodError(res, parsed.error);
     const d = parsed.data;
 
-    const existingCount = (
-      await db
-        .prepare("SELECT COUNT(*) AS cnt FROM BANSAO WHERE MaSach = ?")
-        .get(d.MaSach) as {
-        cnt: number;
-      }
-    ).cnt;
     const today = todayIsoDate();
     const created: string[] = [];
 
     const tx = db.transaction(async () => {
+      await lockTitles([d.MaSach]);
+      const copies = await postgres.query<{ MaBanSao: string }>(
+        "SELECT mabansao FROM bansao WHERE masach = $1", [d.MaSach]);
+      const prefix = `BS-${d.MaSach}-`;
+      const existing = copies.reduce((max, row) => {
+        const suffix = row.MaBanSao.startsWith(prefix) ? row.MaBanSao.slice(prefix.length) : "";
+        return /^\d+$/.test(suffix) ? Math.max(max, Number(suffix)) : max;
+      }, 0);
       const ins = db.prepare(
         `INSERT INTO BANSAO (MaBanSao, MaSach, MaCN, MaKe, TinhTrang, NgayNhap)
          VALUES (?, ?, ?, ?, 'Sẵn sàng', ?)`,
@@ -177,7 +182,7 @@ operationalRouter.post(
          VALUES (?, NULL, 'Sẵn sàng', NULL, ?, ?, ?, 'Nhập thêm bản sao mới')`,
       );
       for (let i = 1; i <= d.SoLuong; i++) {
-        const code = `BS-${d.MaSach}-${String(existingCount + i).padStart(2, "0")}`;
+        const code = `BS-${d.MaSach}-${String(existing + i).padStart(2, "0")}`;
         await ins.run(code, d.MaSach, d.MaCN, d.MaKe || null, today);
         await insHist.run(
           code,
@@ -187,6 +192,7 @@ operationalRouter.post(
         );
         created.push(code);
       }
+      await syncReservations(d.MaSach);
     });
     await tx.immediate();
 
@@ -228,6 +234,7 @@ operationalRouter.patch(
       .get(req.params.maBanSao) as
       | {
           MaBanSao: string;
+          MaSach: string;
           MaCN: string;
           TinhTrang: string;
           MaKe: string | null;
@@ -239,26 +246,23 @@ operationalRouter.patch(
     }
 
     const d = parsed.data;
-    await db.prepare(
-      "UPDATE BANSAO SET TinhTrang = ?, MaKe = ? WHERE MaBanSao = ?",
-    ).run(
-      d.TinhTrang,
-      d.MaKe !== undefined ? d.MaKe : existing.MaKe,
-      existing.MaBanSao,
-    );
-    await db.prepare(
-      `INSERT INTO LICHSUTRANGTHAIBANSAO (MaBanSao, TrangThaiCu, TrangThaiMoi, ChiNhanhCu, ChiNhanhMoi, ThoiGian, NguoiThucHien, LyDo)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(
-      existing.MaBanSao,
-      existing.TinhTrang,
-      d.TinhTrang,
-      existing.MaCN,
-      existing.MaCN,
-      new Date().toISOString(),
-      req.user!.TenDangNhap,
-      d.LyDo || "Cập nhật trạng thái bản sao",
-    );
+    const changed = await withPostgresTransaction(async tx => {
+      const { MaSach } = existing;
+      await lockTitles([MaSach]);
+      const row = await tx.one<{ TinhTrang: string; MaKe: string | null }>(
+        "SELECT tinhtrang, make FROM bansao WHERE mabansao = $1 FOR UPDATE", [existing.MaBanSao]);
+      if (!row || (row.TinhTrang !== d.TinhTrang && [row.TinhTrang, d.TinhTrang].includes("Đang mượn"))) return false;
+      await tx.execute("UPDATE bansao SET tinhtrang = $1, make = $2 WHERE mabansao = $3",
+        [d.TinhTrang, d.MaKe !== undefined ? d.MaKe : row.MaKe, existing.MaBanSao]);
+      await tx.execute(
+        `INSERT INTO lichsutrangthaibansao (mabansao, trangthaicu, trangthaimoi, chinhanhcu, chinhanhmoi, thoigian, nguoithuchien, lydo)
+         VALUES ($1,$2,$3,$4,$4,$5,$6,$7)`,
+        [existing.MaBanSao, row.TinhTrang, d.TinhTrang, existing.MaCN, new Date().toISOString(),
+          req.user!.TenDangNhap, d.LyDo || "Cập nhật trạng thái bản sao"]);
+      await syncReservations(MaSach);
+      return true;
+    });
+    if (!changed) return res.status(409).json({ code: "COPY_ON_LOAN", message: "Vui lòng dùng phiếu mượn hoặc phiếu trả để đổi trạng thái đang mượn." });
 
     res.json({ ok: true });
   },
@@ -302,80 +306,122 @@ operationalRouter.get(
   },
 );
 
-operationalRouter.post(
-  "/ops/cards/:maDocGia/renew",
-  requireAuth,
-  requireRole("ADMIN", "LIBRARIAN", "READER"),
-  async (req: AuthenticatedRequest, res) => {
-    const maDocGia = req.params.maDocGia;
-    if (req.user!.VaiTro === "READER" && req.user!.MaDocGia !== maDocGia) {
-      res
-        .status(403)
-        .json({ error: "Bạn chỉ có thể gia hạn thẻ của chính mình." });
-      return;
-    }
+async function renewalBlock(readerId: string, debt: number) {
+  if (debt > 0) return "Vui lòng thanh toán nợ phạt trước khi gia hạn.";
+  const overdue = await postgres.one(
+    `SELECT 1 FROM chitietphieumuon ct JOIN phieumuon pm USING (maphieumuon)
+     LEFT JOIN chitietphieutra tr USING (machitietmuon)
+     WHERE pm.madocgia = $1 AND tr.machitiettra IS NULL AND ct.hantra < $2 LIMIT 1`,
+    [readerId, todayIsoDate()]);
+  return overdue ? "Vui lòng trả tài liệu quá hạn trước khi gia hạn." : null;
+}
 
-    const reader = await db
-      .prepare("SELECT * FROM DOCGIA WHERE MaDocGia = ?")
-      .get(maDocGia) as
-      | { MaDocGia: string; HoTen: string; NgayHetHan: string; TongNo: number }
-      | undefined;
-    if (!reader) {
-      res.status(404).json({ error: "Không tìm thấy độc giả." });
-      return;
-    }
-    if (reader.TongNo > 0) {
-      res
-        .status(400)
-        .json({
-          error: `Độc giả đang còn nợ phạt ${reader.TongNo.toLocaleString("vi-VN")} ₫. Vui lòng thanh toán trước khi gia hạn thẻ.`,
-        });
-      return;
-    }
-    const today = todayIsoDate();
-    const overdueCount = (
-      await db
-        .prepare(
-          `SELECT COUNT(*) AS cnt FROM CHITIETPHIEUMUON ct
-           JOIN PHIEUMUON pm ON pm.MaPhieuMuon = ct.MaPhieuMuon
-           LEFT JOIN CHITIETPHIEUTRA tr ON tr.MaChiTietMuon = ct.MaChiTietMuon
-           WHERE pm.MaDocGia = ? AND tr.MaChiTietTra IS NULL AND ct.HanTra < ?`,
-        )
-        .get(maDocGia, today) as { cnt: number }
-    ).cnt;
-    if (overdueCount > 0) {
-      res
-        .status(400)
-        .json({
-          error: `Độc giả còn ${overdueCount} tài liệu quá hạn chưa trả. Không thể gia hạn thẻ.`,
-        });
-      return;
-    }
+function cardAudit(user: NonNullable<AuthenticatedRequest["user"]>, action: string, detail: string) {
+  return writeAuditLog({
+    MaTaiKhoan: user.MaTaiKhoan, TenDangNhap: user.TenDangNhap, VaiTro: user.VaiTro,
+    HanhDong: action, BangTacDong: "THETHUVIEN", ChiTiet: detail,
+  });
+}
 
-    const thamSo = await getThamSo();
-    const baseDate = reader.NgayHetHan > today ? reader.NgayHetHan : today;
-    const newExpiry = addMonthsIso(baseDate, thamSo.ThoiHanThe);
+operationalRouter.get("/ops/card-requests", requireAuth, async (req: AuthenticatedRequest, res) => {
+  const user = req.user!;
+  res.set("Cache-Control", "no-store");
+  if (user.VaiTro === "READER") {
+    const state = await postgres.one(
+      `SELECT c.mathe AS "currentCard", r.kind AS "cardAction", r.rejection AS "denialNote"
+       FROM docgia d LEFT JOIN thethuvien c ON c.madocgia = d.madocgia AND c.trangthai = 'Đang dùng'
+       LEFT JOIN card_requests r ON r.reader_id = d.madocgia WHERE d.madocgia = $1`, [user.MaDocGia]);
+    return res.json(state || {});
+  }
+  res.json(await postgres.query(
+    `SELECT r.id AS "queueId", r.kind AS "cardAction", d.madocgia AS "readerCode",
+            d.hoten AS "applicantName", d.ngayhethan AS "currentExpiry", r.card_id AS "physicalCard",
+            to_char(r.submitted_at AT TIME ZONE 'Asia/Ho_Chi_Minh','DD/MM/YYYY HH24:MI') AS "sentTime"
+     FROM card_requests r JOIN docgia d ON d.madocgia = r.reader_id
+     WHERE r.rejection IS NULL AND (r.kind = 'LOST' OR $1 = 'ADMIN') ORDER BY r.submitted_at`, [user.VaiTro]));
+});
 
-    await db.prepare("UPDATE DOCGIA SET NgayHetHan = ? WHERE MaDocGia = ?").run(
-      newExpiry,
-      maDocGia,
-    );
-    await db.prepare(
-      `UPDATE THETHUVIEN SET NgayHetHan = ? WHERE MaDocGia = ? AND TrangThai = 'Đang dùng'`,
-    ).run(newExpiry, maDocGia);
-
-    await writeAuditLog({
-      MaTaiKhoan: req.user!.MaTaiKhoan,
-      TenDangNhap: req.user!.TenDangNhap,
-      VaiTro: req.user!.VaiTro,
-      HanhDong: "GIA_HAN_THE",
-      BangTacDong: "THETHUVIEN",
-      ChiTiet: `Gia hạn thẻ độc giả ${maDocGia} (${reader.HoTen}) đến ${newExpiry}.`,
+for (const action of ["renew", "report-lost"] as const) {
+  operationalRouter.post("/ops/cards/:maDocGia/" + action, requireAuth, async (req: AuthenticatedRequest, res) => {
+    const user = req.user!;
+    const readerId = req.params.maDocGia;
+    if (user.VaiTro === "READER" && user.MaDocGia !== readerId) return res.sendStatus(403);
+    const lost = action === "report-lost";
+    const error = await withPostgresTransaction(async tx => {
+      const card = await tx.one<{ physicalCard: string; debt: number }>(
+        `SELECT c.mathe AS "physicalCard", d.tongno AS debt FROM docgia d JOIN thethuvien c USING (madocgia)
+         WHERE d.madocgia = $1 AND c.trangthai = 'Đang dùng' FOR UPDATE OF d,c`, [readerId]);
+      if (!card) return "Không có thẻ đang dùng. Vui lòng liên hệ quầy thư viện.";
+      if (lost && req.body?.physicalCard !== card.physicalCard) return "Mã thẻ đã thay đổi. Vui lòng tải lại trang.";
+      if (!lost) {
+        const block = await renewalBlock(readerId, card.debt);
+        if (block) return block;
+      }
+      // A loss report supersedes any renewal of that physical card.
+      const inserted = await tx.one(
+        `INSERT INTO card_requests (reader_id, card_id, kind) VALUES ($1,$2,$3)
+         ON CONFLICT (reader_id) DO UPDATE SET id = EXCLUDED.id, card_id = EXCLUDED.card_id,
+           kind = EXCLUDED.kind, submitted_at = NOW(), rejection = NULL
+         WHERE card_requests.rejection IS NOT NULL OR EXCLUDED.kind = 'LOST' RETURNING id`,
+        [readerId, card.physicalCard, lost ? "LOST" : "RENEW"]);
+      if (!inserted) return "Bạn đã có yêu cầu chờ xử lý.";
+      if (lost) await tx.execute(
+        "UPDATE thethuvien SET trangthai = 'Đã báo mất', lydokhoa = 'Báo mất thẻ vật lý' WHERE mathe = $1",
+        [card.physicalCard]);
+      await cardAudit(user, lost ? "BAO_MAT_THE" : "YEU_CAU_GIA_HAN_THE", card.physicalCard);
+      return null;
     });
+    if (error) return res.status(409).json({ code: "CARD_UNAVAILABLE", message: error });
+    res.status(202).json({ success: true });
+  });
+}
 
-    res.json({ MaDocGia: maDocGia, NgayHetHan: newExpiry });
-  },
-);
+operationalRouter.post("/ops/card-requests/:id/decision", requireAuth, requireRole("ADMIN", "LIBRARIAN"),
+  async (req: AuthenticatedRequest, res) => {
+    const user = req.user!;
+    const id = Number(req.params.id);
+    const parsed = z.object({ approveCard: z.boolean(), denialNote: z.string().trim().max(500).optional() }).safeParse(req.body);
+    if (!Number.isSafeInteger(id) || id <= 0 || !parsed.success || (!parsed.data.approveCard && !parsed.data.denialNote)) {
+      return res.status(400).json({ code: "INVALID_DECISION", message: "Vui lòng kiểm tra quyết định và lý do từ chối." });
+    }
+    const { approveCard, denialNote } = parsed.data;
+    const error = await withPostgresTransaction(async tx => {
+      const row = await tx.one<{ readerCode: string; currentExpiry: string; debt: number; physicalCard: string; cardAction: string; stateLabel: string }>(
+        `SELECT d.madocgia AS "readerCode", d.ngayhethan AS "currentExpiry", d.tongno AS debt,
+                c.mathe AS "physicalCard", r.kind AS "cardAction", c.trangthai AS "stateLabel"
+         FROM docgia d JOIN card_requests r ON d.madocgia = r.reader_id
+         JOIN thethuvien c ON c.mathe = r.card_id AND c.madocgia = d.madocgia
+         WHERE r.id = $1 AND r.rejection IS NULL FOR UPDATE OF d,c,r`, [id]);
+      if (!row) return "Yêu cầu đã được xử lý hoặc không còn tồn tại.";
+      if (row.cardAction === "RENEW") {
+        if (user.VaiTro !== "ADMIN") return "Chỉ quản trị viên được duyệt gia hạn.";
+        if (!approveCard) {
+          await tx.execute("UPDATE card_requests SET rejection = $2 WHERE id = $1", [id, denialNote]);
+          await cardAudit(user, "TU_CHOI_GIA_HAN", row.physicalCard);
+          return null;
+        }
+        if (row.stateLabel !== "Đang dùng") return "Thẻ đã bị khóa.";
+        const block = await renewalBlock(row.readerCode, row.debt);
+        if (block) return block;
+        const today = todayIsoDate();
+        const expiry = addMonthsIso(row.currentExpiry > today ? row.currentExpiry : today, CARD_RENEWAL_MONTHS);
+        await tx.execute("UPDATE docgia SET ngayhethan = $1 WHERE madocgia = $2", [expiry, row.readerCode]);
+        await tx.execute("UPDATE thethuvien SET ngayhethan = $1 WHERE mathe = $2", [expiry, row.physicalCard]);
+        await cardAudit(user, "GIA_HAN_THE", `${row.physicalCard} đến ${expiry}`);
+      } else {
+        if (!approveCard || row.stateLabel !== "Đã báo mất") return "Vui lòng xác minh thẻ báo mất trước khi cấp lại.";
+        const replacement = `TV-${row.readerCode}-R${id}`;
+        await tx.execute(
+          `INSERT INTO thethuvien (mathe,madocgia,ngaylap,ngayhethan,trangthai)
+           VALUES ($1,$2,$3,$4,'Đang dùng')`, [replacement, row.readerCode, todayIsoDate(), row.currentExpiry]);
+        await cardAudit(user, "CAP_LAI_THE", `${row.physicalCard} → ${replacement}`);
+      }
+      await tx.execute("DELETE FROM card_requests WHERE id = $1", [id]);
+      return null;
+    });
+    if (error) return res.status(error.startsWith("Chỉ ") ? 403 : 409).json({ code: "CARD_DECISION", message: error });
+    res.json({ success: true });
+  });
 
 operationalRouter.post(
   "/ops/cards/:maDocGia/lock",
@@ -405,59 +451,6 @@ operationalRouter.post(
   },
 );
 
-operationalRouter.post(
-  "/ops/cards/:maDocGia/report-lost",
-  requireAuth,
-  requireRole("ADMIN", "LIBRARIAN", "READER"),
-  async (req: AuthenticatedRequest, res) => {
-    const maDocGia = req.params.maDocGia;
-    if (req.user!.VaiTro === "READER" && req.user!.MaDocGia !== maDocGia) {
-      res
-        .status(403)
-        .json({ error: "Bạn chỉ có thể báo mất thẻ của chính mình." });
-      return;
-    }
-
-    const reader = await db
-      .prepare("SELECT * FROM DOCGIA WHERE MaDocGia = ?")
-      .get(maDocGia) as
-      | { MaDocGia: string; HoTen: string; NgayHetHan: string }
-      | undefined;
-    if (!reader) {
-      res.status(404).json({ error: "Không tìm thấy độc giả." });
-      return;
-    }
-
-    const today = todayIsoDate();
-    const newCardId = `TV-${maDocGia}-${Date.now().toString().slice(-4)}`;
-
-    const tx = db.transaction(async () => {
-      await db.prepare(
-        `UPDATE THETHUVIEN SET TrangThai = 'Đã báo mất', LyDoKhoa = 'Độc giả báo mất thẻ'
-         WHERE MaDocGia = ? AND TrangThai = 'Đang dùng'`,
-      ).run(maDocGia);
-      await db.prepare(
-        `INSERT INTO THETHUVIEN (MaThe, MaDocGia, NgayLap, NgayHetHan, TrangThai, LyDoKhoa)
-         VALUES (?, ?, ?, ?, 'Đang dùng', NULL)`,
-      ).run(newCardId, maDocGia, today, reader.NgayHetHan);
-    });
-    await tx.immediate();
-
-    await writeAuditLog({
-      MaTaiKhoan: req.user!.MaTaiKhoan,
-      TenDangNhap: req.user!.TenDangNhap,
-      VaiTro: req.user!.VaiTro,
-      HanhDong: "BAO_MAT_CAP_LAI_THE",
-      BangTacDong: "THETHUVIEN",
-      ChiTiet: `Khoá thẻ cũ và cấp thẻ mới ${newCardId} cho độc giả ${maDocGia} (${reader.HoTen}).`,
-    });
-
-    res
-      .status(201)
-      .json({ MaTheMoi: newCardId, NgayHetHan: reader.NgayHetHan });
-  },
-);
-
 /* ===========================
  * 4. MA TRẬN PHÂN QUYỀN & PHẠM VI CHI NHÁNH
  * =========================== */
@@ -469,7 +462,11 @@ operationalRouter.get(
     const permissions = await db
       .prepare("SELECT * FROM QUYEN ORDER BY NhomChucNang, MaQuyen")
       .all();
-    const rolePermissions = await db.prepare("SELECT * FROM VAITROQUYEN").all();
+    const rolePermissions = await db.prepare(`
+      SELECT 'ADMIN' AS MaVaiTro, MaQuyen FROM QUYEN
+      UNION ALL
+      SELECT MaVaiTro, MaQuyen FROM VAITROQUYEN WHERE MaVaiTro <> 'ADMIN'
+    `).all();
     const branchScopes = await db.prepare("SELECT * FROM PHAMVICHINHANH").all();
     const branches = await db.prepare("SELECT * FROM CHINHANH ORDER BY MaCN").all();
     res.json({ permissions, rolePermissions, branchScopes, branches });
@@ -493,6 +490,14 @@ operationalRouter.put(
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);
     const d = parsed.data;
+
+    if (d.MaVaiTro === "ADMIN") {
+      res.status(403).json({
+        code: "ADMIN_PERMISSIONS_READ_ONLY",
+        message: "Quản trị viên luôn có toàn quyền. Bạn không thể thay đổi quyền của vai trò này.",
+      });
+      return;
+    }
 
     if (d.enabled) {
       await db.prepare(
@@ -1164,7 +1169,7 @@ operationalRouter.post(
         });
       return;
     }
-    const schema = z.object({ decision: z.enum(["Đã duyệt", "Từ chối"]) });
+    const schema = z.object({ QuyetDinh: z.enum(["Đã duyệt", "Từ chối"]) });
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);
 
@@ -1182,8 +1187,8 @@ operationalRouter.post(
     const tx = db.transaction(async () => {
       await db.prepare(
         "UPDATE PHIEUTHANHLY SET TrangThai = ?, NgayThanhLy = ?, NguoiDuyet = ? WHERE SoPhieuTL = ?",
-      ).run(parsed.data.decision, today, req.user!.TenDangNhap, row.SoPhieuTL);
-      if (parsed.data.decision === "Đã duyệt") {
+      ).run(parsed.data.QuyetDinh, today, req.user!.TenDangNhap, row.SoPhieuTL);
+      if (parsed.data.QuyetDinh === "Đã duyệt") {
         await db.prepare(
           "UPDATE BANSAO SET TinhTrang = 'Đã thanh lý' WHERE MaBanSao = ?",
         ).run(row.MaBanSao);
@@ -1360,12 +1365,12 @@ operationalRouter.post(
         });
       return;
     }
-    const schema = z.object({ decision: z.enum(["Đã duyệt", "Từ chối"]) });
+    const schema = z.object({ QuyetDinh: z.enum(["Đã duyệt", "Từ chối"]) });
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);
     await db.prepare(
       "UPDATE PHIEUDIEUCHINH SET TrangThai = ?, NguoiDuyet = ? WHERE MaPhieuDieuChinh = ?",
-    ).run(parsed.data.decision, req.user!.TenDangNhap, req.params.maPhieu);
+    ).run(parsed.data.QuyetDinh, req.user!.TenDangNhap, req.params.maPhieu);
     res.json({ ok: true });
   },
 );
@@ -1401,7 +1406,7 @@ operationalRouter.post(
       res
         .status(409)
         .json({
-          error: `Giao dịch cổng thanh toán ${d.MaGD_CongThanhToan} đã được ghi nhận trước đó.`,
+          code: "DUPLICATE_PAYMENT", message: "Giao dịch đã được ghi nhận trước đó.",
         });
       return;
     }
@@ -1416,7 +1421,7 @@ operationalRouter.post(
     if (d.SoTien > reader.TongNo) {
       res
         .status(400)
-        .json({ error: "Số tiền thanh toán vượt quá tổng nợ hiện tại." });
+        .json({ code: "EXCESS_PAYMENT", message: "Số tiền thanh toán vượt quá tổng nợ hiện tại." });
       return;
     }
 
@@ -1437,7 +1442,7 @@ operationalRouter.post(
           );
         }
         const liveReader = await db
-          .prepare("SELECT TongNo FROM DOCGIA WHERE MaDocGia = ?")
+          .prepare("SELECT TongNo FROM DOCGIA WHERE MaDocGia = ? FOR UPDATE")
           .get(d.MaDocGia) as { TongNo: number } | undefined;
         if (!liveReader) {
           throw Object.assign(new Error("Không tìm thấy độc giả."), {
@@ -1462,16 +1467,18 @@ operationalRouter.post(
           new Date().toISOString(),
         );
         await db.prepare(
-          "UPDATE DOCGIA SET TongNo = MAX(0, TongNo - ?) WHERE MaDocGia = ?",
+          "UPDATE DOCGIA SET TongNo = GREATEST(0, TongNo - ?) WHERE MaDocGia = ?",
         ).run(d.SoTien, d.MaDocGia);
         return Math.max(0, liveReader.TongNo - d.SoTien);
       });
       const conLai = await tx.immediate();
       res.status(201).json({ MaGD: maGD, ConLai: conLai });
     } catch (err: any) {
-      res
-        .status(err?.status || 400)
-        .json({ error: err?.message || "Thanh toán thất bại." });
+      if (err.code === "23505" || err.status === 409)
+        return res.status(409).json({ code: "DUPLICATE_PAYMENT", message: "Giao dịch đã được ghi nhận." });
+      if (err.status === 400 || err.status === 404)
+        return res.status(err.status).json({ code: "PAYMENT_REJECTED", message: err.message });
+      throw err;
     }
   },
 );
@@ -1544,12 +1551,12 @@ operationalRouter.post(
         });
       return;
     }
-    const schema = z.object({ decision: z.enum(["Đã duyệt", "Từ chối"]) });
+    const schema = z.object({ QuyetDinh: z.enum(["Đã duyệt", "Từ chối"]) });
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);
     await db.prepare(
       "UPDATE NGOAILEMUON SET TrangThai = ?, NguoiDuyet = ? WHERE MaNgoaiLe = ?",
-    ).run(parsed.data.decision, req.user!.TenDangNhap, req.params.maNgoaiLe);
+    ).run(parsed.data.QuyetDinh, req.user!.TenDangNhap, req.params.maNgoaiLe);
     const ov = await db
       .prepare(
         "SELECT MaDocGia, SoLuongThem, HanApDung FROM NGOAILEMUON WHERE MaNgoaiLe = ?",
@@ -1563,8 +1570,8 @@ operationalRouter.post(
          VALUES (?, 'Ngoại lệ mượn', ?, ?, 'App', ?, 0)`,
       ).run(
         ov.MaDocGia,
-        `Yêu cầu mượn vượt định mức: ${parsed.data.decision}`,
-        `Yêu cầu mượn thêm ${ov.SoLuongThem} tài liệu (hạn ${ov.HanApDung}) đã được ${parsed.data.decision.toLowerCase()}.`,
+        `Yêu cầu mượn vượt định mức: ${parsed.data.QuyetDinh}`,
+        `Yêu cầu mượn thêm ${ov.SoLuongThem} tài liệu (hạn ${ov.HanApDung}) đã được ${parsed.data.QuyetDinh.toLowerCase()}.`,
         new Date().toISOString(),
       );
     }

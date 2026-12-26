@@ -9,6 +9,7 @@ export type {
 export type UserRole = 'ADMIN' | 'LIBRARIAN' | 'READER';
 
 export interface AuthUser {
+  hasActiveCard?: boolean;
   MaTaiKhoan: number;
   TenDangNhap: string;
   HoTen: string;
@@ -36,6 +37,8 @@ export interface DocGia {
   TongNo: number;
   SoSachDangMuon?: number;
   SoSachQuaHan?: number;
+  usableCardUntil?: string | null;
+  loanAllowances?: { untilDate: string; extraBooks: number }[];
 }
 
 export interface TheLoai {
@@ -147,7 +150,7 @@ export interface TaiKhoan {
   Email?: string | null;
   VaiTro: UserRole;
   MaDocGia: string | null;
-  TrangThai: 'ACTIVE' | 'LOCKED';
+  TrangThai: 'ACTIVE' | 'LOCKED' | 'PENDING';
   NgayTao: string;
 }
 

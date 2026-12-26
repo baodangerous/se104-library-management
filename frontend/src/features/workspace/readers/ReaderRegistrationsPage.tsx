@@ -3,55 +3,106 @@ import { Check, RefreshCw, UserRoundX } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '../../../components/ui/button';
 import { Card, CardBody, CardHeader } from '../../../components/ui/card';
-import { ConfirmDialog } from '../../../components/ui/dialog';
+import { ModalDialog } from '../../../components/ui/dialog';
 import { SelectInput } from '../../../components/ui/input';
 import { WorkspacePageHeader } from '../../../components/ui/workspace-header';
 import { authService, type ReaderRegistrationRequest } from '../../../services/authService';
+import { operationalService, type CardQueueItem } from '../../../services/operationalService';
 import { readerService } from '../../../services/readerService';
 import { formatDateVn } from '../../../services/rules/dateUtils';
 import type { LoaiDocGia } from '../../../types/library';
 
-export function ReaderRegistrationsPage() {
+export function ReaderRegistrationsPage({ onCountChange }: { onCountChange: (count: number) => void }) {
+  const [queue, setQueue] = React.useState<CardQueueItem[]>([]);
+  const [decision, setDecision] = React.useState<{ item: CardQueueItem; approve: boolean } | null>(null);
+  const [note, setNote] = React.useState('');
   const [requests, setRequests] = React.useState<ReaderRegistrationRequest[]>([]);
   const [readerTypes, setReaderTypes] = React.useState<LoaiDocGia[]>([]);
   const [selectedTypes, setSelectedTypes] = React.useState<Record<string, string>>({});
   const [loading, setLoading] = React.useState(true);
   const [busyEmail, setBusyEmail] = React.useState('');
+  const [reason, setReason] = React.useState('');
   const [rejecting, setRejecting] = React.useState<ReaderRegistrationRequest | null>(null);
 
   const load = React.useCallback(async () => {
     setLoading(true);
     try {
-      const [pending, types] = await Promise.all([
+      const [pending, types, items] = await Promise.all([
         authService.listReaderRegistrations(),
         readerService.listTypes(),
+        operationalService.cardQueue(),
       ]);
       setRequests(pending);
+      setQueue(items);
+      onCountChange(pending.length + items.length);
       setReaderTypes(types);
       setSelectedTypes((current) => Object.fromEntries(
-        pending.map((request) => [request.email, current[request.email] || types[0]?.MaLoaiDocGia || '']),
+        pending.map((request) => [request.Email, current[request.Email] || types[0]?.MaLoaiDocGia || '']),
       ));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Không thể tải hồ sơ đăng ký.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [onCountChange]);
 
   React.useEffect(() => { void load(); }, [load]);
+  React.useEffect(() => {
+    if (busyEmail || loading || rejecting || decision) return;
+    let active = true;
+    async function checkQueue() {
+      if (document.hidden) return;
+      try {
+        const count = await authService.pendingCardCount();
+        if (!active) return;
+        if (count !== requests.length + queue.length) return void await load();
+        // A loss report can replace a renewal without changing the total.
+        if (queue.length) {
+          const items = await operationalService.cardQueue();
+          if (active && items.some((item, i) => item.queueId !== queue[i]?.queueId)) await load();
+        }
+      } catch {
+        // The manual refresh button remains available.
+      }
+    }
+    const timer = window.setInterval(checkQueue, 30000);
+    document.addEventListener('visibilitychange', checkQueue);
+    window.addEventListener('focus', checkQueue);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', checkQueue);
+      window.removeEventListener('focus', checkQueue);
+    };
+  }, [busyEmail, loading, rejecting, decision, requests.length, queue, load]);
+
+  async function decide() {
+    if (!decision) return;
+    setBusyEmail(decision.item.readerCode);
+    try {
+      await operationalService.decideCard(decision.item.queueId, decision.approve, note.trim());
+      toast.success(!decision.approve ? 'Đã từ chối gia hạn.' : decision.item.cardAction === 'LOST' ? 'Đã cấp lại thẻ.' : 'Đã gia hạn thẻ.');
+      setDecision(null);
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Không xử lý được yêu cầu.');
+    } finally {
+      setBusyEmail('');
+    }
+  }
 
   async function approve(request: ReaderRegistrationRequest) {
-    const readerTypeId = selectedTypes[request.email];
+    const readerTypeId = selectedTypes[request.Email];
     if (!readerTypeId) {
       toast.error('Chọn loại độc giả trước khi duyệt hồ sơ.');
       return;
     }
-    setBusyEmail(request.email);
+    setBusyEmail(request.Email);
     try {
-      const result = await authService.approveReaderRegistration(request.email, readerTypeId);
+      const result = await authService.approveReaderRegistration(request.Email, readerTypeId);
       toast.success(result.emailSent
-        ? `Đã duyệt và tạo thẻ ${result.readerId}; email đã được gửi.`
-        : `Đã duyệt và tạo thẻ ${result.readerId}, nhưng gửi email chưa thành công.`);
+        ? `Đã duyệt và tạo thẻ ${result.MaDocGia}; email đã được gửi.`
+        : `Đã duyệt và tạo thẻ ${result.MaDocGia}, nhưng gửi email chưa thành công.`);
       await load();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Không thể duyệt hồ sơ.');
@@ -63,9 +114,9 @@ export function ReaderRegistrationsPage() {
   async function reject() {
     if (!rejecting) return;
     const request = rejecting;
-    setBusyEmail(request.email);
+    setBusyEmail(request.Email);
     try {
-      const result = await authService.rejectReaderRegistration(request.email);
+      const result = await authService.rejectReaderRegistration(request.Email, reason.trim());
       toast.success(result.emailSent ? 'Đã từ chối hồ sơ và gửi email thông báo.' : 'Đã từ chối hồ sơ; gửi email chưa thành công.');
       setRejecting(null);
       await load();
@@ -80,36 +131,74 @@ export function ReaderRegistrationsPage() {
     <div className="space-y-6">
       <WorkspacePageHeader
         eyebrow="Hồ sơ độc giả"
-        title="Duyệt đăng ký độc giả"
-        description="Hồ sơ đã xác nhận email sẽ chờ admin hoặc thủ thư duyệt. Khi duyệt, hệ thống tạo tài khoản và thẻ độc giả cùng lúc."
+        title="Duyệt thẻ độc giả"
+        description="Duyệt để cấp thẻ cho tài khoản hiện có. Nếu từ chối, hãy nêu rõ lý do để độc giả sửa và gửi lại."
         actions={<Button variant="outline" size="sm" onClick={() => void load()} disabled={loading} className="gap-1.5"><RefreshCw className="h-4 w-4" /> Làm mới</Button>}
       />
+      {queue.length > 0 && (
+        <Card>
+          <CardHeader title={`Gia hạn và cấp lại (${queue.length})`} description="Xác minh giấy tờ tại quầy trước khi cấp lại thẻ bị mất." />
+          <CardBody className="divide-y divide-slate-100">
+            {queue.map(item => (
+              <div key={item.queueId} className="flex flex-wrap items-center justify-between gap-3 py-4 text-sm">
+                <div>
+                  <p className="font-semibold">{item.applicantName} · {item.readerCode}</p>
+                  <p className="text-slate-600">{item.physicalCard} · Hạn {formatDateVn(item.currentExpiry)} · Gửi lúc {item.sentTime}</p>
+                </div>
+                <div className="flex gap-2">
+                  {item.cardAction === 'RENEW' && <Button variant="outline" size="sm" disabled={!!busyEmail}
+                    onClick={() => { setNote(''); setDecision({ item, approve: false }); }}>Từ chối gia hạn</Button>}
+                  <Button size="sm" disabled={!!busyEmail} onClick={() => { setNote(''); setDecision({ item, approve: true }); }}>
+                    {item.cardAction === 'LOST' ? 'Cấp lại thẻ bị mất' : 'Duyệt gia hạn'}
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </CardBody>
+        </Card>
+      )}
+      <ModalDialog open={!!decision} onOpenChange={open => { if (!open && !busyEmail) setDecision(null); }}
+        title={decision?.item.cardAction === 'LOST' ? 'Đã xác minh giấy tờ tại quầy?' : decision?.approve ? 'Xác nhận gia hạn?' : 'Từ chối gia hạn'}
+        description={decision ? `${decision.item.applicantName} · ${decision.item.physicalCard}` : ''}>
+        {decision && (
+          <div className="space-y-4 text-sm">
+            {decision.approve ? <p>{decision.item.cardAction === 'LOST'
+              ? 'Thẻ mới giữ nguyên hạn sử dụng. Thẻ đã báo mất không thể dùng lại.'
+              : 'Cộng 6 tháng từ ngày hết hạn hiện tại. Nếu thẻ đã hết hạn, cộng 6 tháng từ ngày duyệt.'}</p>
+              : <textarea className="w-full rounded-lg border p-3" aria-label="Lý do từ chối gia hạn" placeholder="Lý do từ chối" maxLength={500}
+                value={note} onChange={e => setNote(e.target.value)} />}
+            <Button disabled={!!busyEmail || (!decision.approve && !note.trim())} onClick={decide}>
+              {decision.item.cardAction === 'LOST' ? 'Đã xác minh, cấp lại thẻ' : decision.approve ? 'Xác nhận gia hạn' : 'Xác nhận từ chối'}
+            </Button>
+          </div>
+        )}
+      </ModalDialog>
       <Card>
-        <CardHeader title={`Hồ sơ đang chờ (${requests.length})`} description="Chọn loại độc giả trước khi duyệt để cấp thẻ phù hợp." />
+        <CardHeader title={`Cấp thẻ lần đầu (${requests.length})`} description="Chọn loại độc giả trước khi duyệt để cấp thẻ phù hợp." />
         <CardBody className="p-0">
           {loading ? <div className="p-8 text-center text-sm text-slate-500">Đang tải hồ sơ...</div> : requests.length === 0 ? (
-            <div className="p-10 text-center text-sm text-slate-500">Chưa có hồ sơ nào đã xác nhận email đang chờ duyệt.</div>
+            <div className="p-10 text-center text-sm text-slate-500">Chưa có hồ sơ nào đang chờ duyệt.</div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[960px] text-left text-sm">
                 <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-500">
-                  <tr><th className="px-4 py-3">Người đăng ký</th><th className="px-4 py-3">Ngày sinh</th><th className="px-4 py-3">Địa chỉ</th><th className="px-4 py-3">Loại thẻ</th><th className="px-4 py-3">Đã xác nhận email</th><th className="px-4 py-3 text-right">Thao tác</th></tr>
+                  <tr><th className="px-4 py-3">Người đăng ký</th><th className="px-4 py-3">Ngày sinh</th><th className="px-4 py-3">Địa chỉ</th><th className="px-4 py-3">Loại thẻ</th><th className="px-4 py-3">Ngày gửi</th><th className="px-4 py-3 text-right">Thao tác</th></tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {requests.map((request) => (
-                    <tr key={request.email}>
-                      <td className="px-4 py-3"><div className="font-medium text-slate-900">{request.HoTen}</div><div className="text-xs text-slate-500">{request.email}</div></td>
+                    <tr key={request.Email}>
+                      <td className="px-4 py-3"><div className="font-medium text-slate-900">{request.HoTen}</div><div className="text-xs text-slate-500">{request.Email}</div></td>
                       <td className="px-4 py-3 text-slate-700">{formatDateVn(request.NgaySinh)}</td>
                       <td className="max-w-[240px] px-4 py-3 text-slate-700">{request.DiaChi}</td>
                       <td className="w-52 px-4 py-3">
-                        <SelectInput aria-label={`Loại độc giả của ${request.HoTen}`} value={selectedTypes[request.email] || ''} onChange={(event) => setSelectedTypes((current) => ({ ...current, [request.email]: event.target.value }))}>
+                        <SelectInput aria-label={`Loại độc giả của ${request.HoTen}`} value={selectedTypes[request.Email] || ''} onChange={(event) => setSelectedTypes((current) => ({ ...current, [request.Email]: event.target.value }))}>
                           {readerTypes.map((type) => <option key={type.MaLoaiDocGia} value={type.MaLoaiDocGia}>{type.TenLoaiDocGia} ({type.MaLoaiDocGia})</option>)}
                         </SelectInput>
                       </td>
-                      <td className="px-4 py-3 text-xs text-slate-600">{formatDateVn(request.emailVerifiedAt)}</td>
+                      <td className="px-4 py-3 text-xs text-slate-600">{formatDateVn(request.NgayGui)}</td>
                       <td className="px-4 py-3"><div className="flex justify-end gap-2">
-                        <Button size="sm" onClick={() => void approve(request)} disabled={busyEmail === request.email || !readerTypes.length} className="gap-1"><Check className="h-4 w-4" /> Duyệt & cấp thẻ</Button>
-                        <Button size="sm" variant="outline" onClick={() => setRejecting(request)} disabled={Boolean(busyEmail)} className="gap-1"><UserRoundX className="h-4 w-4" /> Từ chối</Button>
+                        <Button size="sm" onClick={() => void approve(request)} disabled={busyEmail === request.Email || !readerTypes.length} className="gap-1"><Check className="h-4 w-4" /> Duyệt & cấp thẻ</Button>
+                        <Button size="sm" variant="outline" onClick={() => { setReason(''); setRejecting(request); }} disabled={Boolean(busyEmail)} className="gap-1"><UserRoundX className="h-4 w-4" /> Từ chối</Button>
                       </div></td>
                     </tr>
                   ))}
@@ -119,15 +208,18 @@ export function ReaderRegistrationsPage() {
           )}
         </CardBody>
       </Card>
-      <ConfirmDialog
+      <ModalDialog
         open={Boolean(rejecting)}
         onOpenChange={(open) => { if (!open && !busyEmail) setRejecting(null); }}
         title="Từ chối hồ sơ đăng ký?"
-        description={rejecting ? `Hồ sơ của ${rejecting.HoTen} sẽ bị gỡ khỏi danh sách chờ và người đăng ký sẽ nhận email thông báo.` : ''}
-        confirmLabel="Từ chối hồ sơ"
-        onConfirm={reject}
-        loading={Boolean(busyEmail)}
-      />
+        description={rejecting ? `Gửi lý do cho ${rejecting.HoTen} qua email và trang cá nhân.` : ''}
+      >
+        <label className="block text-sm">Lý do từ chối
+          <textarea className="mt-2 w-full rounded-lg border p-3" maxLength={500} rows={4}
+            required value={reason} onChange={e => setReason(e.target.value)} />
+        </label>
+        <Button disabled={!reason.trim() || Boolean(busyEmail)} onClick={reject}>Từ chối hồ sơ</Button>
+      </ModalDialog>
     </div>
   );
 }

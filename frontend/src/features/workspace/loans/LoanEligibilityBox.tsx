@@ -5,6 +5,7 @@ import type { DocGia } from '../../../types/library';
 export interface LoanRuleStatus {
   cardValid: boolean;
   noOverdue: boolean;
+  overdueCount: number;
   withinLimit: boolean;
   currentHeld: number;
   maxAllowed: number;
@@ -38,7 +39,7 @@ export function LoanEligibilityBox({
             </>
           ) : (
             <>
-              <XCircle className="w-3.5 h-3.5" /> Hết hạn
+              <XCircle className="w-3.5 h-3.5" /> Không hợp lệ
             </>
           )}
         </span>
@@ -56,7 +57,7 @@ export function LoanEligibilityBox({
             </>
           ) : (
             <>
-              <XCircle className="w-3.5 h-3.5" /> {reader.SoSachQuaHan} quá hạn
+              <XCircle className="w-3.5 h-3.5" /> {ruleStatus.overdueCount} quá hạn
             </>
           )}
         </span>

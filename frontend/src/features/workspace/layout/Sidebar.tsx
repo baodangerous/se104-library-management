@@ -7,6 +7,7 @@ import type { AuthUser } from '../../../types/library';
 import { ROLE_LABELS, type NavItem, type NavPageId } from './navConfig';
 
 interface SidebarProps {
+  pendingCards: number;
   user: AuthUser;
   activePage: NavPageId;
   sections: { title: string; items: NavItem[] }[];
@@ -16,6 +17,7 @@ interface SidebarProps {
 }
 
 export function Sidebar({
+  pendingCards,
   user,
   activePage,
   sections,
@@ -87,6 +89,11 @@ export function Sidebar({
                       )}
                     />
                     <span className="truncate">{label}</span>
+                    {item.id === 'reader-registrations' && pendingCards > 0 && (
+                      <span aria-label={`${pendingCards} hồ sơ chờ duyệt`} className="ml-auto shrink-0 rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">
+                        {pendingCards}
+                      </span>
+                    )}
                   </button>
                 );
               })}

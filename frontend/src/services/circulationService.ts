@@ -11,6 +11,7 @@ export interface ActiveBorrowedItem {
   MaChiTietMuon: number;
   MaPhieuMuon: string;
   MaSach: string;
+  MaBanSao?: string | null;
   TenSach: string;
   TenTheLoai: string;
   NgayMuon: string;

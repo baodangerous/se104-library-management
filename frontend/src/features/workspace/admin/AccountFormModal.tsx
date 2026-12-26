@@ -59,7 +59,7 @@ export function AccountFormModal({
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="acc-email">Email Google liên kết{editing ? ' (không bắt buộc)' : ' *'}</Label>
+          <Label htmlFor="acc-email">Email đăng nhập{editing ? ' (không bắt buộc)' : ' *'}</Label>
           <Input
             id="acc-email"
             type="email"
@@ -69,22 +69,17 @@ export function AccountFormModal({
             value={form.Email}
             onChange={(e) => onChangeForm((p) => ({ ...p, Email: e.target.value }))}
           />
-          <p className="text-xs text-slate-500">Chỉ email đã xác minh này mới đăng nhập được vào tài khoản.</p>
+          <p className="text-xs text-slate-500">{editing ? 'Email dùng để đăng nhập vào thư viện.' : 'Người nhận sẽ có 30 phút để mở liên kết kích hoạt và tự đặt mật khẩu.'}</p>
         </div>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="acc-pass">
-            {editing ? 'Mật khẩu mới (để trống nếu giữ nguyên)' : 'Mật khẩu (>= 6 ký tự)'}
-          </Label>
-          <Input
-            id="acc-pass"
-            type="password"
-            value={form.MatKhau}
-            onChange={(e) => onChangeForm((p) => ({ ...p, MatKhau: e.target.value }))}
-            required={!editing}
-            minLength={editing ? undefined : 6}
-          />
-        </div>
+        {editing && (
+          <div className="space-y-1.5">
+            <Label htmlFor="acc-pass">Mật khẩu mới (để trống nếu giữ nguyên)</Label>
+            <Input id="acc-pass" type="password" autoComplete="new-password" minLength={6}
+              value={form.MatKhau}
+              onChange={(e) => onChangeForm((p) => ({ ...p, MatKhau: e.target.value }))} />
+          </div>
+        )}
 
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
@@ -144,7 +139,7 @@ export function AccountFormModal({
             Hủy bỏ
           </Button>
           <Button type="submit" disabled={saving}>
-            {saving ? 'Đang lưu...' : 'Lưu tài khoản'}
+            {saving ? 'Đang lưu...' : editing ? 'Lưu tài khoản' : 'Tạo và gửi lời mời'}
           </Button>
         </div>
       </form>

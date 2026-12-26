@@ -1,3 +1,4 @@
+import { lockTitles, syncReservations } from "../../shared/reservation-queue";
 import { createAsyncRouter } from "../../database/postgres";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
@@ -99,7 +100,7 @@ router.post(
       const result = await db
         .transaction(async () => {
           const reader = await db
-            .prepare("SELECT * FROM DOCGIA WHERE MaDocGia = ?")
+            .prepare("SELECT * FROM DOCGIA WHERE MaDocGia = ? FOR UPDATE")
             .get(MaDocGia) as any;
           if (!reader) {
             throw new Error("Không tìm thấy độc giả.");
@@ -108,7 +109,7 @@ router.post(
           const totalCards = (
             await db
               .prepare(
-                "SELECT COUNT(*) AS cnt FROM THETHUVIEN WHERE MaDocGia = ?",
+                "SELECT COUNT(*)::int AS cnt FROM THETHUVIEN WHERE MaDocGia = ?",
               )
               .get(MaDocGia) as { cnt: number }
           ).cnt;
@@ -141,6 +142,7 @@ router.post(
             HanTra: string;
           }[];
 
+          await lockTitles(MaSachList);
           const allBooks = await getBooksWithStatus();
           const bookMap = new Map(allBooks.map((b) => [b.MaSach, b]));
           const requestedBooks: {
@@ -151,34 +153,44 @@ router.post(
             TinhTrang: "Có sẵn";
           }[] = [];
           const findReadyCopy = db.prepare(
-            "SELECT MaBanSao, MaCN FROM BANSAO WHERE MaSach = ? AND TinhTrang = 'Sẵn sàng' ORDER BY MaBanSao LIMIT 1 FOR UPDATE SKIP LOCKED",
+            "SELECT MaBanSao, MaCN FROM BANSAO WHERE MaSach = ? AND TinhTrang = 'Sẵn sàng' ORDER BY MaBanSao LIMIT ? FOR UPDATE SKIP LOCKED",
           );
 
-          for (const maSach of MaSachList) {
+          const quantities = new Map<string, number>();
+          for (const id of MaSachList) quantities.set(id, (quantities.get(id) ?? 0) + 1);
+          for (const [maSach, quantity] of quantities) {
             const found = bookMap.get(maSach);
             if (!found) {
               throw new Error(`Không tìm thấy sách có mã ${maSach}.`);
             }
-            const readyCopy = (await findReadyCopy.get(maSach)) as
-              | { MaBanSao: string; MaCN: string }
-              | undefined;
-            if (!readyCopy) {
-              throw new Error(`Sách "${found.TenSach}" (${maSach}) hiện không còn bản sao sẵn sàng.`);
+            const { available, held } = await syncReservations(maSach);
+            const ownHold = held.find(r => r.MaDocGia === MaDocGia);
+            if (quantity > available - held.length + (ownHold ? 1 : 0)) {
+              throw Object.assign(new Error("Không đủ bản sẵn sàng sau khi trừ sách đang giữ cho độc giả khác."), { code: "NOT_AVAILABLE" });
             }
-            requestedBooks.push({
-              MaSach: found.MaSach,
-              MaBanSao: readyCopy.MaBanSao,
-              MaCN: readyCopy.MaCN,
-              TenSach: found.TenSach,
-              TinhTrang: "Có sẵn",
-            });
+            if (ownHold) {
+              await db.prepare("UPDATE DATTRUOC SET TrangThai = 'Hoàn tất' WHERE MaDatTruoc = ?").run(ownHold.MaDatTruoc);
+            }
+            const copies = await findReadyCopy.all<{ MaBanSao: string; MaCN: string }>(maSach, quantity);
+            if (copies.length < quantity) {
+              throw new Error(`Sách "${found.TenSach}" chỉ còn ${copies.length} bản sao sẵn sàng.`);
+            }
+            for (const copy of copies) {
+              requestedBooks.push({
+                MaSach: found.MaSach,
+                MaBanSao: copy.MaBanSao,
+                MaCN: copy.MaCN,
+                TenSach: found.TenSach,
+                TinhTrang: "Có sẵn",
+              });
+            }
           }
 
           const thamSo = await getThamSo();
           const extraQuota = (
             await db
               .prepare(
-                "SELECT COALESCE(SUM(SoLuongThem), 0) AS extra FROM NGOAILEMUON WHERE MaDocGia = ? AND TrangThai = 'Đã duyệt' AND HanApDung >= ?",
+                "SELECT COALESCE(SUM(SoLuongThem), 0)::int AS extra FROM NGOAILEMUON WHERE MaDocGia = ? AND TrangThai = 'Đã duyệt' AND HanApDung >= ?",
               )
               .get(MaDocGia, ngayMuon) as { extra: number }
           ).extra;
@@ -250,6 +262,7 @@ router.post(
 
       res.status(201).json(result);
     } catch (err: any) {
+      if (err.code === "NOT_AVAILABLE") return res.status(409).json({ code: err.code, message: err.message });
       res
         .status(400)
         .json({ error: err?.message || "Không thể lập phiếu mượn." });
@@ -272,6 +285,7 @@ router.get(
           ct.MaChiTietMuon,
           ct.MaPhieuMuon,
           ct.MaSach,
+          ct.MaBanSao,
           s.TenSach,
           tl.TenTheLoai,
           pm.NgayMuon,
@@ -282,7 +296,7 @@ router.get(
          JOIN THELOAI tl ON tl.MaTheLoai = s.MaTheLoai
          LEFT JOIN CHITIETPHIEUTRA tr ON tr.MaChiTietMuon = ct.MaChiTietMuon
          WHERE pm.MaDocGia = ? AND tr.MaChiTietTra IS NULL
-         ORDER BY ct.HanTra ASC`,
+         ORDER BY ct.HanTra ASC, ct.MaChiTietMuon ASC`,
       )
       .all(req.params.id);
     res.json(rows);
@@ -443,6 +457,7 @@ router.post(
             `INSERT INTO LICHSUTRANGTHAIBANSAO (MaBanSao, TrangThaiCu, TrangThaiMoi, ChiNhanhCu, ChiNhanhMoi, ThoiGian, NguoiThucHien, LyDo)
            VALUES (?, 'Đang mượn', 'Sẵn sàng', ?, ?, ?, ?, ?)`,
           );
+          await lockTitles(itemsToReturn.map(item => item.MaSach));
           for (const item of itemsToReturn) {
             await insertCTPT.run(maPhieuTra, item.MaChiTietMuon, item.TienPhat);
             const borrowedCopy = (item.MaBanSao
@@ -463,39 +478,10 @@ router.post(
             }
           }
 
-          // Auto-hold returned books for waiting reservations
-          const heldReservations: Array<{
-            MaSach: string;
-            HoTenDocGia: string;
-          }> = [];
-          for (const item of itemsToReturn) {
-            const waiting = await db
-              .prepare(
-                `SELECT dt.MaDatTruoc, dt.MaDocGia, dg.HoTen
-               FROM DATTRUOC dt JOIN DOCGIA dg ON dg.MaDocGia = dt.MaDocGia
-               WHERE dt.MaSach = ? AND dt.TrangThai = 'Đang chờ'
-               ORDER BY dt.NgayDat ASC, dt.MaDatTruoc ASC LIMIT 1`,
-              )
-              .get(item.MaSach) as
-              | { MaDatTruoc: string; MaDocGia: string; HoTen: string }
-              | undefined;
-            if (waiting) {
-              await db.prepare(
-                `UPDATE DATTRUOC SET TrangThai = 'Đã giữ chỗ' WHERE MaDatTruoc = ?`,
-              ).run(waiting.MaDatTruoc);
-              await db.prepare(
-                `INSERT INTO THONGBAO (MaDocGia, LoaiTB, TieuDe, NoiDung, KenhGui, ThoiGianGui, DaDoc)
-               VALUES (?, 'Sách sẵn sàng', 'Tài liệu đặt trước đã sẵn sàng', ?, 'App', ?, 0)`,
-              ).run(
-                waiting.MaDocGia,
-                `Cuốn "${item.TenSach}" (${item.MaSach}) đã được trả về và đang giữ chỗ cho bạn trong 3 ngày.`,
-                new Date().toISOString(),
-              );
-              heldReservations.push({
-                MaSach: item.MaSach,
-                HoTenDocGia: waiting.HoTen,
-              });
-            }
+          const heldReservations: Array<{ MaSach: string; HoTenDocGia: string }> = [];
+          for (const MaSach of new Set(itemsToReturn.map(item => item.MaSach))) {
+            const { promoted } = await syncReservations(MaSach);
+            for (const row of promoted) heldReservations.push({ MaSach, HoTenDocGia: row.HoTenDocGia });
           }
 
           // Accumulate fine into DOCGIA.TongNo in the same ACID transaction

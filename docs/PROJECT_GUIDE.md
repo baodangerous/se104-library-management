@@ -120,6 +120,13 @@ Frontend deploy riêng với `VITE_API_BASE_URL` trỏ đến backend. Cấu hì
 
 ### Run development server
 
+Tài khoản do quản trị viên tạo cần migration `database/migrations/20261227000000_admin_account_activation.sql`.
+Đặt `FRONTEND_URL` trỏ đến website mà người nhận mở được, cấu hình [Gmail SMTP hoặc Resend](EMAIL.md) trên backend.
+Ở màn hình Tài khoản & Phân quyền, chọn Tạo tài khoản rồi gửi lời mời. Nếu dịch vụ email từ chối, tài khoản vẫn chờ kích hoạt.
+Chọn Gửi lại thư mời sau khi sửa cấu hình. Liên kết cũ sẽ mất hiệu lực ngay khi cấp liên kết mới.
+Người nhận mở email và tự đặt mật khẩu trong 30 phút. Chỉ sau đó họ mới có thể đăng nhập.
+Nếu địa chỉ của tài khoản đang chờ bị nhập sai, xóa lời mời bằng cách xóa tài khoản đang chờ rồi tạo lại với địa chỉ đúng.
+
 Chạy hai lệnh sau trong hai terminal riêng, tại thư mục gốc:
 
 ```bash

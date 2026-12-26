@@ -73,7 +73,7 @@ portalFeaturesRouter.post(
     const d = parsed.data;
 
     await db.prepare(
-      "INSERT OR REPLACE INTO SACH_MONHOC (MaSach, MaMon, BatBuoc) VALUES (?, ?, ?)",
+      "INSERT INTO SACH_MONHOC (MaSach, MaMon, BatBuoc) VALUES (?, ?, ?) ON CONFLICT (MaSach, MaMon) DO UPDATE SET BatBuoc = EXCLUDED.BatBuoc",
     ).run(d.MaSach, d.MaMon, d.BatBuoc ? 1 : 0);
 
     await writeAuditLog({
@@ -111,7 +111,7 @@ portalFeaturesRouter.get("/public/books/:maSach/export", async (req, res) => {
   const book = await db
     .prepare(
       `SELECT s.*, tl.TenTheLoai,
-        (SELECT GROUP_CONCAT(tg.TenTacGia, '; ') FROM SACH_TACGIA st JOIN TACGIA tg ON tg.MaTacGia = st.MaTacGia WHERE st.MaSach = s.MaSach) AS TacGiaJoined
+        (SELECT STRING_AGG(tg.TenTacGia, '; ' ORDER BY st.MaSachTacGia) FROM SACH_TACGIA st JOIN TACGIA tg ON tg.MaTacGia = st.MaTacGia WHERE st.MaSach = s.MaSach) AS TacGiaJoined
        FROM SACH s
        JOIN THELOAI tl ON tl.MaTheLoai = s.MaTheLoai
        WHERE s.MaSach = ?`,
@@ -216,7 +216,7 @@ portalFeaturesRouter.get(
     }
     const items = await db
       .prepare(
-        "SELECT * FROM THONGBAO WHERE MaDocGia = ? ORDER BY MaTB DESC LIMIT 30",
+        `SELECT MaTB, MaDocGia, LoaiTB, TieuDe AS "TieuDe", NoiDung, KenhGui, ThoiGianGui, DaDoc FROM THONGBAO WHERE MaDocGia = ? ORDER BY MaTB DESC LIMIT 30`,
       )
       .all(maDocGia) as Array<{ DaDoc: number }>;
     const unreadCount = items.filter((i) => !i.DaDoc).length;

@@ -389,7 +389,8 @@ export function BookDetailDrawer({
                         book.MaSach,
                         fmt,
                       );
-                      await navigator.clipboard?.writeText(res.content);
+                      if (!res.content || !navigator.clipboard) throw new Error("Clipboard unavailable");
+                      await navigator.clipboard.writeText(res.content);
                       toast.success(
                         `Đã sao chép trích dẫn chuẩn ${fmt.toUpperCase()}.`,
                       );
@@ -564,11 +565,11 @@ export function BookDetailDrawer({
           <Button
             variant="primary"
             className="flex-1 gap-1.5"
-            disabled={reserving}
+            disabled={reserving || !user?.MaDocGia || user.hasActiveCard === false}
             onClick={handleReserve}
           >
             <BookmarkPlus className="w-4 h-4" />
-            {reserving ? "Đang đặt..." : "Đặt trước sách"}
+            {!user ? "Đăng nhập để đặt sách" : !user.MaDocGia || user.hasActiveCard === false ? "Cần thẻ còn hiệu lực" : reserving ? "Đang đặt..." : "Đặt trước sách"}
           </Button>
           <Button
             variant="outline"

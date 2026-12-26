@@ -1,4 +1,4 @@
-﻿import type { NavPageId } from '../features/workspace/layout/navConfig';
+﻿import { NAV_ITEMS, type NavPageId } from '../features/workspace/layout/navConfig';
 import type { PortalTabId } from '../types/portal';
 
 export type HashRoute =
@@ -15,22 +15,6 @@ const PORTAL_TABS: PortalTabId[] = [
   'about',
 ];
 
-const STAFF_PAGES: NavPageId[] = [
-  'dashboard',
-  'readers',
-  'books',
-  'knowledge-map',
-  'loans',
-  'returns',
-  'fines',
-  'reports',
-  'regulations',
-  'accounts',
-  'audit',
-  'backup',
-  'reader-portal',
-];
-
 export function parseHashRoute(hash: string): HashRoute {
   const clean = hash.replace(/^#\/?/, '').trim();
   if (!clean) return { area: 'portal', tab: 'home' };
@@ -45,9 +29,8 @@ export function parseHashRoute(hash: string): HashRoute {
   if (clean.startsWith('staff/')) {
     const rawPage = clean.slice('staff/'.length);
     const mapped = rawPage === 'circ' ? 'loans' : rawPage;
-    if (STAFF_PAGES.includes(mapped as NavPageId)) {
-      return { area: 'workspace', page: mapped as NavPageId };
-    }
+    const item = NAV_ITEMS.find(({ id }) => id === mapped);
+    if (item) return { area: 'workspace', page: item.id };
     return { area: 'workspace', page: 'dashboard' };
   }
 
