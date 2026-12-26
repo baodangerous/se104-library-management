@@ -372,9 +372,14 @@ router.post(
       const result = await db
         .transaction(async () => {
           const reader = await db
-            .prepare("SELECT * FROM DOCGIA WHERE MaDocGia = ?")
+            .prepare("SELECT * FROM DOCGIA WHERE MaDocGia = ? FOR UPDATE")
             .get(MaDocGia) as any;
           if (!reader) throw new Error("Không tìm thấy độc giả.");
+
+          const thamSo = await getThamSo();
+          const finePerDay = Number(
+            (thamSo as { TienPhatMoiNgay?: number }).TienPhatMoiNgay ?? 1000,
+          );
 
           const uniqueIds = Array.from(new Set(MaChiTietMuonList));
           const itemsToReturn: {
@@ -422,6 +427,7 @@ router.post(
             const { soNgayTraTre, tienPhat } = calculateReturnFine(
               row.HanTra,
               ngayTra,
+              finePerDay,
             );
             tongTienPhat += tienPhat;
             itemsToReturn.push({
@@ -568,7 +574,7 @@ router.post(
       const result = await db
         .transaction(async () => {
           const reader = await db
-            .prepare("SELECT * FROM DOCGIA WHERE MaDocGia = ?")
+            .prepare("SELECT * FROM DOCGIA WHERE MaDocGia = ? FOR UPDATE")
             .get(MaDocGia) as any;
           if (!reader) throw new Error("Không tìm thấy độc giả.");
 
