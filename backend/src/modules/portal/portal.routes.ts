@@ -697,7 +697,7 @@ portalRouter.get("/public/nganhhoc", async (_req, res) => {
       BacDaoTao: r.BacDaoTao ?? undefined,
       MauSac: r.MauSac ?? undefined,
       Icon: r.Icon ?? undefined,
-      HinhAnh: r.HinhAnh ?? undefined,
+      HinhAnh: r.HinhAnh ?? r.hinhAnh ?? undefined,
       ChuongTrinh: JSON.parse(r.ChuongTrinhJson || "[]"),
       MoTaNgan: r.MoTaNgan,
     })),
@@ -768,7 +768,7 @@ portalRouter.get("/public/portal-bundle", async (_req, res) => {
     BacDaoTao: r.BacDaoTao ?? undefined,
     MauSac: r.MauSac ?? undefined,
     Icon: r.Icon ?? undefined,
-    HinhAnh: r.HinhAnh ?? undefined,
+    HinhAnh: r.HinhAnh ?? r.hinhAnh ?? undefined,
     ChuongTrinh: JSON.parse(r.ChuongTrinhJson || "[]"),
     MoTaNgan: r.MoTaNgan,
   }));

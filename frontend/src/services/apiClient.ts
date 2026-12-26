@@ -153,6 +153,7 @@ function toCamelCase(value: unknown): unknown {
     TenNganh: 'majorName', SoLuongBanSao: 'copyCount',
     TuoiToiThieu: 'tuoiToiThieu', TuoiToiDa: 'tuoiToiDa', ThoiHanThe: 'thoiHanThe', KhoangCachNamXuatBan: 'khoangCachNamXuatBan',
     SoSachMuonToiDa: 'soSachMuonToiDa', SoNgayMuonToiDa: 'soNgayMuonToiDa',
+    TienPhatMoiNgay: 'tienPhatMoiNgay', SoLanGiaHanToiDa: 'soLanGiaHanToiDa',
     SoBanSaoSanSang: 'availableCopyCount', TongSoBanSao: 'totalCopyCount',
     Khoa: 'faculty', BacDaoTao: 'degreeLevel', MauSac: 'color', Icon: 'icon', ChuongTrinh: 'curriculum', MoTaNgan: 'shortDescription',
     tieuDe: 'title', NgayDang: 'publishedAt', ngayDang: 'publishedAt', ChuyenMuc: 'category', chuyenMuc: 'category', HinhAnh: 'imageUrl', hinhAnh: 'imageUrl', DuongDan: 'url', duongDan: 'url', tomTat: 'summary',
@@ -198,6 +199,7 @@ function toLegacyCase<T>(value: T): T {
     email: 'Email',
     tuoiToiThieu: 'TuoiToiThieu', tuoiToiDa: 'TuoiToiDa', thoiHanThe: 'ThoiHanThe', khoangCachNamXuatBan: 'KhoangCachNamXuatBan',
     soSachMuonToiDa: 'SoSachMuonToiDa', soNgayMuonToiDa: 'SoNgayMuonToiDa',
+    tienPhatMoiNgay: 'TienPhatMoiNgay', soLanGiaHanToiDa: 'SoLanGiaHanToiDa',
     readerTypeName: 'TenLoaiDocGia', totalDebt: 'TongNo', activeLoanCount: 'SoSachDangMuon', overdueLoanCount: 'SoSachQuaHan',
     categoryName: 'TenTheLoai', bookCount: 'SoLuongSach', authorId: 'MaTacGia', createdAt: 'NgayTao', cardCreatedAt: 'NgayLapThe', cardExpiresAt: 'NgayHetHan',
     availableCopyCount: 'SoBanSaoSanSang', totalCopyCount: 'TongSoBanSao',
@@ -222,6 +224,8 @@ function toLegacyCase<T>(value: T): T {
     roleId: 'MaVaiTro', courseId: 'MaMon', courseName: 'TenMon', semester: 'HocKy', resourceCount: 'SoTaiLieu', resources: 'TaiLieu',
     deliveryChannel: 'KenhGui', notificationType: 'LoaiTB', publishedAt: 'NgayDang', category: 'ChuyenMuc', imageUrl: 'HinhAnh', url: 'DuongDan', shortDescription: 'MoTaNgan',
     khoa: 'Khoa', bacDaoTao: 'BacDaoTao', mauSac: 'MauSac', icon: 'Icon', curriculum: 'ChuongTrinh', chuongTrinh: 'ChuongTrinh', moTaNgan: 'MoTaNgan',
+    receivedDate: 'NgayNhap', bookStatus: 'TinhTrang', branchScope: 'PhamViChiNhanh', stars: 'SoSao', quantity: 'SoLuong',
+    totalLoanCount: 'TongSoLuotMuon', totalBooks: 'TongSach', availableBooks: 'SachCoSan', loanedBooks: 'SachDangMuon', recordId: 'MaLichSu',
   };
   return Object.fromEntries(Object.entries(value).map(([key, entry]) => [aliases[key] || key, toLegacyCase(entry)])) as T;
 }
