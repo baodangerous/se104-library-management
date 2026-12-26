@@ -12,7 +12,10 @@ export function downloadCsvFile(
   rows: (string | number | null | undefined)[][]
 ): void {
   const escapeCell = (val: string | number | null | undefined): string => {
-    const str = val === null || val === undefined ? '' : String(val);
+    let str = val === null || val === undefined ? '' : String(val);
+    if (typeof val === 'string' && /^[\t\r ]*[=+@-]/.test(str)) {
+      str = `'${str}`;
+    }
     if (/[",\n\r]/.test(str)) {
       return `"${str.replace(/"/g, '""')}"`;
     }
