@@ -113,7 +113,7 @@ export async function getBooksWithStatus(filters?: {
     NoiBat: Boolean(row.NoiBat),
     MaKeSach: row.MaKeSach || "T1-CNTT-01",
     AnhBia: row.AnhBia || undefined,
-    MoTa: row.MoTa || undefined,
+    MoTa: row.MoTa || (row as unknown as { moTa?: string | null }).moTa || undefined,
     TacGiaList: row.TacGiaJoined ? row.TacGiaJoined.split(", ") : [],
     TacGiaIds: row.TacGiaIdsJoined
       ? row.TacGiaIdsJoined.split(",").map(Number)

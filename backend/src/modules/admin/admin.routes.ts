@@ -189,6 +189,7 @@ const thamSoSchema = z.object({
   KhoangCachNamXuatBan: z.coerce.number().int(),
   SoSachMuonToiDa: z.coerce.number().int(),
   SoNgayMuonToiDa: z.coerce.number().int(),
+  TienPhatMoiNgay: z.coerce.number().min(0).optional(),
 });
 
 router.put(
@@ -207,12 +208,16 @@ router.put(
 
     const prev = await getThamSo();
     const d = parsed.data;
+    const nextFinePerDay =
+      d.TienPhatMoiNgay ??
+      Number((prev as { TienPhatMoiNgay?: number }).TienPhatMoiNgay ?? 1000);
     const today = todayIsoDate();
     // Only update MaThamSo = 1; never modify existing DOCGIA.NgayHetHan or CHITIETPHIEUMUON.HanTra
     await db.prepare(
       `UPDATE THAMSO
        SET TuoiToiThieu = ?, TuoiToiDa = ?, ThoiHanThe = ?,
-           KhoangCachNamXuatBan = ?, SoSachMuonToiDa = ?, SoNgayMuonToiDa = ?
+           KhoangCachNamXuatBan = ?, SoSachMuonToiDa = ?, SoNgayMuonToiDa = ?,
+           TienPhatMoiNgay = ?
        WHERE MaThamSo = 1`,
     ).run(
       d.TuoiToiThieu,
@@ -221,6 +226,7 @@ router.put(
       d.KhoangCachNamXuatBan,
       d.SoSachMuonToiDa,
       d.SoNgayMuonToiDa,
+      nextFinePerDay,
     );
 
     const trackConfigChange = async (
@@ -249,6 +255,12 @@ router.put(
       prev.SoNgayMuonToiDa,
       d.SoNgayMuonToiDa,
       "Cập nhật số ngày mượn tối đa",
+    );
+    await trackConfigChange(
+      "TIEN_PHAT_MOI_NGAY",
+      Number((prev as { TienPhatMoiNgay?: number }).TienPhatMoiNgay ?? 1000),
+      nextFinePerDay,
+      "Cập nhật mức phạt quá hạn mỗi ngày",
     );
     await trackConfigChange(
       "THOI_HAN_THE_THANG",
