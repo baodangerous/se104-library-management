@@ -60,7 +60,20 @@ export function useAccounts() {
     setModalOpen(true);
   }
 
+  async function resendActivation(acc: TaiKhoan) {
+    setSaving(true);
+    try {
+      const { emailSent } = await adminService.resendActivation(acc.MaTaiKhoan);
+      if (emailSent) toast.success('Đã gửi liên kết kích hoạt mới. Liên kết cũ đã hết hiệu lực.');
+      else toast.error('Chưa gửi được thư mời. Hãy kiểm tra cấu hình gửi email rồi gửi lại.');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Không thể gửi lại thư mời.');
+      await loadData();
+    } finally { setSaving(false); }
+  }
+
   function openEdit(acc: TaiKhoan) {
+    if (acc.TrangThai === 'PENDING') return;
     setEditing(acc);
     setForm({
       TenDangNhap: acc.TenDangNhap,
@@ -91,14 +104,13 @@ export function useAccounts() {
       } else {
         const result = await adminService.createAccount({
           TenDangNhap: form.TenDangNhap.trim(),
-          MatKhau: form.MatKhau,
           HoTen: form.HoTen.trim(),
           Email: form.Email.trim(),
           VaiTro: form.VaiTro,
           MaDocGia: form.VaiTro === 'READER' ? form.MaDocGia || null : null,
         });
-        if (result.emailSent) toast.success(`Đã tạo tài khoản ${form.TenDangNhap.trim()} và gửi email xác nhận.`);
-        else toast.warning(`Đã tạo tài khoản ${form.TenDangNhap.trim()}, nhưng chưa gửi được email xác nhận.`);
+        if (result.emailSent) toast.success(`Đã tạo tài khoản ${form.TenDangNhap.trim()} và gửi thư mời kích hoạt.`);
+        else toast.warning(`Đã tạo tài khoản ${form.TenDangNhap.trim()}, nhưng chưa gửi được thư mời. Hãy chọn Gửi lại.`);
       }
       setModalOpen(false);
       await loadData();
@@ -124,7 +136,9 @@ export function useAccounts() {
 
   return {
     accounts,
-    readers,
+    readers: readers.filter(reader => !accounts.some(account =>
+      account.MaDocGia === reader.MaDocGia && account.MaTaiKhoan !== editing?.MaTaiKhoan
+    )),
     loading,
     modalOpen,
     setModalOpen,
@@ -136,6 +150,7 @@ export function useAccounts() {
     setForm,
     openCreate,
     openEdit,
+    resendActivation,
     handleSubmit,
     confirmDelete,
   };

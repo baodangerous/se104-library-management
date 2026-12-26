@@ -69,6 +69,16 @@ export async function apiRequest<T>(
       (typeof data?.error === 'string' && data.error) ||
       (typeof data?.message === 'string' && data.message) ||
       `Yêu cầu thất bại (${res.status}).`;
+    const fallback: Record<number, string> = {
+      400: 'Dữ liệu chưa hợp lệ. Vui lòng kiểm tra các trường đã nhập.',
+      401: 'Vui lòng đăng nhập lại.',
+      403: 'Tài khoản không có quyền thực hiện thao tác này.',
+      404: 'Không tìm thấy dữ liệu yêu cầu.',
+      409: 'Dữ liệu đã thay đổi hoặc trùng lặp. Vui lòng tải lại.',
+    };
+    if (res.status >= 500 || errorMessage === 'The request could not be completed.') {
+      throw new Error(fallback[res.status] ?? 'Hệ thống chưa xử lý được yêu cầu. Vui lòng thử lại sau.');
+    }
     throw new Error(errorMessage);
   }
 
@@ -120,10 +130,10 @@ function toCamelCase(value: unknown): unknown {
     TenDangNhap: 'username', tenDangNhap: 'username', Email: 'email', MatKhau: 'password', MatKhauHienTai: 'currentPassword', MatKhauMoi: 'newPassword', XacNhanMatKhau: 'confirmPassword', VaiTro: 'role',
     MaDocGia: 'readerId', MaSach: 'bookId', MaSachList: 'bookIds', MaChiTietMuonList: 'loanDetailIds', NgayTra: 'returnDate', NgayMuon: 'loanDate',
     MaTheLoai: 'categoryId', maTheLoai: 'categoryId', TieuDe: 'title', TomTat: 'summary', NoiDung: 'content', TrangThai: 'status', tinhTrang: 'status', MaPhong: 'roomId', NgayDat: 'date',
-    KhungGio: 'timeSlot', HoTen: 'fullName', Email: 'email', DiaChi: 'address', NgaySinh: 'birthDate', MaLoaiDocGia: 'readerTypeId',
+    KhungGio: 'timeSlot', HoTen: 'fullName', DiaChi: 'address', NgaySinh: 'birthDate', MaLoaiDocGia: 'readerTypeId',
     TenSach: 'bookTitle', TenTacGia: 'authorName', TacGiaIds: 'authorIds', TacGiaList: 'authors', NhaXuatBan: 'publisher', NamXuatBan: 'publishedYear', TriGia: 'replacementCost',
     MaCN: 'branchId', MaBanSao: 'copyId', MaPhieuMuon: 'loanId', MaPhieuTra: 'returnId', SoTienThu: 'fineAmount', SoTien: 'paymentAmount',
-    MaTaiKhoan: 'accountId', MaTacGia: 'authorId', MaChiTietMuon: 'loanDetailId', MaChiTietTra: 'returnDetailId', MaPhieuThu: 'receiptId', MaThamSo: 'parameterId',
+    MaTaiKhoan: 'accountId', MaTacGia: 'authorId', MaChiTietMuon: 'detailId', NgayGiaHan: 'renewalDate', MaChiTietTra: 'returnDetailId', MaPhieuThu: 'receiptId', MaThamSo: 'parameterId',
     TenTheLoai: 'categoryName', SoLuotMuon: 'loanCount', TongSoLuotMuon: 'totalLoanCount', TongSach: 'totalBooks', SachCoSan: 'availableBooks', SachDangMuon: 'loanedBooks',
     MaNhatKy: 'logId', ThoiGian: 'occurredAt', HanhDong: 'action', BangTacDong: 'affectedTable', TenLoaiDocGia: 'readerTypeName', SoLuongSach: 'bookCount',
     TongNo: 'totalDebt', SoSachDangMuon: 'activeLoanCount', SoSachQuaHan: 'overdueLoanCount', HanTra: 'dueDate', TienPhat: 'fine', DaTra: 'returned', SoLanGiaHan: 'renewalCount',
@@ -139,13 +149,15 @@ function toCamelCase(value: unknown): unknown {
     MaPhieuDieuChinh: 'adjustmentId', LoaiChungTu: 'documentType', MaChungTuGoc: 'originalDocumentId', SoTienDieuChinh: 'adjustmentAmount', SoLuongThem: 'extraQuantity', HanApDung: 'validUntil', MaDanhGia: 'reviewId', NgayDanhGia: 'reviewedAt',
     MaTNS: 'resourceId', DuongDanFile: 'filePath', DinhDangFile: 'fileFormat', SoLuotMuonDongThoi: 'concurrentLoanLimit', ThoiHanDRM_Ngay: 'drmDurationDays',
     LyDo: 'reason', QuyetDinh: 'decision', BatBuoc: 'required', MaNganh: 'majorId', NgonNgu: 'language', NguonTaiLieu: 'source', ChuDe: 'subject',
-    NoiBat: 'featured', MaKeSach: 'shelfId', MaKe: 'shelfId', AnhBia: 'coverImage', MoTa: 'description',
+    NoiBat: 'featured', MaKeSach: 'bookShelfId', MaKe: 'shelfId', AnhBia: 'coverImage', MoTa: 'description',
+    TenNganh: 'majorName', SoLuongBanSao: 'copyCount',
     TuoiToiThieu: 'tuoiToiThieu', TuoiToiDa: 'tuoiToiDa', ThoiHanThe: 'thoiHanThe', KhoangCachNamXuatBan: 'khoangCachNamXuatBan',
     SoSachMuonToiDa: 'soSachMuonToiDa', SoNgayMuonToiDa: 'soNgayMuonToiDa',
     SoBanSaoSanSang: 'availableCopyCount', TongSoBanSao: 'totalCopyCount',
     Khoa: 'faculty', BacDaoTao: 'degreeLevel', MauSac: 'color', Icon: 'icon', ChuongTrinh: 'curriculum', MoTaNgan: 'shortDescription',
     tieuDe: 'title', NgayDang: 'publishedAt', ngayDang: 'publishedAt', ChuyenMuc: 'category', chuyenMuc: 'category', HinhAnh: 'imageUrl', hinhAnh: 'imageUrl', DuongDan: 'url', duongDan: 'url', tomTat: 'summary',
     TenTaiLieu: 'itemName', TacGia: 'author', NguoiGui: 'sender', NgayGui: 'submittedAt', MaYeuCau: 'requestId', TrangThaiDon: 'orderState',
+    MaQuyen: 'permissionId', SoSao: 'rating', SoLuong: 'quantity', TinhTrang: 'copyStatus', MucDich: 'purpose',
     MaVaiTro: 'roleId', MaCauHinh: 'configurationId', NhomChucNang: 'featureGroup', ChiNhanhCu: 'previousBranch', ChiNhanhMoi: 'newBranch',
     MaMon: 'courseId', TenMon: 'courseName', HocKy: 'semester', SoTaiLieu: 'resourceCount', TaiLieu: 'resources', KenhGui: 'deliveryChannel', LoaiTB: 'notificationType',
     MaLichSu: 'recordId',
@@ -173,7 +185,14 @@ function toLegacyCase<T>(value: T): T {
     loanId: 'MaPhieuMuon', returnId: 'MaPhieuTra', fineAmount: 'SoTienThu',
     title: 'TieuDe', summary: 'TomTat', content: 'NoiDung', roomId: 'MaPhong', date: 'NgayDat', timeSlot: 'KhungGio',
     query: 'q', month: 'thang', year: 'nam', permission: 'MaQuyen', decision: 'QuyetDinh', required: 'BatBuoc',
-    shelfId: 'MaKeSach',
+    // API v1 also returns these aliases for accounts, audit entries and catalog rows.
+    cardStatus: 'TrangThai', tenDangNhap: 'TenDangNhap', tenSach: 'TenSach', tenTacGia: 'TenTacGia',
+    publisher: 'NhaXuatBan', publishedYear: 'NamXuatBan', replacementCost: 'TriGia', ngayNhap: 'NgayNhap',
+    majorId: 'MaNganh', majorName: 'TenNganh', language: 'NgonNgu', source: 'NguonTaiLieu',
+    genre: 'ChuDe', featured: 'NoiBat', bookShelfId: 'MaKeSach', shelfId: 'MaKe', shelfPosition: 'ViTri',
+    copyCount: 'SoLuongBanSao', copyStatus: 'TinhTrang', currentHolder: 'NguoiDangMuon', currentDueDate: 'HanTraHienTai',
+    faculty: 'Khoa', degreeLevel: 'BacDaoTao', color: 'MauSac', totalFine: 'TongTienPhat',
+    cardId: 'MaThe', newCardId: 'MaTheMoi', inventoryId: 'MaBBKK', incidentValue: 'TriGiaTaiLieu',
     authors: 'TacGiaList', authorIds: 'TacGiaIds', description: 'MoTa', branchId: 'MaCN',
     copyId: 'MaBanSao', birthDate: 'NgaySinh', address: 'DiaChi',
     email: 'Email',
@@ -182,6 +201,7 @@ function toLegacyCase<T>(value: T): T {
     readerTypeName: 'TenLoaiDocGia', totalDebt: 'TongNo', activeLoanCount: 'SoSachDangMuon', overdueLoanCount: 'SoSachQuaHan',
     categoryName: 'TenTheLoai', bookCount: 'SoLuongSach', authorId: 'MaTacGia', createdAt: 'NgayTao', cardCreatedAt: 'NgayLapThe', cardExpiresAt: 'NgayHetHan',
     availableCopyCount: 'SoBanSaoSanSang', totalCopyCount: 'TongSoBanSao',
+    soLuotMuon: 'SoLuotMuon', loanCount: 'SoLuotMuon', purpose: 'MucDich',
     dueDate: 'HanTra', fine: 'TienPhat', returned: 'DaTra', renewalCount: 'SoLanGiaHan', readerName: 'HoTenDocGia',
     detail: 'ChiTiet', detailId: 'MaChiTietMuon', returnDetailId: 'MaChiTietTra', lateDays: 'SoNgayTraTre', receiptId: 'MaPhieuThu', collectedAt: 'NgayThu',
     debtBeforeCollection: 'TongNoTruocThu', remainingDebt: 'ConLai', parameterId: 'MaThamSo', logId: 'MaNhatKy', occurredAt: 'ThoiGian', action: 'HanhDong',

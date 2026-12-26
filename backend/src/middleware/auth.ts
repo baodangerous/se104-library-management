@@ -3,6 +3,25 @@ import jwt from "jsonwebtoken";
 import type { AuthUser, UserRole } from "@se104/library-shared/types/library";
 import { postgres } from "../database/postgres";
 
+import { todayIsoDate } from "@se104/library-shared/lib/businessRules";
+
+export async function loadCardStatus(user: AuthUser) {
+  if (user.VaiTro !== "READER") return;
+  user.hasActiveCard = Boolean(user.MaDocGia && await postgres.one(
+    `SELECT 1 FROM docgia d WHERE d.madocgia = $1 AND d.ngayhethan >= $2
+       AND (NOT EXISTS (SELECT 1 FROM thethuvien WHERE madocgia = d.madocgia)
+         OR EXISTS (SELECT 1 FROM thethuvien WHERE madocgia = d.madocgia AND trangthai = 'Đang dùng' AND ngayhethan >= $2))`,
+    [user.MaDocGia, todayIsoDate()]));
+}
+
+export function requireActiveCard(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  if (req.user?.VaiTro === "READER" && !req.user.hasActiveCard) {
+    res.status(403).json({ code: "CARD_REQUIRED", message: "Bạn cần thẻ độc giả còn hiệu lực để sử dụng dịch vụ này." });
+    return;
+  }
+  next();
+}
+
 function resolveJwtSecret(): string {
   const secret = process.env.JWT_SECRET?.trim();
   if (!secret || secret.length < 32) {
@@ -91,6 +110,7 @@ export async function requireAuth(
         .json({ error: "Tài khoản hiện đang bị khóa. Liên hệ Quản trị viên." });
       return;
     }
+    await loadCardStatus(user);
     req.user = user;
     next();
   } catch (error) {
@@ -102,6 +122,10 @@ export async function hasPermission(
   role: UserRole,
   maQuyen: string,
 ): Promise<boolean> {
+  // Admin inherits every defined permission, including newly added ones.
+  if (role === "ADMIN") {
+    return Boolean(await postgres.one("SELECT 1 FROM quyen WHERE maquyen = $1", [maQuyen]));
+  }
   const row = await postgres.one(
     "SELECT 1 FROM vaitroquyen WHERE mavaitro = $1 AND maquyen = $2",
     [role, maQuyen],
@@ -159,7 +183,7 @@ export function requirePermission(...permissions: string[]) {
         }
       }
       res.status(403).json({
-        error: `Bạn không có quyền thực hiện thao tác này (${permissions.join(" / ")}).`,
+        code: "PERMISSION_DENIED", message: "Tài khoản chưa được cấp quyền thực hiện thao tác này. Vui lòng liên hệ quản trị viên.",
       });
     } catch (error) {
       next(error);

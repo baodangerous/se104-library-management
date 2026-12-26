@@ -102,7 +102,7 @@ export function buildReaderColumns(
             <Button
               variant="ghost"
               size="icon"
-              title="Gia hạn thẻ độc giả"
+              title="Gửi yêu cầu gia hạn thẻ"
               aria-label={`Gia hạn thẻ ${row.original.HoTen}`}
               onClick={() => onRenew(row.original)}
             >

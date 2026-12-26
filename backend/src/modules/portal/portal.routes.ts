@@ -1,4 +1,5 @@
-import { createAsyncRouter } from "../../database/postgres";
+import { lockTitles, syncReservations } from "../../shared/reservation-queue";
+import { createAsyncRouter, withPostgresTransaction } from "../../database/postgres";
 import {
   computeCategoryReportPercentages,
   diffDaysIso,
@@ -6,7 +7,7 @@ import {
   todayIsoDate,
 } from "@se104/library-shared/lib/businessRules";
 import { validateLoanRenewal } from "@se104/library-shared/services/rules/circulationRules";
-import { requireAuth, requireRole, type AuthenticatedRequest } from "../../middleware/auth";
+import { requireActiveCard, requireAuth, requireRole, type AuthenticatedRequest } from "../../middleware/auth";
 import { db, writeAuditLog } from "../../database/legacy-db";
 
 export const portalRouter = createAsyncRouter();
@@ -108,9 +109,14 @@ portalRouter.get(
   },
 );
 
-portalRouter.post("/public/datphong", async (req, res) => {
+portalRouter.post("/public/datphong", requireAuth, requireActiveCard, async (req: AuthenticatedRequest, res) => {
+  if (req.user!.VaiTro === "READER") {
+    req.body = { ...req.body, MaSoSV: req.user!.MaDocGia, NguoiDat: req.user!.HoTen, Email: req.user!.TenDangNhap };
+  }
   const { MaPhong, NguoiDat, MaSoSV, Email, NgayDat, KhungGio, MucDich } =
     req.body ?? {};
+  if (typeof KhungGio !== "string" || !KhungGio.trim())
+    return res.status(400).json({ code: "TIME_REQUIRED", message: "Vui lòng chọn khung giờ đặt phòng." });
   if (!isValidIsoDate(NgayDat))
     return res.status(400).json({ error: "Ngày đặt phòng không hợp lệ." });
   if (diffDaysIso(NgayDat, todayIsoDate()) < 0) {
@@ -154,7 +160,7 @@ portalRouter.post("/public/datphong", async (req, res) => {
   const maDatPhong = await tx.immediate();
   if (!maDatPhong) {
     return res.status(409).json({
-      error: `${room.TenPhong} đã có nhóm đặt trong khung giờ ${KhungGio} ngày ${NgayDat}.`,
+      code: "SLOT_TAKEN", message: `${room.TenPhong} đã có nhóm đặt trong khung giờ ${KhungGio} ngày ${NgayDat}.`,
     });
   }
   res.status(201).json({
@@ -328,6 +334,7 @@ portalRouter.patch(
 );
 
 portalRouter.get("/dattruoc", requireAuth, async (req: AuthenticatedRequest, res) => {
+  if (req.user!.VaiTro === "READER" && !req.user!.MaDocGia) return res.status(403).json({ code: "CARD_REQUIRED", message: "Bạn chưa có thẻ độc giả." });
   const rows = await db
     .prepare(
       `SELECT dt.*, s.TenSach, dg.HoTen as HoTenDocGia
@@ -346,6 +353,7 @@ portalRouter.get("/dattruoc", requireAuth, async (req: AuthenticatedRequest, res
 portalRouter.post(
   "/dattruoc",
   requireAuth,
+  requireActiveCard,
   async (req: AuthenticatedRequest, res) => {
     const maSach = String(req.body?.MaSach || "");
     const maDocGia =
@@ -362,43 +370,33 @@ portalRouter.post(
       .get(maDocGia) as { MaDocGia: string; HoTen: string } | undefined;
     if (!reader)
       return res.status(404).json({ error: "Không tìm thấy thẻ độc giả." });
-    const dup = await db
-      .prepare(
-        `SELECT 1 FROM DATTRUOC WHERE MaSach = ? AND MaDocGia = ? AND TrangThai IN ('Đang chờ', 'Đã giữ chỗ')`,
-      )
-      .get(maSach, maDocGia);
-    if (dup)
-      return res.status(409).json({
-        error: "Bạn đã có yêu cầu đặt trước đang hoạt động cho đầu sách này.",
+    const result = await withPostgresTransaction(async tx => {
+      // nextCode reads the current maximum across all titles.
+      await tx.query("SELECT pg_advisory_xact_lock(hashtext('reservation-id'))");
+      await lockTitles([maSach]);
+      const duplicate = await tx.one(
+        `SELECT 1 FROM dattruoc WHERE masach = $1 AND madocgia = $2 AND trangthai IN ('Đang chờ','Đã giữ chỗ')`,
+        [maSach, maDocGia]);
+      if (duplicate) return null;
+      const maDatTruoc = await nextCode("DATTRUOC", "MaDatTruoc", "DT");
+      const ngayDat = todayIsoDate();
+      await tx.execute(
+        `INSERT INTO dattruoc (madattruoc,masach,madocgia,ngaydat,trangthai) VALUES ($1,$2,$3,$4,'Đang chờ')`,
+        [maDatTruoc, maSach, maDocGia, ngayDat]);
+      const { held } = await syncReservations(maSach, maDatTruoc);
+      const trangThai = held.some(row => row.MaDatTruoc === maDatTruoc) ? "Đã giữ chỗ" : "Đang chờ";
+      await writeAuditLog({
+        MaTaiKhoan: req.user!.MaTaiKhoan,
+        TenDangNhap: req.user!.TenDangNhap,
+        VaiTro: req.user!.VaiTro,
+        HanhDong: "DAT_TRUOC", BangTacDong: "DATTRUOC",
+        ChiTiet: `${reader.HoTen} (${maDocGia}) đặt trước sách ${maSach} (${trangThai}).`,
       });
-    const isBorrowed = await db
-      .prepare(
-        `SELECT 1 FROM CHITIETPHIEUMUON ct LEFT JOIN CHITIETPHIEUTRA tr ON tr.MaChiTietMuon = ct.MaChiTietMuon WHERE ct.MaSach = ? AND tr.MaChiTietTra IS NULL`,
-      )
-      .get(maSach);
-    const trangThai = isBorrowed ? "Đang chờ" : "Đã giữ chỗ";
-    const maDatTruoc = await nextCode("DATTRUOC", "MaDatTruoc", "DT");
-    const ngayDat = todayIsoDate();
-    await db.prepare(
-      `INSERT INTO DATTRUOC (MaDatTruoc, MaSach, MaDocGia, NgayDat, TrangThai) VALUES (?, ?, ?, ?, ?)`,
-    ).run(maDatTruoc, maSach, maDocGia, ngayDat, trangThai);
-    await writeAuditLog({
-      MaTaiKhoan: req.user?.MaTaiKhoan ?? null,
-      TenDangNhap: req.user?.TenDangNhap ?? "system",
-      VaiTro: req.user?.VaiTro ?? "READER",
-      HanhDong: "DAT_TRUOC",
-      BangTacDong: "DATTRUOC",
-      ChiTiet: `${reader.HoTen} (${maDocGia}) đặt trước sách ${maSach} (${trangThai}).`,
+      return { MaDatTruoc: maDatTruoc, MaSach: maSach, TenSach: book.TenSach, MaDocGia: maDocGia,
+        HoTenDocGia: reader.HoTen, NgayDat: ngayDat, TrangThai: trangThai };
     });
-    res.status(201).json({
-      MaDatTruoc: maDatTruoc,
-      MaSach: maSach,
-      TenSach: book.TenSach,
-      MaDocGia: maDocGia,
-      HoTenDocGia: reader.HoTen,
-      NgayDat: ngayDat,
-      TrangThai: trangThai,
-    });
+    if (!result) return res.status(409).json({ code: "ALREADY_RESERVED", message: "Bạn đã đặt trước sách này. Xem yêu cầu trong Thẻ & Lịch sử mượn." });
+    res.status(201).json(result);
   },
 );
 
@@ -407,29 +405,26 @@ portalRouter.patch(
   requireAuth,
   requireRole("ADMIN", "LIBRARIAN", "READER"),
   async (req: AuthenticatedRequest, res) => {
-    const reservation = await db
-      .prepare("SELECT MaDocGia, TrangThai FROM DATTRUOC WHERE MaDatTruoc = ?")
-      .get(req.params.id) as { MaDocGia: string; TrangThai: string } | undefined;
+    const reservation = await db.prepare("SELECT MaDocGia, MaSach FROM DATTRUOC WHERE MaDatTruoc = ?")
+      .get(req.params.id) as { MaDocGia: string; MaSach: string } | undefined;
     if (!reservation) return res.status(404).json({ error: "Không tìm thấy phiếu đặt trước." });
     if (req.user!.VaiTro === "READER" && reservation.MaDocGia !== req.user!.MaDocGia) {
-      return res.status(403).json({ error: "Bạn chỉ có thể hủy phiếu đặt trước của mình." });
+      return res.status(403).json({ code: "NOT_OWNER", message: "Bạn chỉ có thể hủy phiếu đặt trước của mình." });
     }
-    if (!["Đang chờ", "Đã giữ chỗ"].includes(reservation.TrangThai)) {
-      return res.status(400).json({ error: "Phiếu đặt trước này đã được xử lý." });
-    }
-    const info = await db
-      .prepare(`UPDATE DATTRUOC SET TrangThai = 'Đã hủy' WHERE MaDatTruoc = ?`)
-      .run(req.params.id);
-    if (info.changes === 0)
-      return res.status(404).json({ error: "Không tìm thấy phiếu đặt trước." });
-    await writeAuditLog({
-      MaTaiKhoan: req.user?.MaTaiKhoan ?? null,
-      TenDangNhap: req.user?.TenDangNhap ?? "system",
-      VaiTro: req.user?.VaiTro ?? "READER",
-      HanhDong: "HUY_DAT_TRUOC",
-      BangTacDong: "DATTRUOC",
-      ChiTiet: `Hủy đặt trước ${req.params.id}.`,
+    const cancelled = await withPostgresTransaction(async tx => {
+      await lockTitles([reservation.MaSach]);
+      const row = await tx.one(
+        `UPDATE dattruoc SET trangthai = 'Đã hủy' WHERE madattruoc = $1 AND trangthai IN ('Đang chờ','Đã giữ chỗ') RETURNING madattruoc`,
+        [req.params.id]);
+      if (!row) return false;
+      await syncReservations(reservation.MaSach);
+      await writeAuditLog({
+        MaTaiKhoan: req.user!.MaTaiKhoan, TenDangNhap: req.user!.TenDangNhap, VaiTro: req.user!.VaiTro,
+        HanhDong: "HUY_DAT_TRUOC", BangTacDong: "DATTRUOC", ChiTiet: `Hủy đặt trước ${req.params.id}.`,
+      });
+      return true;
     });
+    if (!cancelled) return res.status(409).json({ code: "ALREADY_HANDLED", message: "Phiếu đặt trước đã được xử lý." });
     res.json({ success: true });
   },
 );
@@ -437,12 +432,13 @@ portalRouter.patch(
 portalRouter.post(
   "/phieumuon/renew",
   requireAuth,
+  requireActiveCard,
   async (req: AuthenticatedRequest, res) => {
     const maChiTietMuon = Number(req.body?.MaChiTietMuon);
-    const ngayGiaHan =
-      typeof req.body?.NgayGiaHan === "string"
-        ? req.body.NgayGiaHan
-        : todayIsoDate();
+    if (!Number.isSafeInteger(maChiTietMuon) || maChiTietMuon < 1 || maChiTietMuon > 2147483647) {
+      return res.status(400).json({ code: "INVALID_LOAN_DETAIL", message: "Mã chi tiết mượn không hợp lệ." });
+    }
+    const ngayGiaHan = todayIsoDate();
     const row = await db
       .prepare(
         `SELECT ct.MaChiTietMuon, ct.MaSach, ct.HanTra, COALESCE(ct.SoLanGiaHan, 0) as SoLanGiaHan,
@@ -485,11 +481,14 @@ portalRouter.post(
       soNgayMuonToiDa: thamSo.SoNgayMuonToiDa,
     });
     if (!check.valid || !check.newHanTra)
-      return res.status(400).json({ error: check.error });
+      return res.status(400).json({ code: "RENEWAL_BLOCKED", message: check.error });
     const soLanMoi = row.SoLanGiaHan + 1;
-    await db.prepare(
-      "UPDATE CHITIETPHIEUMUON SET HanTra = ?, SoLanGiaHan = ? WHERE MaChiTietMuon = ?",
-    ).run(check.newHanTra, soLanMoi, maChiTietMuon);
+    const update = await db.prepare(
+      `UPDATE CHITIETPHIEUMUON SET HanTra = ?, SoLanGiaHan = ?
+       WHERE MaChiTietMuon = ? AND COALESCE(SoLanGiaHan, 0) = ?
+       AND NOT EXISTS (SELECT 1 FROM CHITIETPHIEUTRA WHERE MaChiTietMuon = ?)`,
+    ).run(check.newHanTra, soLanMoi, maChiTietMuon, row.SoLanGiaHan, maChiTietMuon);
+    if (!update.changes) return res.status(409).json({ code: "LOAN_CHANGED", message: "Phiếu mượn đã thay đổi. Vui lòng tải lại." });
     res.json({
       MaChiTietMuon: maChiTietMuon,
       HanTraMoi: check.newHanTra,

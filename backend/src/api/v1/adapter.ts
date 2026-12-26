@@ -149,6 +149,8 @@ function translateMessage(message: string): string {
   if (readerAge) return `Reader age on the card issue date (${readerAge[1]}) must be between ${readerAge[2]} and ${readerAge[3]} under library rules.`;
   if (message === "Ngày sinh không hợp lệ (định dạng YYYY-MM-DD).") return "The birth date is invalid (expected YYYY-MM-DD).";
   if (message === "Ngày lập thẻ không hợp lệ (định dạng YYYY-MM-DD).") return "The card issue date is invalid (expected YYYY-MM-DD).";
+  if (/\b(sqlstate|column |relation |constraint |invalid input syntax|syntax error|duplicate key|postgres|function .*does not exist|violates |undefined table|insert into|select .* from)\b/i.test(message))
+    return "The request could not be completed.";
   if (/[\u00C0-\u024F\u1E00-\u1EFF]/.test(message))
     return "The request could not be completed.";
   return message;
@@ -247,7 +249,11 @@ const fieldAliases: Record<string, string> = {
   readerName: "HoTenDocGia",
   totalFine: "TongTienPhat",
   detail: "ChiTiet",
+  loanDetailId: "MaChiTietMuon",
   detailId: "MaChiTietMuon",
+  renewalDate: "NgayGiaHan",
+  purpose: "MucDich",
+  roleId: "MaVaiTro",
   returnDetailId: "MaChiTietTra",
   lateDays: "SoNgayTraTre",
   receiptId: "MaPhieuThu",
@@ -539,6 +545,7 @@ function legacyPath(path: string): string {
     .replace(/:inventoryId/g, ":maBBKK")
     .replace(/:exceptionId/g, ":maNgoaiLe")
     .replace(/:loanDetailId/g, ":maChiTietMuon");
+  if (/^\/public\/books\/[^/]+\/export\/?$/.test(path)) return path;
   const aliases: Array<[RegExp, string]> = [
     [/^\/public\/books(?=\/|$)/, "/public/sach"],
     [/^\/public\/categories(?=\/|$)/, "/public/theloai"],
@@ -566,10 +573,10 @@ function legacyPath(path: string): string {
     [/^\/books(?=\/|$)/, "/sach"],
     [/^\/categories(?=\/|$)/, "/theloai"],
     [/^\/authors(?=\/|$)/, "/tacgia"],
+    [/^\/readers\/([^/]+)\/active-loans\/?$/, "/docgia/$1/dang-muon"],
     [/^\/readers(?=\/|$)/, "/docgia"],
     [/^\/reader-types(?=\/|$)/, "/loaidocgia"],
     [/^\/loans(?=\/|$)/, "/phieumuon"],
-    [/^\/readers\/([^/]+)\/active-loans$/, "/docgia/$1/dang-muon"],
     [/^\/readers\/([^/]+)\/loan-history$/, "/docgia/$1/lich-su-muon"],
     [/^\/system\/backup$/, "/hethong/backup"],
     [/^\/system\/restore$/, "/hethong/restore"],
@@ -600,7 +607,6 @@ function legacyPath(path: string): string {
     /\/ops\/(.*)/,
     (_match, rest: string) => `/ops/${rest.replace(/_/g, "-")}`,
   );
-  result = result.replace(/\/dang-muon$/, "/active-loans");
   return result;
 }
 
@@ -658,6 +664,10 @@ routeAdapter.use((req: Request, res: Response, next) => {
   req.body = pathname.startsWith("/chatbot/")
     ? req.body
     : fromEnglishBody(req.body);
+  if (/^\/news(?:\/[^/]+)?$/.test(pathname) && req.body) {
+    const { TieuDe, TomTat, NgayDang, HinhAnh, DuongDan, ChuyenMuc } = req.body;
+    req.body = { tieuDe: TieuDe, tomTat: TomTat, ngayDang: NgayDang, hinhAnh: HinhAnh, duongDan: DuongDan, chuyenMuc: ChuyenMuc };
+  }
   if (pathname === "/auth/login")
     req.body = {
       Email: originalBody?.email,

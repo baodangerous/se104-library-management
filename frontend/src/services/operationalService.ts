@@ -26,7 +26,34 @@
 } from '../types/library';
 import { apiRequest } from './apiClient';
 
+export interface CardState {
+  currentCard?: string | null;
+  cardAction?: 'RENEW' | 'LOST';
+  denialNote?: string;
+}
+
+export interface CardQueueItem {
+  queueId: number;
+  readerCode: string;
+  physicalCard: string;
+  currentExpiry: string;
+  applicantName: string;
+  sentTime: string;
+  cardAction: 'RENEW' | 'LOST';
+}
+
 export const operationalService = {
+  cardState(): Promise<CardState> {
+    return apiRequest('/ops/card-requests');
+  },
+  cardQueue(): Promise<CardQueueItem[]> {
+    return apiRequest('/ops/card-requests');
+  },
+  decideCard(queueId: number, approveCard: boolean, denialNote?: string) {
+    return apiRequest('/ops/card-requests/' + queueId + '/decision', {
+      method: 'POST', body: JSON.stringify({ approveCard, denialNote }),
+    });
+  },
   // Branches & Shelves
   getBranches(): Promise<{ branches: ChiNhanh[]; shelves: KeSach[] }> {
     return apiRequest('/ops/branches');
@@ -81,7 +108,7 @@ export const operationalService = {
   listCards(maDocGia: string): Promise<TheThuVien[]> {
     return apiRequest(`/ops/cards/${encodeURIComponent(maDocGia)}`);
   },
-  renewCard(maDocGia: string): Promise<{ MaDocGia: string; NgayHetHan: string }> {
+  renewCard(maDocGia: string): Promise<{ success: boolean }> {
     return apiRequest(`/ops/cards/${encodeURIComponent(maDocGia)}/renew`, { method: 'POST' });
   },
   lockCard(maDocGia: string, LyDoKhoa: string): Promise<{ ok: boolean }> {
@@ -90,8 +117,8 @@ export const operationalService = {
       body: JSON.stringify({ LyDoKhoa }),
     });
   },
-  reportLostCard(maDocGia: string): Promise<{ MaTheMoi: string; NgayHetHan: string }> {
-    return apiRequest(`/ops/cards/${encodeURIComponent(maDocGia)}/report-lost`, { method: 'POST' });
+  reportLostCard(maDocGia: string, physicalCard: string): Promise<{ success: boolean }> {
+    return apiRequest(`/ops/cards/${encodeURIComponent(maDocGia)}/report-lost`, { method: 'POST', body: JSON.stringify({ physicalCard }) });
   },
 
   // Permissions & Branch Scope
@@ -347,11 +374,14 @@ export const operationalService = {
   > {
     return apiRequest('/public/courses');
   },
-  exportCitation(
+  async exportCitation(
     maSach: string,
     format: 'bibtex' | 'ieee' | 'apa' | 'marc21' | 'dublincore'
   ): Promise<{ format: string; content: string }> {
-    return apiRequest(`/public/books/${encodeURIComponent(maSach)}/export?format=${format}`);
+    const result = await apiRequest<{ format: string; NoiDung: string }>(
+      `/public/books/${encodeURIComponent(maSach)}/export?format=${format}`
+    );
+    return { format: result.format, content: result.NoiDung };
   },
   openDigitalResource(maSach: string): Promise<{
     MaTNS: string;

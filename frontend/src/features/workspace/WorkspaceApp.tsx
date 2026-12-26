@@ -24,34 +24,74 @@ import { DashboardPage } from './dashboard/DashboardPage';
 import { FinesPage } from './fines/FinesPage';
 import { InventoryDisposalPage } from './inventory/InventoryDisposalPage';
 import { AppShell } from './layout/AppShell';
+import { parseHashRoute, setHashRoute } from '../../lib/hashRouter';
 import { NAV_ITEMS, type NavPageId } from './layout/navConfig';
 import { LoansPage } from './loans/LoansPage';
 import { ReaderCatalogView } from './reader-portal/ReaderCatalogView';
+import { authService } from '../../services/authService';
+import { ReaderCardApplication } from './reader-portal/ReaderCardApplication';
 import { ReaderPortalPage } from './reader-portal/ReaderPortalPage';
 import { ReadersPage } from './readers/ReadersPage';
+import { ReaderRegistrationsPage } from './readers/ReaderRegistrationsPage';
 import { RegulationsPage } from './regulations/RegulationsPage';
 import { ReportsPage } from './reports/ReportsPage';
 import { ReturnsPage } from './returns/ReturnsPage';
 import { TransfersPage } from './transfers/TransfersPage';
 
-function getDefaultPageForRole(role: AuthUser['VaiTro']): NavPageId {
+function getWorkspacePage(role: AuthUser['VaiTro']): NavPageId {
+  const route = parseHashRoute(window.location.hash);
+  if (route.area === 'workspace' && NAV_ITEMS.some(i => i.id === route.page && i.roles.includes(role))) {
+    return route.page;
+  }
   return role === 'READER' ? 'reader-portal' : 'dashboard';
 }
 
 interface WorkspaceAppProps {
+  onCardIssued: (id: string, active: boolean) => void;
   user: AuthUser;
   onBackToPortal: () => void;
   onLogout: () => void;
 }
 
 export function WorkspaceApp({
+  onCardIssued,
   user,
   onBackToPortal,
   onLogout,
 }: WorkspaceAppProps) {
   const [activePage, setActivePage] = React.useState<NavPageId>(() =>
-    getDefaultPageForRole(user.VaiTro)
+    getWorkspacePage(user.VaiTro)
   );
+  const [pendingCards, setPendingCards] = React.useState(0);
+  const reviewingCards = activePage === 'reader-registrations';
+  React.useEffect(() => {
+    if (user.VaiTro === 'READER' || reviewingCards) return;
+    let active = true;
+    let loading = false;
+    async function refreshCount() {
+      if (document.hidden || loading) return;
+      loading = true;
+      try {
+        const count = await authService.pendingCardCount();
+        if (active) setPendingCards(count);
+      } catch {
+        // Keep the last known count until the next refresh.
+      } finally {
+        loading = false;
+      }
+    }
+    void refreshCount();
+    const timer = window.setInterval(refreshCount, 30000);
+    document.addEventListener('visibilitychange', refreshCount);
+    window.addEventListener('focus', refreshCount);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshCount);
+      window.removeEventListener('focus', refreshCount);
+    };
+  }, [user.VaiTro, reviewingCards]);
+
   const [inspectedBook, setInspectedBook] = React.useState<Sach | null>(null);
   const [mapFocusBookId, setMapFocusBookId] = React.useState<string | null>(null);
   const [portalBooks, setPortalBooks] = React.useState<Sach[]>([]);
@@ -63,7 +103,10 @@ export function WorkspaceApp({
   }, [user.VaiTro, portalBooks.length]);
 
   React.useEffect(() => {
-    setActivePage(getDefaultPageForRole(user.VaiTro));
+    const syncPage = () => setActivePage(getWorkspacePage(user.VaiTro));
+    syncPage();
+    window.addEventListener('hashchange', syncPage);
+    return () => window.removeEventListener('hashchange', syncPage);
   }, [user.MaTaiKhoan, user.VaiTro]);
 
   function handleNavigate(target: NavPageId) {
@@ -73,12 +116,13 @@ export function WorkspaceApp({
       return;
     }
     setActivePage(target);
+    setHashRoute('staff/' + target);
   }
 
   function handleOpenBookInMap(book: Sach) {
     setInspectedBook(null);
     setMapFocusBookId(book.MaSach);
-    setActivePage('knowledge-map');
+    handleNavigate('knowledge-map');
   }
 
   function handleChatAction(action: ChatAction) {
@@ -92,11 +136,11 @@ export function WorkspaceApp({
       }
     }
     if (action.targetTab === 'knowledge-map') {
-      setActivePage('knowledge-map');
+      handleNavigate('knowledge-map');
       return;
     }
     if (action.targetTab === 'catalog') {
-      setActivePage('books');
+      handleNavigate('books');
       return;
     }
     onBackToPortal();
@@ -104,9 +148,13 @@ export function WorkspaceApp({
 
   function renderPage() {
     const navMeta = NAV_ITEMS.find((i) => i.id === activePage);
+    if (user.VaiTro === 'READER' && !user.MaDocGia &&
+      (activePage === 'reader-portal' || !navMeta?.roles.includes(user.VaiTro))) {
+      return <ReaderCardApplication onCardIssued={onCardIssued} />;
+    }
     if (!navMeta || !navMeta.roles.includes(user.VaiTro)) {
       return user.VaiTro === 'READER' ? (
-        <ReaderPortalPage
+        <ReaderPortalPage onCardStatus={onCardIssued} canRenew={user.hasActiveCard}
           books={portalBooks}
           onSelectBook={setInspectedBook}
           onNavigate={handleNavigate}
@@ -121,6 +169,8 @@ export function WorkspaceApp({
         return <DashboardPage user={user} onNavigate={handleNavigate} />;
       case 'readers':
         return <ReadersPage />;
+      case 'reader-registrations':
+        return <ReaderRegistrationsPage onCountChange={setPendingCards} />;
       case 'books':
         return user.VaiTro === 'READER' ? (
           <ReaderCatalogView onSelectBook={setInspectedBook} />
@@ -170,7 +220,7 @@ export function WorkspaceApp({
         return <DataImportPage />;
       case 'reader-portal':
         return (
-          <ReaderPortalPage
+          <ReaderPortalPage onCardStatus={onCardIssued} canRenew={user.hasActiveCard}
             books={portalBooks}
             onSelectBook={setInspectedBook}
             onNavigate={handleNavigate}
@@ -183,7 +233,7 @@ export function WorkspaceApp({
           <MajorsCatalogPage
             books={portalBooks}
             onSelectBook={setInspectedBook}
-            onExploreMajorInMap={() => setActivePage('knowledge-map')}
+            onExploreMajorInMap={() => handleNavigate('knowledge-map')}
           />
         );
       case 'reader-about':
@@ -196,6 +246,7 @@ export function WorkspaceApp({
   return (
     <>
       <AppShell
+        pendingCards={user.VaiTro === 'READER' ? 0 : pendingCards}
         user={user}
         activePage={activePage}
         onNavigate={handleNavigate}

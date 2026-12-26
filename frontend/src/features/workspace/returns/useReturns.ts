@@ -40,21 +40,24 @@ export function useReturns() {
     loadBase();
   }, [loadBase]);
 
+  const activeRequest = React.useRef(0);
   const loadActiveForReader = React.useCallback(async (maDocGia: string) => {
-    if (!maDocGia) {
-      setActiveItems([]);
-      setSelectedItemIds([]);
-      return;
-    }
+    const request = ++activeRequest.current;
+    setActiveItems([]);
+    setSelectedItemIds([]);
+    setLoadingActive(Boolean(maDocGia));
+    if (!maDocGia) return;
     try {
-      setLoadingActive(true);
       const items = await circulationService.listReaderActiveLoans(maDocGia);
+      if (request !== activeRequest.current) return;
       setActiveItems(items);
       setSelectedItemIds(items.map((i) => i.MaChiTietMuon));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Không thể tải sách đang mượn');
+      if (request === activeRequest.current) {
+        toast.error(err instanceof Error ? err.message : 'Không thể tải sách đang mượn');
+      }
     } finally {
-      setLoadingActive(false);
+      if (request === activeRequest.current) setLoadingActive(false);
     }
   }, []);
 

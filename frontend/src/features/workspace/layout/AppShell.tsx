@@ -1,5 +1,5 @@
 ﻿import * as React from 'react';
-import { BookOpen, Globe, KeyRound, LogOut, Menu } from 'lucide-react';
+import { Bell, BookOpen, Globe, KeyRound, LogOut, Menu } from 'lucide-react';
 import { Button } from '../../../components/ui/button';
 import type { AuthUser } from '../../../types/library';
 import { ChangePasswordModal } from '../ChangePasswordModal';
@@ -7,6 +7,7 @@ import { NAV_ITEMS, ROLE_LABELS, type NavItem, type NavPageId } from './navConfi
 import { Sidebar } from './Sidebar';
 
 interface AppShellProps {
+  pendingCards: number;
   user: AuthUser;
   activePage: NavPageId;
   onNavigate: (page: NavPageId) => void;
@@ -16,6 +17,7 @@ interface AppShellProps {
 }
 
 export function AppShell({
+  pendingCards,
   user,
   activePage,
   onNavigate,
@@ -78,6 +80,7 @@ export function AppShell({
       </div>
       <aside className="hidden lg:block w-[272px] 2xl:w-[288px] shrink-0 fixed inset-y-0 left-0 z-30 no-print">
         <Sidebar
+          pendingCards={pendingCards}
           user={user}
           activePage={activePage}
           sections={sections}
@@ -95,6 +98,7 @@ export function AppShell({
           />
           <div className="fixed inset-y-0 left-0 w-[270px] z-10">
             <Sidebar
+              pendingCards={pendingCards}
               user={user}
               activePage={activePage}
               sections={sections}
@@ -127,6 +131,15 @@ export function AppShell({
           </div>
 
           <div className="flex items-center gap-2.5 sm:gap-3 shrink-0 text-xs text-slate-600">
+            {pendingCards > 0 && activePage !== 'reader-registrations' && (
+              <button type="button" onClick={() => handleSelect('reader-registrations')}
+                aria-label={`Mở ${pendingCards} hồ sơ thẻ chờ duyệt`}
+                className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2 py-1.5 font-semibold text-amber-900 hover:bg-amber-100">
+                <Bell className="h-4 w-4" />
+                <span className="hidden sm:inline">Thẻ chờ duyệt</span>
+                <span className="rounded-full bg-red-600 px-1.5 text-xs text-white">{pendingCards}</span>
+              </button>
+            )}
             <div className="hidden xl:flex items-center gap-2.5 mr-1 border-r border-slate-200 pr-4">
               <span className="grid h-9 w-9 place-items-center rounded-xl bg-blue-50 text-[#0054A6]"><BookOpen className="h-4 w-4" /></span>
               <span className="min-w-0"><span className="block max-w-40 truncate text-xs font-semibold text-slate-800">{user.HoTen}</span><span className="mt-0.5 block text-[11px] text-slate-500">{ROLE_LABELS[user.VaiTro]}</span></span>

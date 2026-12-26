@@ -1,6 +1,10 @@
 -- Một số đầu sách mẫu để thử chức năng tra cứu và tiếp nhận sách.
 BEGIN;
 
+INSERT INTO theloai (matheloai, tentheloai)
+VALUES ('GT', 'Giáo trình')
+ON CONFLICT (matheloai) DO NOTHING;
+
 INSERT INTO chinhanh (macn, tencn, diachi, sdt)
 VALUES ('CN01', 'Thư viện Trung tâm UIT (Cơ sở chính)', 'Tòa nhà A, Khu phố 6, P. Linh Trung, TP. Thủ Đức', '(028) 3725 2002')
 ON CONFLICT (macn) DO NOTHING;

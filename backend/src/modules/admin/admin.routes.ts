@@ -1,4 +1,4 @@
-import { createAsyncRouter } from "../../database/postgres";
+import { createAsyncRouter, withPostgresTransaction } from "../../database/postgres";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import {
@@ -22,7 +22,8 @@ import {
 } from "../../middleware/auth";
 import { db, generateNextId, writeAuditLog } from "../../database/legacy-db";
 import { getThamSo, getBooksWithStatus, sendZodError } from "../../shared/route-utils";
-import { escapeEmailHtml, isAuthEmailConfigured, sendAuthEmail } from "../../shared/auth-email";
+import { inviteAccount } from "../auth/activation";
+import { createRateLimiter } from "../../middleware/security";
 
 export const router = createAsyncRouter();
 /* ===========================
@@ -52,7 +53,7 @@ router.get(
         `SELECT
           tl.MaTheLoai,
           tl.TenTheLoai,
-          COALESCE(COUNT(m.MaChiTietMuon), 0) AS SoLuotMuon
+          COUNT(m.MaChiTietMuon)::int AS SoLuotMuon
          FROM THELOAI tl
          LEFT JOIN SACH s ON s.MaTheLoai = tl.MaTheLoai
          LEFT JOIN (
@@ -422,7 +423,6 @@ router.get(
 
 const createAccountSchema = z.object({
   TenDangNhap: z.string().trim().min(3, "Tên đăng nhập tối thiểu 3 ký tự."),
-  MatKhau: z.string().min(6, "Mật khẩu tối thiểu 6 ký tự."),
   HoTen: z.string().trim().min(2, "Họ tên tối thiểu 2 ký tự."),
   Email: z.string().trim().email("Email không hợp lệ."),
   VaiTro: z.enum([
@@ -440,9 +440,7 @@ router.post(
   async (req: AuthenticatedRequest, res) => {
     const parsed = createAccountSchema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);
-    if (!isAuthEmailConfigured()) {
-      return res.status(503).json({ error: "Email confirmation is not configured." });
-    }
+
 
     const d = parsed.data;
     const exists = await db
@@ -473,41 +471,37 @@ router.post(
       }
     }
 
-    const hash = bcrypt.hashSync(d.MatKhau, 10);
-    const info = await db
-      .prepare(
-        `INSERT INTO TAIKHOAN (TenDangNhap, MatKhauHash, HoTen, Email, VaiTro, MaDocGia, TrangThai, NgayTao)
-         VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE', ?)`,
-      )
-      .run(d.TenDangNhap, hash, d.HoTen, d.Email.trim().toLowerCase(), d.VaiTro, maDocGia, todayIsoDate());
-
-    await writeAuditLog({
-      MaTaiKhoan: req.user!.MaTaiKhoan,
-      TenDangNhap: req.user!.TenDangNhap,
-      VaiTro: req.user!.VaiTro,
-      HanhDong: "TAO_TAI_KHOAN",
-      BangTacDong: "TAIKHOAN",
-      ChiTiet: `Tạo tài khoản ${d.TenDangNhap} với vai trò ${d.VaiTro}.`,
-    });
-
-    const created = await db
-      .prepare(
-        `SELECT MaTaiKhoan, TenDangNhap, HoTen, Email, VaiTro, MaDocGia, TrangThai, NgayTao
-         FROM TAIKHOAN WHERE MaTaiKhoan = ?`,
-      )
-      .get(info.lastInsertRowid);
-    let emailSent = true;
-    try {
-      await sendAuthEmail(
-        d.Email.trim().toLowerCase(),
-        "Tài khoản Thư viện UIT đã được tạo",
-        `<p>Xin chào ${escapeEmailHtml(d.HoTen)},</p><p>Tài khoản Thư viện UIT của bạn đã được quản trị viên tạo.</p><p>Tên đăng nhập: <strong>${escapeEmailHtml(d.TenDangNhap)}</strong></p><p>Email này không chứa mật khẩu. Nếu bạn không mong đợi tài khoản này, hãy liên hệ thư viện.</p>`,
+    const created = await withPostgresTransaction(async (tx) => {
+      // Non-login sentinel satisfies the existing NOT NULL column. No default password.
+      const account = await tx.one<{ MaTaiKhoan: number }>(
+        `INSERT INTO taikhoan (tendangnhap, matkhauhash, hoten, email, vaitro, madocgia, trangthai, ngaytao)
+         VALUES ($1, '!', $2, $3, $4, $5, 'PENDING', $6)
+         ON CONFLICT (madocgia) WHERE madocgia IS NOT NULL DO NOTHING
+         RETURNING mataikhoan AS "MaTaiKhoan", tendangnhap, hoten, email, vaitro, madocgia, trangthai, ngaytao`,
+        [d.TenDangNhap, d.HoTen, d.Email.toLowerCase(), d.VaiTro, maDocGia, todayIsoDate()],
       );
-    } catch (error) {
-      console.error("Account creation email failed to send.", error);
-      emailSent = false;
-    }
-    res.status(201).json({ ...(created as object), emailSent });
+      if (!account) return null;
+      await writeAuditLog({
+        MaTaiKhoan: req.user!.MaTaiKhoan, TenDangNhap: req.user!.TenDangNhap,
+        VaiTro: req.user!.VaiTro, HanhDong: "TAO_TAI_KHOAN", BangTacDong: "TAIKHOAN",
+        ChiTiet: "Tạo tài khoản chờ kích hoạt " + d.TenDangNhap,
+      });
+      return account;
+    });
+    if (!created) return res.status(409).json({ code: "CARD_LINKED", message: "Thẻ này đã liên kết với tài khoản khác." });
+    const emailSent = await inviteAccount(created.MaTaiKhoan);
+    res.status(201).json({ ...created, emailSent: emailSent === true });
+  },
+);
+
+router.post("/taikhoan/:id/resend-activation", requireAuth, requireRole("ADMIN"),
+  createRateLimiter({ windowMs: 60000, max: 10, message: "Too many invitations." }),
+  async (req: AuthenticatedRequest, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id < 1) return res.sendStatus(400);
+    const sent = await inviteAccount(id);
+    if (sent === null) return res.status(409).json({ error: "Account is not pending activation." });
+    res.json({ emailSent: sent });
   },
 );
 
@@ -536,6 +530,9 @@ router.put(
       return;
     }
 
+    if (existing.TrangThai === "PENDING") {
+      return res.status(409).json({ error: "Pending accounts must be activated by the recipient." });
+    }
     const parsed = updateAccountSchema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);
     const d = parsed.data;
@@ -571,11 +568,19 @@ router.put(
       ? bcrypt.hashSync(d.MatKhauMoi, 10)
       : existing.MatKhauHash;
 
-    await db.prepare(
-      `UPDATE TAIKHOAN
-       SET HoTen = ?, Email = ?, VaiTro = ?, MaDocGia = ?, TrangThai = ?, MatKhauHash = ?
-       WHERE MaTaiKhoan = ?`,
-    ).run(nextHoTen, d.Email !== undefined ? d.Email?.trim().toLowerCase() || null : existing.Email ?? null, nextVaiTro, nextMaDocGia, nextTrangThai, nextHash, id);
+    if (nextMaDocGia && !(await db.prepare("SELECT 1 FROM DOCGIA WHERE MaDocGia = ?").get(nextMaDocGia))) {
+      return res.status(400).json({ code: "INVALID_READER", message: "Thẻ độc giả không tồn tại." });
+    }
+    try {
+      await db.prepare(
+        `UPDATE TAIKHOAN
+         SET HoTen = ?, Email = ?, VaiTro = ?, MaDocGia = ?, TrangThai = ?, MatKhauHash = ?
+         WHERE MaTaiKhoan = ?`,
+      ).run(nextHoTen, d.Email !== undefined ? d.Email?.trim().toLowerCase() || null : existing.Email ?? null, nextVaiTro, nextMaDocGia, nextTrangThai, nextHash, id);
+    } catch (error) {
+      if ((error as { constraint?: string }).constraint !== "uq_taikhoan_reader") throw error;
+      return res.status(409).json({ code: "CARD_LINKED", message: "Thẻ này đã liên kết với tài khoản khác." });
+    }
 
     await writeAuditLog({
       MaTaiKhoan: req.user!.MaTaiKhoan,

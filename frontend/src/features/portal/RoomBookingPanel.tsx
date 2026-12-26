@@ -10,10 +10,13 @@ import { todayIsoDate } from '../../services/rules/dateUtils';
 import { serviceRequestService } from '../../services/serviceRequestService';
 import type { AuthUser } from '../../types/library';
 import type { LichDatPhong, PhongHop } from '../../types/portal';
+import { SEED_CAUHINHCONG } from '@se104/library-shared/database/seedPortalData';
 import { RoomBookingList } from './RoomBookingList';
 
 export function RoomBookingPanel({ user }: { user: AuthUser | null }) {
-  const ROOM_TIME_SLOTS = React.useMemo(() => portalService.getConfig().khungGioDatPhong, []);
+  const slots = portalService.getConfig().khungGioDatPhong;
+  const ROOM_TIME_SLOTS = slots?.length ? slots : SEED_CAUHINHCONG.khungGioDatPhong;
+  const isReader = user?.VaiTro === 'READER';
   const [rooms, setRooms] = React.useState<PhongHop[]>([]);
   const [bookings, setBookings] = React.useState<LichDatPhong[]>([]);
   const [maPhong, setMaPhong] = React.useState('');
@@ -39,13 +42,19 @@ export function RoomBookingPanel({ user }: { user: AuthUser | null }) {
       bookings
         .filter(
           (b) =>
-            b.TrangThai === 'Đã xác nhận' &&
+            (b.TrangThai === 'Đã xác nhận' || b.TrangThai === 'Chờ duyệt') &&
             b.MaPhong === maPhong &&
             b.NgayDat === ngayDat
         )
         .map((b) => b.KhungGio)
     );
   }, [bookings, maPhong, ngayDat]);
+
+  React.useEffect(() => {
+    if (!ROOM_TIME_SLOTS.includes(khungGio) || bookedSlotsForSelection.has(khungGio)) {
+      setKhungGio(ROOM_TIME_SLOTS.find(slot => !bookedSlotsForSelection.has(slot)) ?? '');
+    }
+  }, [ROOM_TIME_SLOTS, bookedSlotsForSelection, khungGio]);
 
   const loadData = React.useCallback(async () => {
     const [r, b] = await Promise.all([
@@ -162,7 +171,7 @@ export function RoomBookingPanel({ user }: { user: AuthUser | null }) {
             </div>
             <div>
               <FieldLabel htmlFor="rb-slot" required>Khung giờ</FieldLabel>
-              <SelectInput id="rb-slot" value={khungGio} onChange={(e) => setKhungGio(e.target.value)}>
+              <SelectInput required id="rb-slot" value={khungGio} onChange={(e) => setKhungGio(e.target.value)}>
                 {ROOM_TIME_SLOTS.map((slot) => {
                   const isTaken = bookedSlotsForSelection.has(slot);
                   return (
@@ -175,22 +184,22 @@ export function RoomBookingPanel({ user }: { user: AuthUser | null }) {
             </div>
             <div>
               <FieldLabel htmlFor="rb-name" required>Họ tên đại diện nhóm</FieldLabel>
-              <TextInput id="rb-name" value={nguoiDat} onChange={(e) => setNguoiDat(e.target.value)} placeholder="Nguyễn Văn A" />
+              <TextInput id="rb-name" readOnly={isReader} value={nguoiDat} onChange={(e) => setNguoiDat(e.target.value)} placeholder="Nguyễn Văn A" />
             </div>
             <div>
-              <FieldLabel htmlFor="rb-id" required>MSSV / Mã cán bộ</FieldLabel>
-              <TextInput id="rb-id" value={maSoSV} onChange={(e) => setMaSoSV(e.target.value)} placeholder="22520101" />
+              <FieldLabel htmlFor="rb-id" required>{isReader ? "Mã độc giả" : "MSSV / Mã cán bộ"}</FieldLabel>
+              <TextInput id="rb-id" readOnly={isReader} value={maSoSV} onChange={(e) => setMaSoSV(e.target.value)} placeholder="22520101" />
             </div>
             <div>
-              <FieldLabel htmlFor="rb-email">Email UIT</FieldLabel>
-              <TextInput id="rb-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="22520101@gm.uit.edu.vn" />
+              <FieldLabel htmlFor="rb-email">{isReader ? "Tài khoản" : "Email UIT"}</FieldLabel>
+              <TextInput id="rb-email" readOnly={isReader} type={isReader ? "text" : "email"} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="22520101@gm.uit.edu.vn" />
             </div>
             <div>
               <FieldLabel htmlFor="rb-purpose">Mục đích sử dụng</FieldLabel>
               <TextInput id="rb-purpose" value={mucDich} onChange={(e) => setMucDich(e.target.value)} placeholder="Thảo luận đồ án môn học..." />
             </div>
           </div>
-          <Button type="submit" variant="primary" disabled={submitting} className="gap-1.5">
+          <Button type="submit" variant="primary" disabled={submitting || !maPhong || !khungGio} className="gap-1.5">
             <CheckCircle2 className="w-4 h-4" />
             {submitting ? 'Đang xác nhận...' : 'Xác nhận đặt phòng'}
           </Button>

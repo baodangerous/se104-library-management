@@ -3,11 +3,12 @@ import { Bell, BookCopy, CheckCheck, CreditCard, DoorOpen, GraduationCap, IdCard
 import { toast } from 'sonner';
 import { Button } from '../../../components/ui/button';
 import { Card, CardBody } from '../../../components/ui/card';
-import { ModalDialog } from '../../../components/ui/dialog';
+import { QRCodeSVG } from 'qrcode.react';
+import { ConfirmDialog, ModalDialog } from '../../../components/ui/dialog';
 import { FieldLabel, SelectInput, TextInput } from '../../../components/ui/input';
 import { adminService, type ReaderProfileData } from '../../../services/adminService';
 import { circulationService } from '../../../services/circulationService';
-import { operationalService } from '../../../services/operationalService';
+import { operationalService, type CardState } from '../../../services/operationalService';
 import { reservationService } from '../../../services/reservationService';
 import { diffDaysIso, formatDateVn, todayIsoDate } from '../../../services/rules/dateUtils';
 import type { Sach } from '../../../types/library';
@@ -20,10 +21,14 @@ import { ReaderHistoryTables } from './ReaderHistoryTables';
 import { ReaderReservationsCard } from './ReaderReservationsCard';
 
 export function ReaderPortalPage({
+  onCardStatus,
+  canRenew = true,
   books = [],
   onSelectBook,
   onNavigate,
 }: {
+  onCardStatus: (id: string, active: boolean) => void;
+  canRenew?: boolean;
   books?: Sach[];
   onSelectBook?: (book: Sach) => void;
   onNavigate: (page: NavPageId) => void;
@@ -35,6 +40,9 @@ export function ReaderPortalPage({
   const [payOpen, setPayOpen] = React.useState(false);
   const [payChannel, setPayChannel] = React.useState<'VNPay' | 'Momo' | 'ZaloPay'>('VNPay');
   const [payAmount, setPayAmount] = React.useState('');
+  const [card, setCard] = React.useState<CardState>({});
+  const [reportOpen, setReportOpen] = React.useState(false);
+  const [sending, setSending] = React.useState(false);
   const [qrOpen, setQrOpen] = React.useState(false);
   const [notifications, setNotifications] = React.useState<{
     unreadCount: number;
@@ -46,9 +54,11 @@ export function ReaderPortalPage({
     Promise.all([
       adminService.getReaderProfile(),
       reservationService.list(),
+      operationalService.cardState(),
       operationalService.getNotifications().catch(() => ({ unreadCount: 0, items: [] })),
     ])
-      .then(([profile, resList, notifs]) => {
+      .then(([profile, resList, state, notifs]) => {
+        setCard(state);
         setData(profile);
         setReservations(resList);
         setNotifications(notifs);
@@ -58,6 +68,30 @@ export function ReaderPortalPage({
       )
       .finally(() => setLoading(false));
   }, []);
+
+  async function submitCardAction(lost: boolean) {
+    if (!data?.docGia || sending) return;
+    setSending(true);
+    try {
+      if (lost) {
+        if (!card.currentCard) return;
+        await operationalService.reportLostCard(data.docGia.MaDocGia, card.currentCard);
+        onCardStatus(data.docGia.MaDocGia, false);
+        setReportOpen(false);
+        setCard({ cardAction: 'LOST' });
+        toast.success('Đã khóa thẻ mất. Vui lòng mang giấy tờ tùy thân đến quầy để cấp lại.');
+      } else {
+        await operationalService.renewCard(data.docGia.MaDocGia);
+        setCard({ ...card, cardAction: 'RENEW', denialNote: undefined });
+        toast.success('Đã gửi yêu cầu gia hạn đến quản trị viên.');
+      }
+      loadProfile();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Không gửi được yêu cầu.');
+    } finally {
+      setSending(false);
+    }
+  }
 
   async function handleCancelReservation(maDatTruoc: string) {
     try {
@@ -114,7 +148,9 @@ export function ReaderPortalPage({
   const today = todayIsoDate();
   const activeLoans = data.lichSuMuon.filter((l) => !l.DaTra);
   const overdueLoans = activeLoans.filter((l) => diffDaysIso(today, l.HanTra) > 0);
-  const isExpired = diffDaysIso(data.docGia.NgayHetHan, today) < 0;
+  const isExpired = data.docGia.NgayHetHan < today;
+  const lost = card.cardAction === 'LOST';
+  const pendingRenewal = card.cardAction === 'RENEW' && !card.denialNote;
 
   return (
     <div className="space-y-6">
@@ -146,12 +182,12 @@ export function ReaderPortalPage({
               </span>
               <span
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold ${
-                  isExpired
+                  isExpired || !card.currentCard
                     ? 'bg-rose-500/25 text-rose-100 border border-rose-300/30'
                     : 'bg-emerald-500/25 text-emerald-100 border border-emerald-300/30'
                 }`}
               >
-                {isExpired ? 'Thẻ hết hạn' : 'Đang hoạt động'} · HSD {formatDateVn(data.docGia.NgayHetHan)}
+                {lost ? 'Đã báo mất' : !card.currentCard ? 'Thẻ bị khóa' : isExpired ? 'Thẻ hết hạn' : 'Đang hoạt động'} · HSD {formatDateVn(data.docGia.NgayHetHan)}
               </span>
               <button
                 type="button"
@@ -213,6 +249,7 @@ export function ReaderPortalPage({
         activeCount={activeLoans.length}
         overdueCount={overdueLoans.length}
         isExpired={isExpired}
+        unavailable={!card.currentCard}
       />
 
       <div className="flex flex-wrap items-center gap-2">
@@ -230,57 +267,31 @@ export function ReaderPortalPage({
             <CreditCard className="w-4 h-4" /> Thanh toán phạt trực tuyến ({data.docGia.TongNo.toLocaleString('vi-VN')} ₫)
           </Button>
         )}
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setQrOpen(true)}
-          className="gap-1.5"
-        >
+        <Button variant="outline" size="sm" disabled={!card.currentCard || isExpired}
+          onClick={() => setQrOpen(true)} className="gap-1.5">
           <QrCode className="w-4 h-4" /> Thẻ QR điện tử
         </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={async () => {
-            if (!data.docGia) return;
-            try {
-              const res = await operationalService.renewCard(data.docGia.MaDocGia);
-              toast.success(`Đã gia hạn thẻ đến ${formatDateVn(res.NgayHetHan)}.`);
-              loadProfile();
-            } catch (err) {
-              toast.error(err instanceof Error ? err.message : 'Không thể gia hạn thẻ.');
-            }
-          }}
-          className="gap-1.5"
-        >
-          <IdCard className="w-4 h-4" /> Gia hạn thẻ
+        <Button variant="outline" size="sm" disabled={sending || !card.currentCard || pendingRenewal}
+          onClick={() => void submitCardAction(false)} className="gap-1.5">
+          <IdCard className="w-4 h-4" /> {pendingRenewal ? 'Gia hạn đang chờ duyệt' : 'Yêu cầu gia hạn thẻ 6 tháng'}
         </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setQrOpen(true)}
-          className="gap-1.5"
-        >
-          <QrCode className="w-4 h-4" /> Thẻ QR điện tử
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={async () => {
-            if (!data.docGia) return;
-            try {
-              const res = await operationalService.reportLostCard(data.docGia.MaDocGia);
-              toast.success(`Đã khoá thẻ cũ và cấp thẻ mới ${res.MaTheMoi}.`);
-              loadProfile();
-            } catch (err) {
-              toast.error(err instanceof Error ? err.message : 'Không thể báo mất thẻ.');
-            }
-          }}
-          className="gap-1.5 text-rose-600 border-rose-200 hover:bg-rose-50"
-        >
-          <ShieldAlert className="w-4 h-4" /> Báo mất &amp; Cấp lại thẻ
+        <Button variant="outline" size="sm" disabled={sending || !card.currentCard}
+          onClick={() => setReportOpen(true)} className="gap-1.5 text-rose-600 border-rose-200 hover:bg-rose-50">
+          <ShieldAlert className="w-4 h-4" /> Báo mất thẻ vật lý
         </Button>
       </div>
+      {(lost || pendingRenewal || card.denialNote) && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+          <p>{lost ? 'Thẻ cũ đã bị khóa. Mang giấy tờ tùy thân đến quầy thư viện để xác minh và nhận thẻ mới.'
+            : card.denialNote ? 'Yêu cầu gia hạn bị từ chối. ' + card.denialNote
+            : 'Đang chờ quản trị viên duyệt gia hạn 6 tháng. Hạn sử dụng hiện tại vẫn giữ nguyên.'}</p>
+          <Button variant="outline" size="sm" onClick={() => window.location.reload()}>Cập nhật trạng thái</Button>
+        </div>
+      )}
+      <ConfirmDialog open={reportOpen} onOpenChange={setReportOpen} loading={sending}
+        title="Xác nhận mất thẻ vật lý?"
+        description={`Thẻ ${card.currentCard} sẽ bị khóa ngay, bao gồm mã QR và các dịch vụ cần thẻ. ${pendingRenewal ? 'Yêu cầu gia hạn đang chờ sẽ bị hủy. ' : ''}Bạn cần đến quầy với giấy tờ tùy thân để được cấp lại thẻ cùng hạn sử dụng.`}
+        confirmLabel="Xác nhận báo mất" onConfirm={() => submitCardAction(true)} />
 
       {featuredBooks.length > 0 && onSelectBook ? (
         <div className="space-y-2">
@@ -301,7 +312,7 @@ export function ReaderPortalPage({
         phieuThuPhat={data.phieuThuPhat}
         today={today}
         isCardExpired={isExpired}
-        onRenewLoan={handleRenewLoan}
+        onRenewLoan={canRenew && card.currentCard && !isExpired ? handleRenewLoan : undefined}
       />
 
       <ReaderReservationsCard
@@ -366,7 +377,7 @@ export function ReaderPortalPage({
         </Card>
       )}
 
-      <ModalDialog open={qrOpen} onOpenChange={setQrOpen} title="Thẻ Thư viện Điện tử UIT (QR / Barcode)">
+      <ModalDialog open={qrOpen} onOpenChange={setQrOpen} title="Thẻ thư viện điện tử UIT">
         {data.docGia && (
           <div className="space-y-4 text-center">
             <div className="p-5 rounded-2xl bg-gradient-to-br from-[#030a24] via-[#0a2b86] to-[#1556d6] text-white space-y-3">
@@ -376,19 +387,8 @@ export function ReaderPortalPage({
               </div>
               <p className="text-lg font-bold">{data.docGia.HoTen}</p>
               <div className="inline-block p-3 bg-white rounded-xl">
-                <svg width="136" height="136" viewBox="0 0 17 17" aria-label="Mã QR thẻ độc giả">
-                  {Array.from({ length: 17 * 17 }).map((_, idx) => {
-                    const x = idx % 17;
-                    const y = Math.floor(idx / 17);
-                    const isCorner =
-                      (x < 5 && y < 5) || (x >= 12 && y < 5) || (x < 5 && y >= 12);
-                    const seedChar = data.docGia!.MaDocGia.charCodeAt(idx % data.docGia!.MaDocGia.length);
-                    const filled = isCorner
-                      ? x === 0 || x === 4 || x === 12 || x === 16 || y === 0 || y === 4 || y === 12 || y === 16 || (x === 2 && y === 2) || (x === 14 && y === 2) || (x === 2 && y === 14)
-                      : (seedChar + x * 7 + y * 13) % 3 === 0;
-                    return filled ? <rect key={idx} x={x} y={y} width={1} height={1} fill="#0a1f4d" /> : null;
-                  })}
-                </svg>
+                {card.currentCard && <QRCodeSVG value={card.currentCard} size={160} marginSize={4} title="Mã QR thẻ độc giả" />}
+                <p className="font-mono text-sm text-slate-800">{card.currentCard}</p>
               </div>
               <p className="text-xs font-mono text-[#c3d6fa]">
                 Hiệu lực đến: {formatDateVn(data.docGia.NgayHetHan)}
@@ -407,7 +407,7 @@ export function ReaderPortalPage({
         onOpenChange={setChangePwOpen}
       />
 
-      <ModalDialog open={payOpen} onOpenChange={setPayOpen} title="Thanh toán tiền phạt trực tuyến">
+      <ModalDialog open={payOpen} onOpenChange={setPayOpen} title="Thanh toán tiền phạt trực tuyến" description="Giao dịch mô phỏng cho bản demo. Hệ thống ghi nhận giảm nợ trong thư viện và không chuyển tiền thật.">
         <form
           onSubmit={async (e) => {
             e.preventDefault();

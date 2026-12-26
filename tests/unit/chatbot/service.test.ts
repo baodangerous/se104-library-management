@@ -4,6 +4,12 @@ import { createChatService, searchBooks } from '../../../backend/src/modules/cha
 import { emptyFilters, localPlan } from '../../../backend/src/modules/chatbot/intent';
 import { books, fixtureRepository, params } from './fixtures';
 
+test('reader card registration explains profile details and approval', async () => {
+  const reply = await createChatService(fixtureRepository()).ask('Tôi muốn đăng ký thẻ độc giả');
+  assert.match(reply.text, /ngày sinh/);
+  assert.match(reply.text, /duyệt hồ sơ/);
+});
+
 test('Vietnamese/non-accented queries combine major, availability and language', async () => {
   for (const query of ['Tìm sách An toàn thông tin còn sẵn tiếng Anh', 'Tim sach ATTT co san tieng Anh']) {
     const reply = await createChatService(fixtureRepository()).ask(query);

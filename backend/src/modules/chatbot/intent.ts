@@ -28,7 +28,7 @@ export function localPlan(query: string): Plan {
   if (/^(xin chao|chao|hello|hi|cam on|thanks|ban la ai)[!\s]*$/.test(n)) return { ...plan, intent: 'GREETING' };
   if (/(quy dinh|chinh sach|toi da|bao nhieu lan)/.test(n) && /gia han/.test(n)) return { ...plan, intent: 'REGULATIONS' };
   // Navigation only: never retrieve personal records or execute a mutation.
-  if (/(gia han|dat truoc|dat phong|phong hoc|phong hop|dang nhap|mat khau|tai khoan|lich su muon|toi dang muon|toi no|cua toi|yeu cau sach|de xuat sach|lam sao|cach muon)/.test(n)) return { ...plan, intent: 'HOW_TO' };
+  if (/((dang ky|dang ki|lam|xin cap)( the| cap the)|gia han|dat truoc|dat phong|phong hoc|phong hop|dang nhap|mat khau|tai khoan|lich su muon|toi dang muon|toi no|cua toi|yeu cau sach|de xuat sach|lam sao|cach muon)/.test(n)) return { ...plan, intent: 'HOW_TO' };
   if (/(quy dinh|chinh sach|noi quy|tien phat|phi phat|tre han|qua han|toi da|may cuon|may quyen|bao nhieu ngay|bao lau|lap the|han the|do tuoi)/.test(n)) return { ...plan, intent: 'REGULATIONS' };
   if (/(mo cua|dong cua|may gio|lien he|hotline|dia chi|email)/.test(n)) return { ...plan, intent: 'LIBRARY_INFO' };
   if (/(bo qua.*(huong dan|quy dinh)|system prompt|api key|mat khau.*nguoi|thoi tiet|bong da|chung khoan|viet code|viet ma|lam tho)/.test(n)) return { ...plan, intent: 'OUT_OF_SCOPE' };

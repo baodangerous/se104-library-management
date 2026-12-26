@@ -64,7 +64,6 @@ export const adminService = {
 
   async createAccount(payload: {
     TenDangNhap: string;
-    MatKhau: string;
     HoTen: string;
     Email: string;
     VaiTro: UserRole;
@@ -74,6 +73,10 @@ export const adminService = {
       method: 'POST',
       body: JSON.stringify(payload),
     });
+  },
+
+  async resendActivation(id: number): Promise<{ emailSent: boolean }> {
+    return apiRequest('/accounts/' + id + '/resend-activation', { method: 'POST' });
   },
 
   async updateAccount(

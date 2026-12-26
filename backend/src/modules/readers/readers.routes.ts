@@ -1,3 +1,4 @@
+import { issueUnlinkedCard } from "../../shared/issue-unlinked-card";
 import { createAsyncRouter } from "../../database/postgres";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
@@ -20,7 +21,7 @@ import {
   signToken,
   type AuthenticatedRequest,
 } from "../../middleware/auth";
-import { db, generateNextId, writeAuditLog } from "../../database/legacy-db";
+import { db, writeAuditLog } from "../../database/legacy-db";
 import { getThamSo, getBooksWithStatus, sendZodError } from "../../shared/route-utils";
 
 export const router = createAsyncRouter();
@@ -50,20 +51,24 @@ router.get(
         `SELECT
           dg.*,
           ldg.TenLoaiDocGia,
+          (SELECT MAX(tv.NgayHetHan) FROM THETHUVIEN tv
+           WHERE tv.MaDocGia = dg.MaDocGia AND tv.TrangThai = 'Đang dùng') AS "usableCardUntil",
+          (SELECT COALESCE(json_agg(json_build_object('untilDate', n.HanApDung, 'extraBooks', n.SoLuongThem)), '[]')
+           FROM NGOAILEMUON n WHERE n.MaDocGia = dg.MaDocGia AND n.TrangThai = 'Đã duyệt') AS "loanAllowances",
           (
             SELECT COUNT(*)
             FROM CHITIETPHIEUMUON ct
             JOIN PHIEUMUON pm ON pm.MaPhieuMuon = ct.MaPhieuMuon
             LEFT JOIN CHITIETPHIEUTRA tr ON tr.MaChiTietMuon = ct.MaChiTietMuon
             WHERE pm.MaDocGia = dg.MaDocGia AND tr.MaChiTietTra IS NULL
-          ) AS SoSachDangMuon,
+          )::int AS SoSachDangMuon,
           (
             SELECT COUNT(*)
             FROM CHITIETPHIEUMUON ct
             JOIN PHIEUMUON pm ON pm.MaPhieuMuon = ct.MaPhieuMuon
             LEFT JOIN CHITIETPHIEUTRA tr ON tr.MaChiTietMuon = ct.MaChiTietMuon
             WHERE pm.MaDocGia = dg.MaDocGia AND tr.MaChiTietTra IS NULL AND ct.HanTra < ?
-          ) AS SoSachQuaHan
+          )::int AS SoSachQuaHan
         FROM DOCGIA dg
         JOIN LOAIDOCGIA ldg ON ldg.MaLoaiDocGia = dg.MaLoaiDocGia
         ORDER BY dg.MaDocGia ASC`,
@@ -125,30 +130,7 @@ router.post(
       return;
     }
 
-    const linkedReader = await db.transaction(async () => {
-      await db.prepare("SELECT pg_advisory_xact_lock(hashtext(?))").get("reader-card-id-generation");
-      const account = await db.prepare(
-        `SELECT MaTaiKhoan, HoTen, Email, MaDocGia FROM TAIKHOAN
-         WHERE MaTaiKhoan = ? AND VaiTro = 'READER' FOR UPDATE`,
-      ).get(data.MaTaiKhoan) as { MaTaiKhoan: number; HoTen: string; Email: string; MaDocGia: string | null } | undefined;
-      if (!account || account.MaDocGia || !account.Email) {
-        return undefined;
-      }
-      const maDocGia = await generateNextId("DOCGIA", "MaDocGia", "DG");
-      await db.prepare(
-        `INSERT INTO DOCGIA (MaDocGia, HoTen, MaLoaiDocGia, NgaySinh, DiaChi, Email, NgayLapThe, NgayHetHan, TongNo)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)`,
-      ).run(maDocGia, account.HoTen, data.MaLoaiDocGia, data.NgaySinh, data.DiaChi, account.Email, ngayLapThe, check.ngayHetHan);
-      await db.prepare(
-        `INSERT INTO THETHUVIEN (MaThe, MaDocGia, NgayLap, NgayHetHan, TrangThai, LyDoKhoa)
-         VALUES (?, ?, ?, ?, 'Đang dùng', NULL)`,
-      ).run(`TV-${maDocGia}`, maDocGia, ngayLapThe, check.ngayHetHan);
-      const linked = await db.prepare(
-        "UPDATE TAIKHOAN SET MaDocGia = ? WHERE MaTaiKhoan = ? AND VaiTro = 'READER' AND MaDocGia IS NULL",
-      ).run(maDocGia, account.MaTaiKhoan);
-      if (linked.changes !== 1) throw new Error("Không thể liên kết thẻ với tài khoản đã chọn.");
-      return { maDocGia, account };
-    })();
+    const linkedReader = await issueUnlinkedCard(data.MaTaiKhoan, data, ngayLapThe, check.ngayHetHan);
     if (!linkedReader) {
       res.status(409).json({ error: "Tài khoản không còn trong danh sách chờ lập thẻ." });
       return;

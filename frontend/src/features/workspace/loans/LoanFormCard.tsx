@@ -4,19 +4,20 @@ import { toast } from 'sonner';
 import { Button } from '../../../components/ui/button';
 import { SurfaceCard, SurfaceCardHeader } from '../../../components/ui/card';
 import { FieldLabel, SelectInput, TextInput } from '../../../components/ui/input';
-import { addDaysIso, diffDaysIso, todayIsoDate } from '../../../services/rules/dateUtils';
-import type { DocGia, Sach, ThamSo } from '../../../types/library';
+import { addDaysIso, isValidIsoDate, todayIsoDate } from '../../../services/rules/dateUtils';
+import type { DocGia, PhieuMuon, Sach, ThamSo } from '../../../types/library';
 import { LoanBookSelector } from './LoanBookSelector';
 import { LoanEligibilityBox, type LoanRuleStatus } from './LoanEligibilityBox';
 
 interface LoanFormCardProps {
   readers: DocGia[];
+  loans: PhieuMuon[];
   books: Sach[];
   thamSo: ThamSo | null;
   onCreateLoan: (maDocGia: string, ngayMuon: string, maSachList: string[]) => Promise<void>;
 }
 
-export function LoanFormCard({ readers, books, thamSo, onCreateLoan }: LoanFormCardProps) {
+export function LoanFormCard({ readers, loans, books, thamSo, onCreateLoan }: LoanFormCardProps) {
   const [selectedReaderId, setSelectedReaderId] = React.useState('');
   const [ngayMuon, setNgayMuon] = React.useState(todayIsoDate());
   const [selectedBookIds, setSelectedBookIds] = React.useState<string[]>([]);
@@ -40,20 +41,39 @@ export function LoanFormCard({ readers, books, thamSo, onCreateLoan }: LoanFormC
   }, [books, bookSearch]);
 
   const ruleStatus = React.useMemo<LoanRuleStatus | null>(() => {
-    if (!selectedReader || !thamSo) return null;
-    const cardValid =
-      diffDaysIso(selectedReader.NgayHetHan, ngayMuon) >= 0 &&
-      diffDaysIso(ngayMuon, selectedReader.NgayLapThe) >= 0;
-    const currentHeld = selectedReader.SoSachDangMuon || 0;
+    if (!selectedReader || !thamSo || !isValidIsoDate(ngayMuon)) return null;
+    const cardValid = selectedReader.NgayLapThe <= ngayMuon && ngayMuon <= selectedReader.NgayHetHan &&
+      selectedReader.usableCardUntil !== null && (!selectedReader.usableCardUntil || ngayMuon <= selectedReader.usableCardUntil);
+    const overdueCount = ngayMuon === todayIsoDate()
+      ? Number(selectedReader.SoSachQuaHan ?? 0)
+      : loans.filter(loan => loan.MaDocGia === selectedReaderId)
+          .flatMap(loan => loan.ChiTiet)
+          .filter(detail => !detail.DaTra && detail.HanTra < ngayMuon).length;
+    const currentHeld = Number(selectedReader.SoSachDangMuon ?? 0);
+    const extra = (selectedReader.loanAllowances ?? []).reduce((sum, item) =>
+      item.untilDate >= ngayMuon ? sum + item.extraBooks : sum, 0);
+    const maxAllowed = thamSo.SoSachMuonToiDa + extra;
     return {
       cardValid,
-      noOverdue: (selectedReader.SoSachQuaHan || 0) === 0,
-      withinLimit: currentHeld + selectedBookIds.length <= thamSo.SoSachMuonToiDa,
+      overdueCount,
+      noOverdue: overdueCount === 0,
+      withinLimit: currentHeld + selectedBookIds.length <= maxAllowed,
       currentHeld,
-      maxAllowed: thamSo.SoSachMuonToiDa,
+      maxAllowed,
       hanTra: addDaysIso(ngayMuon, thamSo.SoNgayMuonToiDa),
     };
-  }, [selectedReader, thamSo, ngayMuon, selectedBookIds.length]);
+  }, [selectedReader, selectedReaderId, loans, thamSo, ngayMuon, selectedBookIds.length]);
+
+  const blockedReason = !selectedReader ? 'Vui lòng chọn độc giả mượn sách.'
+    : !isValidIsoDate(ngayMuon) ? 'Vui lòng nhập ngày mượn hợp lệ.'
+    : !ruleStatus ? 'Chưa tải được quy định mượn sách.'
+    : selectedReader.usableCardUntil === null ? 'Độc giả chưa có thẻ đang dùng. Hãy kiểm tra thẻ bị khóa hoặc báo mất.'
+    : ngayMuon < selectedReader.NgayLapThe ? 'Ngày mượn phải từ ngày lập thẻ trở đi.'
+    : !ruleStatus.cardValid ? 'Thẻ đã hết hạn vào ngày mượn.'
+    : !ruleStatus.noOverdue ? 'Độc giả cần trả sách quá hạn trước khi mượn thêm.'
+    : !ruleStatus.withinLimit ? `Vượt hạn mức ${ruleStatus.maxAllowed} quyển. Hãy giảm số sách đã chọn.`
+    : !selectedBookIds.length ? 'Nhấn dấu + để chọn ít nhất một quyển sách.'
+    : '';
 
   function toggleBook(maSach: string, change: -1 | 1) {
     setSelectedBookIds((prev) => {
@@ -90,10 +110,7 @@ export function LoanFormCard({ readers, books, thamSo, onCreateLoan }: LoanFormC
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!selectedReaderId || selectedBookIds.length === 0) {
-      toast.error('Vui lòng chọn độc giả và ít nhất 1 quyển sách.');
-      return;
-    }
+    if (submitting || blockedReason) return;
     setSubmitting(true);
     try {
       await onCreateLoan(selectedReaderId, ngayMuon, selectedBookIds);
@@ -121,8 +138,8 @@ export function LoanFormCard({ readers, books, thamSo, onCreateLoan }: LoanFormC
             id="pm-docgia"
             value={selectedReaderId}
             onChange={(e) => {
+              if (selectedReaderId) setSelectedBookIds([]);
               setSelectedReaderId(e.target.value);
-              setSelectedBookIds([]);
             }}
           >
             <option value="">-- Chọn độc giả --</option>
@@ -167,18 +184,12 @@ export function LoanFormCard({ readers, books, thamSo, onCreateLoan }: LoanFormC
           onToggleBook={toggleBook}
         />
 
+        {blockedReason && <p role="status" id="loan-blocked" className="text-sm text-amber-800">{blockedReason}</p>}
         <Button
           type="submit"
           className="w-full"
-          disabled={
-            submitting ||
-            !selectedReaderId ||
-            selectedBookIds.length === 0 ||
-            Boolean(
-              ruleStatus &&
-                (!ruleStatus.cardValid || !ruleStatus.noOverdue || !ruleStatus.withinLimit)
-            )
-          }
+          aria-describedby={blockedReason ? 'loan-blocked' : undefined}
+          disabled={submitting || Boolean(blockedReason)}
         >
           <BookUp className="w-4 h-4" />
           {submitting ? 'Đang lập phiếu...' : 'Xác nhận cho mượn sách'}

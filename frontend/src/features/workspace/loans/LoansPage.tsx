@@ -45,6 +45,7 @@ export function LoansPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <LoanFormCard
           readers={readers}
+          loans={loans}
           books={books}
           thamSo={thamSo}
           onCreateLoan={createLoan}
