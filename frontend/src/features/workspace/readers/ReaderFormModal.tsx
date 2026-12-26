@@ -6,6 +6,7 @@ import { FieldLabel, SelectInput, TextInput } from '../../../components/ui/input
 import type { ReaderInput } from '../../../services/readerService';
 import { validateReaderCard } from '../../../services/rules/catalogRules';
 import { formatDateVn, todayIsoDate } from '../../../services/rules/dateUtils';
+import type { UnlinkedReaderAccount } from '../../../services/authService';
 import type { DocGia, LoaiDocGia, ThamSo } from '../../../types/library';
 
 function buildReaderForm(editing: DocGia | null, loaiList: LoaiDocGia[]): ReaderInput {
@@ -33,6 +34,7 @@ interface ReaderFormModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   editing: DocGia | null;
+  unlinkedAccounts: UnlinkedReaderAccount[];
   loaiList: LoaiDocGia[];
   thamSo: ThamSo | null;
   onSave: (editing: DocGia | null, payload: ReaderInput) => Promise<void>;
@@ -42,6 +44,7 @@ export function ReaderFormModal({
   open,
   onOpenChange,
   editing,
+  unlinkedAccounts,
   loaiList,
   thamSo,
   onSave,
@@ -64,6 +67,10 @@ export function ReaderFormModal({
       toast.error('Vui lòng chọn loại độc giả từ danh sách.');
       return;
     }
+    if (!editing && !form.MaTaiKhoan) {
+      toast.error('Vui lòng chọn tài khoản đã đăng ký trước khi lập thẻ.');
+      return;
+    }
     setSaving(true);
     try {
       await onSave(editing, form);
@@ -80,10 +87,30 @@ export function ReaderFormModal({
       open={open}
       onOpenChange={onOpenChange}
       title={editing ? `Cập nhật thẻ độc giả ${editing.MaDocGia}` : 'Lập thẻ độc giả mới'}
-      description="Hệ thống tự động kiểm tra độ tuổi hợp lệ và tính ngày hết hạn thẻ."
+      description={editing ? 'Hệ thống tự động kiểm tra độ tuổi hợp lệ và tính ngày hết hạn thẻ.' : 'Chọn tài khoản đã đăng ký. Khi lập thẻ thành công, tài khoản sẽ được liên kết với thẻ độc giả.'}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {!editing ? <div className="sm:col-span-2">
+            <FieldLabel htmlFor="dg-account" required>Tài khoản đã đăng ký, chưa có thẻ</FieldLabel>
+            <SelectInput
+              id="dg-account"
+              required
+              value={form.MaTaiKhoan ? String(form.MaTaiKhoan) : ''}
+              onChange={(event) => {
+                const account = unlinkedAccounts.find((item) => item.MaTaiKhoan === Number(event.target.value));
+                setForm((current) => ({
+                  ...current,
+                  MaTaiKhoan: account?.MaTaiKhoan,
+                  HoTen: account?.HoTen || '',
+                  Email: account?.Email || '',
+                }));
+              }}
+            >
+              <option key="account-placeholder" value="">{unlinkedAccounts.length ? 'Chọn tài khoản độc giả' : 'Không có tài khoản nào đang chờ cấp thẻ'}</option>
+              {unlinkedAccounts.map((account) => <option key={account.MaTaiKhoan} value={account.MaTaiKhoan}>{account.HoTen} — {account.Email}</option>)}
+            </SelectInput>
+          </div> : null}
           <div className="sm:col-span-2">
             <FieldLabel htmlFor="dg-hoten" required>Họ và tên</FieldLabel>
             <TextInput
@@ -91,6 +118,8 @@ export function ReaderFormModal({
               required
               placeholder="VD: Nguyễn Văn An"
               value={form.HoTen}
+              readOnly={!editing}
+              disabled={!editing && !form.MaTaiKhoan}
               onChange={(e) => setForm((p) => ({ ...p, HoTen: e.target.value }))}
             />
           </div>
@@ -124,6 +153,8 @@ export function ReaderFormModal({
               required
               placeholder="mssv@gm.uit.edu.vn"
               value={form.Email}
+              readOnly={!editing}
+              disabled={!editing && !form.MaTaiKhoan}
               onChange={(e) => setForm((p) => ({ ...p, Email: e.target.value }))}
             />
           </div>
@@ -176,7 +207,7 @@ export function ReaderFormModal({
 
         <div className="flex items-center justify-end gap-2 pt-2">
           <Button variant="outline" onClick={() => onOpenChange(false)}>Hủy bỏ</Button>
-          <Button type="submit" disabled={saving || (liveCheck !== null && !liveCheck.valid)}>
+          <Button type="submit" disabled={saving || (!editing && !unlinkedAccounts.length) || (liveCheck !== null && !liveCheck.valid)}>
             {saving ? 'Đang lưu...' : editing ? 'Lưu thay đổi' : 'Lập thẻ độc giả'}
           </Button>
         </div>

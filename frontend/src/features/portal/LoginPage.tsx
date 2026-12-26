@@ -30,8 +30,6 @@ export function LoginPage({ onLoginSuccess, onBack }: LoginPageProps) {
   const [resetToken] = React.useState(() => typeof window === 'undefined' ? '' : new URLSearchParams(window.location.hash.split('?')[1] || '').get('resetToken') || '');
   const [verifyToken] = React.useState(() => typeof window === 'undefined' ? '' : new URLSearchParams(window.location.hash.split('?')[1] || '').get('verifyToken') || '');
   const [fullName, setFullName] = React.useState('');
-  const [birthDate, setBirthDate] = React.useState('');
-  const [address, setAddress] = React.useState('');
   const [email, setEmail] = React.useState('');
   const [password, setPassword] = React.useState('');
   const [confirmPassword, setConfirmPassword] = React.useState('');
@@ -116,8 +114,6 @@ export function LoginPage({ onLoginSuccess, onBack }: LoginPageProps) {
           fullName: fullName.trim(),
           email: email.trim(),
           password,
-          birthDate,
-          address: address.trim(),
         });
         toast.success(result.message);
         setFormMode('login');
@@ -164,12 +160,10 @@ export function LoginPage({ onLoginSuccess, onBack }: LoginPageProps) {
               <div className="mb-8 lg:hidden"><UitLogo className="mb-4 h-12 w-12" /><p className="text-sm font-semibold text-[#0054A6]">THƯ VIỆN UIT</p></div>
               <p className="text-sm font-semibold text-[#0054A6]">CỔNG THƯ VIỆN UIT</p>
               <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900">{formMode === 'register' ? 'Tạo tài khoản' : formMode === 'forgot' ? 'Quên mật khẩu' : formMode === 'reset' ? 'Đặt mật khẩu mới' : 'Đăng nhập'}</h2>
-              <p className="mt-2 text-sm leading-6 text-slate-500">{formMode === 'register' ? 'Đăng ký tài khoản độc giả. Sau khi xác nhận email, hồ sơ sẽ chờ admin/thủ thư duyệt và cấp thẻ.' : formMode === 'forgot' ? 'Nhập email đã liên kết, chúng tôi sẽ gửi hướng dẫn đặt lại mật khẩu.' : formMode === 'reset' ? 'Liên kết đặt lại chỉ dùng một lần và hết hạn sau 30 phút.' : 'Đăng nhập bằng email đã liên kết với tài khoản thư viện hoặc Google.'}</p>
+              <p className="mt-2 text-sm leading-6 text-slate-500">{formMode === 'register' ? 'Tạo xong bạn có thể đăng nhập ngay. Admin/thủ thư sẽ duyệt và cấp thẻ độc giả sau.' : formMode === 'forgot' ? 'Nhập email đã liên kết, chúng tôi sẽ gửi hướng dẫn đặt lại mật khẩu.' : formMode === 'reset' ? 'Liên kết đặt lại chỉ dùng một lần và hết hạn sau 30 phút.' : 'Đăng nhập bằng email đã liên kết với tài khoản thư viện hoặc Google.'}</p>
 
               <form onSubmit={submit} className="mt-8 space-y-5">
                 {formMode === 'register' ? <label className="block space-y-2 text-sm font-medium text-slate-700" htmlFor="register-name">Họ và tên<input id="register-name" required minLength={2} maxLength={120} value={fullName} onChange={(event) => setFullName(event.target.value)} autoComplete="name" className="h-12 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" placeholder="Nguyễn Văn A" /></label> : null}
-                {formMode === 'register' ? <label className="block space-y-2 text-sm font-medium text-slate-700" htmlFor="register-birth-date">Ngày sinh<input id="register-birth-date" type="date" required value={birthDate} onChange={(event) => setBirthDate(event.target.value)} className="h-12 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" /></label> : null}
-                {formMode === 'register' ? <label className="block space-y-2 text-sm font-medium text-slate-700" htmlFor="register-address">Địa chỉ liên hệ<input id="register-address" required minLength={2} maxLength={300} value={address} onChange={(event) => setAddress(event.target.value)} autoComplete="street-address" className="h-12 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" placeholder="Địa chỉ hiện tại" /></label> : null}
                 {formMode === 'register' || formMode === 'forgot' || formMode === 'login' ? <label className="block space-y-2 text-sm font-medium text-slate-700" htmlFor="account-email">Email<span className="relative block"><Mail className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input id="account-email" type="email" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100" placeholder="ban@example.com" /></span></label> : null}
                 {formMode !== 'forgot' ? <label className="block space-y-2 text-sm font-medium text-slate-700" htmlFor="login-password">{formMode === 'reset' ? 'Mật khẩu mới (tối thiểu 8 ký tự)' : 'Mật khẩu'}<span className="relative block"><LockKeyhole className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input id="login-password" type="password" required minLength={formMode === 'register' || formMode === 'reset' ? 8 : undefined} maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={formMode === 'login' ? 'current-password' : 'new-password'} className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100" placeholder="Nhập mật khẩu" /></span></label> : null}
                 {formMode === 'register' || formMode === 'reset' ? <label className="block space-y-2 text-sm font-medium text-slate-700" htmlFor="confirm-password">Xác nhận mật khẩu<input id="confirm-password" type="password" required minLength={8} maxLength={128} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} autoComplete="new-password" className="h-12 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" placeholder="Nhập lại mật khẩu" /></label> : null}

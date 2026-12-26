@@ -29,7 +29,6 @@ import { LoansPage } from './loans/LoansPage';
 import { ReaderCatalogView } from './reader-portal/ReaderCatalogView';
 import { ReaderPortalPage } from './reader-portal/ReaderPortalPage';
 import { ReadersPage } from './readers/ReadersPage';
-import { ReaderRegistrationsPage } from './readers/ReaderRegistrationsPage';
 import { RegulationsPage } from './regulations/RegulationsPage';
 import { ReportsPage } from './reports/ReportsPage';
 import { ReturnsPage } from './returns/ReturnsPage';
@@ -122,8 +121,6 @@ export function WorkspaceApp({
         return <DashboardPage user={user} onNavigate={handleNavigate} />;
       case 'readers':
         return <ReadersPage />;
-      case 'reader-registrations':
-        return <ReaderRegistrationsPage />;
       case 'books':
         return user.VaiTro === 'READER' ? (
           <ReaderCatalogView onSelectBook={setInspectedBook} />

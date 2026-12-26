@@ -9,12 +9,19 @@ interface StoredSession {
 }
 
 export interface ReaderRegistrationRequest {
-  email: string;
+  Email: string;
   HoTen: string;
   NgaySinh: string;
   DiaChi: string;
   NgayTao: string;
   emailVerifiedAt: string;
+}
+
+export interface UnlinkedReaderAccount {
+  MaTaiKhoan: number;
+  Email: string;
+  HoTen: string;
+  NgayTao: string;
 }
 
 function saveStoredSession(session: StoredSession | null, remember = false): void {
@@ -104,7 +111,7 @@ export const authService = {
     return res.user;
   },
 
-  async register(payload: { fullName: string; email: string; password: string; birthDate: string; address: string }): Promise<{ success: boolean; message: string }> {
+  async register(payload: { fullName: string; email: string; password: string }): Promise<{ success: boolean; message: string }> {
     return apiRequest('/auth/register', {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -130,6 +137,17 @@ export const authService = {
     return apiRequest(`/auth/reader-registrations/${encodeURIComponent(email)}/reject`, {
       method: 'POST',
       body: JSON.stringify({}),
+    });
+  },
+
+  async listUnlinkedReaderAccounts(): Promise<UnlinkedReaderAccount[]> {
+    return apiRequest<UnlinkedReaderAccount[]>('/auth/unlinked-reader-accounts');
+  },
+
+  async approveUnlinkedReaderAccount(accountId: number, details: { readerTypeId: string; birthDate: string; address: string }): Promise<{ success: boolean; readerId: string; emailSent: boolean; message: string }> {
+    return apiRequest(`/auth/unlinked-reader-accounts/${accountId}/approve`, {
+      method: 'POST',
+      body: JSON.stringify(details),
     });
   },
 

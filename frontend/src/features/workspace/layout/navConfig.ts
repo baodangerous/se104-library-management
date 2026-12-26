@@ -27,7 +27,6 @@ import type { UserRole } from "../../../types/library";
 export type NavPageId =
   | "dashboard"
   | "readers"
-  | "reader-registrations"
   | "books"
   | "book-entry-options"
   | "knowledge-map"
@@ -158,13 +157,6 @@ export const NAV_ITEMS: NavItem[] = [
     section: "Học liệu & Độc giả",
     roles: ["ADMIN", "LIBRARIAN"],
     icon: Users,
-  },
-  {
-    id: "reader-registrations",
-    label: "Duyệt đăng ký độc giả",
-    section: "Học liệu & Độc giả",
-    roles: ["ADMIN", "LIBRARIAN"],
-    icon: ClipboardCheck,
   },
   {
     id: "loans",

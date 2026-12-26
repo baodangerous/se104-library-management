@@ -1,11 +1,13 @@
 ﻿import * as React from 'react';
 import { toast } from 'sonner';
 import { readerService, type ReaderInput } from '../../../services/readerService';
+import { authService, type UnlinkedReaderAccount } from '../../../services/authService';
 import { formatDateVn } from '../../../services/rules/dateUtils';
 import type { DocGia, LoaiDocGia, ThamSo } from '../../../types/library';
 
 export function useReaders() {
   const [readers, setReaders] = React.useState<DocGia[]>([]);
+  const [unlinkedAccounts, setUnlinkedAccounts] = React.useState<UnlinkedReaderAccount[]>([]);
   const [loaiList, setLoaiList] = React.useState<LoaiDocGia[]>([]);
   const [thamSo, setThamSo] = React.useState<ThamSo | null>(null);
   const [loading, setLoading] = React.useState(true);
@@ -15,12 +17,14 @@ export function useReaders() {
   const loadData = React.useCallback(async () => {
     setLoading(true);
     try {
-      const [rData, lData, tsData] = await Promise.all([
+      const [rData, lData, tsData, accounts] = await Promise.all([
         readerService.list(search, loaiFilter),
         readerService.listTypes(),
         readerService.getParams(),
+        authService.listUnlinkedReaderAccounts(),
       ]);
       setReaders(rData);
+      setUnlinkedAccounts(accounts);
       setLoaiList(lData);
       setThamSo(tsData);
     } catch (err: any) {
@@ -64,6 +68,7 @@ export function useReaders() {
 
   return {
     readers,
+    unlinkedAccounts,
     loaiList,
     thamSo,
     loading,

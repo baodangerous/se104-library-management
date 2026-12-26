@@ -105,19 +105,11 @@ const registerSchema = z.object({
   HoTen: z.string().trim().min(2).max(120),
   Email: z.string().trim().email().max(254),
   MatKhau: z.string().min(8).max(128),
-  NgaySinh: z.string().trim().min(1),
-  DiaChi: z.string().trim().min(2).max(300),
 });
 
 router.post("/auth/register", loginLimiter, asyncHandler(async (req: AuthenticatedRequest, res) => {
   const parsed = registerSchema.safeParse(req.body);
   if (!parsed.success) return sendZodError(res, parsed.error);
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  const sender = process.env.AUTH_EMAIL_FROM?.trim();
-  if (!apiKey || !sender) {
-    res.status(503).json({ error: "Email verification is not configured." });
-    return;
-  }
   const email = parsed.data.Email.toLowerCase();
   const existing = await postgres.one<{ MaTaiKhoan: number }>(
     `SELECT mataikhoan AS "MaTaiKhoan" FROM taikhoan
@@ -129,25 +121,16 @@ router.post("/auth/register", loginLimiter, asyncHandler(async (req: Authenticat
     return;
   }
   const passwordHash = await bcrypt.hash(parsed.data.MatKhau, 12);
-  const token = randomBytes(32).toString("base64url");
-  const tokenHash = createHash("sha256").update(token).digest("hex");
   await postgres.execute(
-    `INSERT INTO pending_reader_registrations
-       (email, full_name, password_hash, token_hash, expires_at, birth_date, address, email_verified_at)
-     VALUES ($1, $2, $3, $4, NOW() + INTERVAL '30 minutes', $5, $6, NULL)
-     ON CONFLICT (email) DO UPDATE SET full_name = EXCLUDED.full_name, password_hash = EXCLUDED.password_hash,
-       token_hash = EXCLUDED.token_hash, expires_at = EXCLUDED.expires_at, birth_date = EXCLUDED.birth_date,
-       address = EXCLUDED.address, email_verified_at = NULL, created_at = NOW()`,
-    [email, parsed.data.HoTen.trim(), passwordHash, tokenHash, parsed.data.NgaySinh, parsed.data.DiaChi.trim()],
+    `INSERT INTO taikhoan (tendangnhap, matkhauhash, hoten, email, vaitro, madocgia, trangthai, ngaytao)
+     VALUES ($1, $2, $3, $1, 'READER', NULL, 'ACTIVE', $4)`,
+    [email, passwordHash, parsed.data.HoTen.trim(), todayIsoDate()],
   );
-  const frontendUrl = (process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/$/, "");
-  const verifyUrl = `${frontendUrl}/#/login?verifyToken=${encodeURIComponent(token)}`;
-  await sendAuthEmail(
-    email,
-    "Xác nhận đăng ký Thư viện UIT",
-    `<p>Xin chào ${escapeHtml(parsed.data.HoTen.trim())},</p><p>Vui lòng xác nhận email. Sau đó hồ sơ sẽ chờ admin hoặc thủ thư duyệt trước khi tạo tài khoản và thẻ độc giả.</p><p><a href="${verifyUrl}" style="display:inline-block;padding:12px 18px;background:#0054a6;color:white;text-decoration:none;border-radius:8px">Xác nhận email</a></p><p>Liên kết hết hạn sau 30 phút.</p>`,
-  );
-  res.status(202).json({ success: true, message: "Đã gửi email xác nhận. Sau khi xác nhận, hồ sơ sẽ chờ admin/thủ thư duyệt." });
+  await postgres.execute("DELETE FROM pending_reader_registrations WHERE email = $1", [email]);
+  res.status(201).json({
+    success: true,
+    message: "Tài khoản đã tạo. Bạn có thể đăng nhập ngay; thẻ độc giả sẽ được cấp sau khi admin hoặc thủ thư duyệt.",
+  });
 }));
 
 router.post("/auth/verify-registration", recoveryLimiter, asyncHandler(async (req: AuthenticatedRequest, res) => {
@@ -175,10 +158,106 @@ router.get(
       `SELECT email, full_name AS "fullName", birth_date AS "birthDate", address,
               created_at AS "createdAt", email_verified_at AS "emailVerifiedAt"
        FROM pending_reader_registrations
-       WHERE email_verified_at IS NOT NULL
-       ORDER BY email_verified_at ASC, created_at ASC`,
+       ORDER BY email_verified_at ASC NULLS FIRST, created_at ASC`,
     );
     res.json(rows);
+  }),
+);
+
+router.get(
+  "/auth/unlinked-reader-accounts",
+  requireAuth,
+  requireRole("ADMIN", "LIBRARIAN"),
+  asyncHandler(async (_req, res) => {
+    const rows = await postgres.query(
+      `SELECT mataikhoan AS "MaTaiKhoan", email AS "Email", hoten AS "HoTen", ngaytao AS "NgayTao"
+       FROM taikhoan
+       WHERE vaitro = 'READER' AND madocgia IS NULL AND email IS NOT NULL AND BTRIM(email) <> ''
+       ORDER BY ngaytao ASC, mataikhoan ASC`,
+    );
+    res.json(rows);
+  }),
+);
+
+const linkReaderAccountSchema = z.object({
+  MaLoaiDocGia: z.string().trim().min(1, "Vui lòng chọn loại độc giả."),
+  NgaySinh: z.string().trim().min(1, "Vui lòng nhập ngày sinh."),
+  DiaChi: z.string().trim().min(2, "Vui lòng nhập địa chỉ.").max(300),
+});
+
+router.post(
+  "/auth/unlinked-reader-accounts/:accountId/approve",
+  requireAuth,
+  requireRole("ADMIN", "LIBRARIAN"),
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const parsed = linkReaderAccountSchema.safeParse(req.body);
+    if (!parsed.success) return sendZodError(res, parsed.error);
+    const accountId = Number(req.params.accountId);
+    if (!Number.isInteger(accountId) || accountId <= 0) {
+      return res.status(400).json({ error: "Mã tài khoản không hợp lệ." });
+    }
+    const account = await postgres.one<{
+      MaTaiKhoan: number; Email: string; HoTen: string; VaiTro: string; MaDocGia: string | null;
+    }>(
+      `SELECT mataikhoan AS "MaTaiKhoan", email AS "Email", hoten AS "HoTen", vaitro AS "VaiTro", madocgia AS "MaDocGia"
+       FROM taikhoan WHERE mataikhoan = $1`, [accountId],
+    );
+    if (!account || account.VaiTro !== "READER" || account.MaDocGia || !account.Email) {
+      return res.status(404).json({ error: "Không tìm thấy tài khoản độc giả chưa liên kết thẻ." });
+    }
+    const readerType = await postgres.one<{ code: string }>(
+      "SELECT maloaidocgia AS code FROM loaidocgia WHERE maloaidocgia = $1",
+      [parsed.data.MaLoaiDocGia],
+    );
+    if (!readerType) return res.status(400).json({ error: "Loại độc giả đã chọn không tồn tại." });
+
+    const issueDate = todayIsoDate();
+    const regulations = await getThamSo();
+    const readerCheck = validateReaderCard(parsed.data.NgaySinh, issueDate, regulations);
+    if (!readerCheck.valid || !readerCheck.ngayHetHan) {
+      return res.status(400).json({ error: readerCheck.error || "Thông tin thẻ độc giả không hợp lệ." });
+    }
+    const created = await withPostgresTransaction(async (tx) => {
+      const locked = await tx.one<{ MaTaiKhoan: number; MaDocGia: string | null }>(
+        `SELECT mataikhoan AS "MaTaiKhoan", madocgia AS "MaDocGia"
+         FROM taikhoan WHERE mataikhoan = $1 AND vaitro = 'READER' FOR UPDATE`, [accountId],
+      );
+      if (!locked || locked.MaDocGia) return undefined;
+      await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["reader-card-id-generation"]);
+      const maDocGia = await generateNextId("DOCGIA", "MaDocGia", "DG");
+      await tx.execute(
+        `INSERT INTO docgia (madocgia, hoten, maloaidocgia, ngaysinh, diachi, email, ngaylapthe, ngayhethan, tongno)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 0)`,
+        [maDocGia, account.HoTen, parsed.data.MaLoaiDocGia, parsed.data.NgaySinh, parsed.data.DiaChi.trim(), account.Email, issueDate, readerCheck.ngayHetHan],
+      );
+      await tx.execute(
+        `INSERT INTO thethuvien (mathe, madocgia, ngaylap, ngayhethan, trangthai, lydokhoa)
+         VALUES ($1, $2, $3, $4, 'Đang dùng', NULL)`,
+        [`TV-${maDocGia}`, maDocGia, issueDate, readerCheck.ngayHetHan],
+      );
+      await tx.execute("UPDATE taikhoan SET madocgia = $1 WHERE mataikhoan = $2 AND madocgia IS NULL", [maDocGia, accountId]);
+      return { maDocGia };
+    });
+    if (!created) return res.status(409).json({ error: "Tài khoản này đã được liên kết với thẻ độc giả." });
+    await writeAuditLog({
+      MaTaiKhoan: req.user!.MaTaiKhoan,
+      TenDangNhap: req.user!.TenDangNhap,
+      VaiTro: req.user!.VaiTro,
+      HanhDong: "DUYET_LIEN_KET_THE_DOC_GIA",
+      BangTacDong: "TAIKHOAN",
+      ChiTiet: `Duyệt tài khoản ${account.Email}; tạo và liên kết thẻ độc giả ${created.maDocGia}.`,
+    });
+    let emailSent = true;
+    try {
+      await sendAuthEmail(
+        account.Email,
+        "Thẻ độc giả Thư viện UIT đã được cấp",
+        `<p>Xin chào ${escapeHtml(account.HoTen)},</p><p>Tài khoản của bạn đã được duyệt và liên kết với thẻ độc giả <strong>${created.maDocGia}</strong>.</p>`,
+      );
+    } catch {
+      emailSent = false;
+    }
+    res.json({ success: true, readerId: created.maDocGia, emailSent, message: "Đã duyệt tài khoản và liên kết thẻ độc giả." });
   }),
 );
 
@@ -199,7 +278,7 @@ router.post(
     }>(
       `SELECT email AS "Email", full_name AS "HoTen", password_hash AS "MatKhauHash",
               birth_date AS "NgaySinh", address AS "DiaChi"
-       FROM pending_reader_registrations WHERE email = $1 AND email_verified_at IS NOT NULL`,
+       FROM pending_reader_registrations WHERE email = $1`,
       [email],
     );
     if (!pending) return res.status(404).json({ error: "Reader registration was not found." });
@@ -228,7 +307,7 @@ router.post(
     const created = await withPostgresTransaction(async (tx) => {
       await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["reader-card-id-generation"]);
       const locked = await tx.one<{ email: string }>(
-        "SELECT email FROM pending_reader_registrations WHERE email = $1 AND email_verified_at IS NOT NULL FOR UPDATE",
+        "SELECT email FROM pending_reader_registrations WHERE email = $1 FOR UPDATE",
         [email],
       );
       if (!locked) return undefined;

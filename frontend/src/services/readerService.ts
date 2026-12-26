@@ -2,6 +2,7 @@
 import { apiRequest } from './apiClient';
 
 export interface ReaderInput {
+  MaTaiKhoan?: number;
   HoTen: string;
   MaLoaiDocGia: string;
   NgaySinh: string;

@@ -21,5 +21,22 @@ export async function sendAuthEmail(to: string, subject: string, html: string): 
     },
     body: JSON.stringify({ from: sender, to: [to], subject, html }),
   });
-  if (!response.ok) throw new Error("Email could not be delivered.");
+  if (!response.ok) {
+    let providerCode = "";
+    try {
+      const payload = await response.json() as { name?: unknown };
+      providerCode = typeof payload.name === "string" ? payload.name : "";
+    } catch {
+      // Chú thích: Không đọc/ghi nội dung thư hoặc thông tin người nhận vào log.
+    }
+    const reason = response.status === 401
+      ? "RESEND_API_KEY bị từ chối hoặc không hợp lệ."
+      : response.status === 403
+        ? "Resend chưa cho phép sender/recipient này; kiểm tra domain của AUTH_EMAIL_FROM đã xác minh chưa."
+        : response.status === 422
+          ? "Địa chỉ sender hoặc recipient không hợp lệ; kiểm tra AUTH_EMAIL_FROM."
+          : "Resend không chấp nhận yêu cầu gửi thư.";
+    console.error(`Resend email request rejected (HTTP ${response.status}${providerCode ? `, ${providerCode}` : ""}).`);
+    throw new Error(reason);
+  }
 }
