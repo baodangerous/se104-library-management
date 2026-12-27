@@ -82,6 +82,8 @@ export const circulationService = {
     MaDocGia: string;
     NgayThu: string;
     SoTienThu: number;
+    MaPhieuTra?: string;
+    LyDoPhat?: string;
   }): Promise<PhieuThuTienPhat> {
     return apiRequest<PhieuThuTienPhat>('/phieuthu', {
       method: 'POST',

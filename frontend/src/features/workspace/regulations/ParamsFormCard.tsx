@@ -96,6 +96,18 @@ export function ParamsFormCard({
                   required
                 />
               </div>
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="p-fine-per-day">Mức phạt quá hạn mỗi ngày (VNĐ/ngày)</Label>
+                <Input
+                  id="p-fine-per-day"
+                  type="number"
+                  min={0}
+                  step={500}
+                  value={params.TienPhatMoiNgay ?? 1000}
+                  onChange={(e) => onChangeField('TienPhatMoiNgay', Number(e.target.value))}
+                  required
+                />
+              </div>
             </div>
             <div className="pt-2 flex justify-end">
               <Button type="submit" disabled={saving}>

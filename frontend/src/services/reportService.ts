@@ -1,4 +1,4 @@
-﻿import type { BaoCaoBM71Response, BaoCaoBM72Response } from '../types/library';
+﻿import type { BaoCaoBM71Response, BaoCaoBM72Response, BaoCaoDaLap } from '../types/library';
 import { downloadCsvFile } from '../lib/utils';
 import { apiRequest } from './apiClient';
 import { formatDateVn } from './rules/dateUtils';
@@ -14,6 +14,21 @@ export const reportService = {
     return apiRequest<BaoCaoBM72Response>(
       `/baocao/bm72?ngay=${encodeURIComponent(ngay)}`
     );
+  },
+
+  async listSavedReports(): Promise<BaoCaoDaLap[]> {
+    return apiRequest<BaoCaoDaLap[]>('/baocao/saved');
+  },
+
+  async saveReport(payload: {
+    LoaiBaoCao: 'BM7.1' | 'BM7.2';
+    KyBaoCao: string;
+    DuLieuJson: string;
+  }): Promise<BaoCaoDaLap> {
+    return apiRequest<BaoCaoDaLap>('/baocao/saved', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
   },
 
   exportBM71Csv(bm71: BaoCaoBM71Response): void {

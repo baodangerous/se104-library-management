@@ -553,6 +553,8 @@ const createFineReceiptSchema = z.object({
   MaDocGia: z.string().trim().min(1, "Vui lòng chọn độc giả."),
   NgayThu: z.string().trim().optional(),
   SoTienThu: z.coerce.number().positive("Số tiền thu phải lớn hơn 0."),
+  MaPhieuTra: z.string().trim().optional().nullable(),
+  LyDoPhat: z.string().trim().max(255).optional(),
 });
 
 router.post(
@@ -564,6 +566,9 @@ router.post(
     if (!parsed.success) return sendZodError(res, parsed.error);
 
     const { MaDocGia, SoTienThu } = parsed.data;
+    const maPhieuTra = parsed.data.MaPhieuTra?.trim() || null;
+    const lyDoPhat = parsed.data.LyDoPhat?.trim() || "Trả sách quá hạn";
+    const nguoiLapPhieu = req.user!.HoTen || req.user!.TenDangNhap;
     const ngayThu = parsed.data.NgayThu || todayIsoDate();
     if (!isValidIsoDate(ngayThu)) {
       res.status(400).json({ error: "Ngày thu không hợp lệ." });
@@ -589,8 +594,8 @@ router.post(
             "PTH",
           );
           await db.prepare(
-            `INSERT INTO PHIEUTHUTIENPHAT (MaPhieuThu, MaDocGia, NgayThu, TongNoTruocThu, SoTienThu, ConLai)
-           VALUES (?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO PHIEUTHUTIENPHAT (MaPhieuThu, MaDocGia, NgayThu, TongNoTruocThu, SoTienThu, ConLai, MaPhieuTra, LyDoPhat, NguoiLapPhieu)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           ).run(
             maPhieuThu,
             MaDocGia,
@@ -598,6 +603,9 @@ router.post(
             reader.TongNo,
             SoTienThu,
             check.conLai,
+            maPhieuTra,
+            lyDoPhat,
+            nguoiLapPhieu,
           );
 
           await db.prepare("UPDATE DOCGIA SET TongNo = ? WHERE MaDocGia = ?").run(
@@ -618,6 +626,9 @@ router.post(
             MaPhieuThu: maPhieuThu,
             MaDocGia,
             HoTenDocGia: reader.HoTen,
+            MaPhieuTra: maPhieuTra,
+            LyDoPhat: lyDoPhat,
+            NguoiLapPhieu: nguoiLapPhieu,
             NgayThu: ngayThu,
             TongNoTruocThu: reader.TongNo,
             SoTienThu,

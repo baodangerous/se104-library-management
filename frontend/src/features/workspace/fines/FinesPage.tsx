@@ -105,11 +105,13 @@ export function FinesPage({ userRole }: { userRole?: UserRole }) {
             selectedReader={state.selectedReader}
             ngayThu={state.ngayThu}
             soTienThu={state.soTienThu}
+            lyDoPhat={state.lyDoPhat}
             submitting={state.submitting}
             paymentValidation={state.paymentValidation}
             onSelectReader={state.selectReader}
             onChangeNgayThu={state.setNgayThu}
             onChangeSoTienThu={state.setSoTienThu}
+            onChangeLyDoPhat={state.setLyDoPhat}
             onFillFullDebt={state.fillFullDebt}
             onSubmit={state.submitReceipt}
           />

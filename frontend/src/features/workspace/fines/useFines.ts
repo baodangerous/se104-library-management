@@ -12,6 +12,7 @@ export function useFines() {
   const [selectedReaderId, setSelectedReaderId] = React.useState('');
   const [ngayThu, setNgayThu] = React.useState(todayIsoDate());
   const [soTienThu, setSoTienThu] = React.useState('');
+  const [lyDoPhat, setLyDoPhat] = React.useState('Trả sách quá hạn');
   const [loading, setLoading] = React.useState(true);
   const [submitting, setSubmitting] = React.useState(false);
 
@@ -75,11 +76,13 @@ export function useFines() {
         MaDocGia: selectedReader.MaDocGia,
         NgayThu: ngayThu,
         SoTienThu: amountNum,
+        LyDoPhat: lyDoPhat.trim() || 'Trả sách quá hạn',
       });
       toast.success(
         `Đã lập phiếu thu ${res.MaPhieuThu}. Đã thu ${formatVnd(res.SoTienThu)}, còn lại ${formatVnd(res.ConLai)}.`
       );
       setSoTienThu('');
+      setLyDoPhat('Trả sách quá hạn');
       setSelectedReaderId('');
       await loadData();
     } catch (err) {
@@ -98,6 +101,8 @@ export function useFines() {
     setNgayThu,
     soTienThu,
     setSoTienThu,
+    lyDoPhat,
+    setLyDoPhat,
     loading,
     submitting,
     paymentValidation,

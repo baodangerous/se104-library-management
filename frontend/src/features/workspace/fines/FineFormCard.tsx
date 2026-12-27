@@ -12,11 +12,13 @@ interface FineFormCardProps {
   selectedReader: DocGia | null;
   ngayThu: string;
   soTienThu: string;
+  lyDoPhat: string;
   submitting: boolean;
   paymentValidation: { valid: boolean; error?: string; conLai?: number } | null;
   onSelectReader: (id: string) => void;
   onChangeNgayThu: (val: string) => void;
   onChangeSoTienThu: (val: string) => void;
+  onChangeLyDoPhat: (val: string) => void;
   onFillFullDebt: () => void;
   onSubmit: (e: React.FormEvent) => void;
 }
@@ -27,11 +29,13 @@ export function FineFormCard({
   selectedReader,
   ngayThu,
   soTienThu,
+  lyDoPhat,
   submitting,
   paymentValidation,
   onSelectReader,
   onChangeNgayThu,
   onChangeSoTienThu,
+  onChangeLyDoPhat,
   onFillFullDebt,
   onSubmit,
 }: FineFormCardProps) {
@@ -112,6 +116,18 @@ export function FineFormCard({
               placeholder="Nhập số tiền thu..."
               disabled={!selectedReader}
               required
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="fine-reason">Lý do phạt</Label>
+            <Input
+              id="fine-reason"
+              type="text"
+              value={lyDoPhat}
+              onChange={(e) => onChangeLyDoPhat(e.target.value)}
+              placeholder="VD: Trả sách quá hạn"
+              disabled={!selectedReader}
             />
           </div>
 

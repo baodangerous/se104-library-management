@@ -66,6 +66,19 @@ export function FineHistoryTable({
           </span>
         ),
       },
+      {
+        accessorKey: 'LyDoPhat',
+        header: 'Lý do / Người lập',
+        cell: ({ row }) => (
+          <div className="text-xs">
+            <div className="text-slate-700">{row.original.LyDoPhat || 'Trả sách quá hạn'}</div>
+            <div className="text-slate-500">
+              {row.original.NguoiLapPhieu || 'Thủ thư'}
+              {row.original.MaPhieuTra ? ` · ${row.original.MaPhieuTra}` : ''}
+            </div>
+          </div>
+        ),
+      },
     ],
     []
   );
