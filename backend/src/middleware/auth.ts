@@ -1,3 +1,4 @@
+import { mayGrant } from "@se104/library-shared/lib/permissions";
 import type { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
 import type { AuthUser, UserRole } from "@se104/library-shared/types/library";
@@ -104,10 +105,8 @@ export async function requireAuth(
         .json({ error: "Tài khoản không tồn tại hoặc đã bị xóa." });
       return;
     }
-    if (user.TrangThai !== "ACTIVE") {
-      res
-        .status(403)
-        .json({ error: "Tài khoản hiện đang bị khóa. Liên hệ Quản trị viên." });
+    if (decoded.role !== user.VaiTro || decoded.username !== user.TenDangNhap || user.TrangThai !== "ACTIVE") {
+      res.status(401).json({ code: "SESSION_INVALID", message: "Tài khoản đã thay đổi hoặc bị khóa. Vui lòng đăng nhập lại." });
       return;
     }
     await loadCardStatus(user);
@@ -122,6 +121,7 @@ export async function hasPermission(
   role: UserRole,
   maQuyen: string,
 ): Promise<boolean> {
+  if (!mayGrant(role, maQuyen)) return false;
   // Admin inherits every defined permission, including newly added ones.
   if (role === "ADMIN") {
     return Boolean(await postgres.one("SELECT 1 FROM quyen WHERE maquyen = $1", [maQuyen]));
@@ -163,6 +163,13 @@ export function requireRole(...roles: UserRole[]) {
     }
     next();
   };
+}
+
+// Reader handlers below this middleware must also verify record ownership.
+export function staffPermission(...permissions: string[]) {
+  const check = requirePermission(...permissions);
+  return (req: AuthenticatedRequest, res: Response, next: NextFunction) =>
+    req.user?.VaiTro === "READER" ? next() : check(req, res, next);
 }
 
 export function requirePermission(...permissions: string[]) {

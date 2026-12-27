@@ -1,3 +1,4 @@
+import { usePermissions } from '../permissions';
 ﻿import * as React from 'react';
 import { Plus, Search } from 'lucide-react';
 import { toast } from 'sonner';
@@ -13,8 +14,8 @@ import { useBooks } from './useBooks';
 import { portalService } from '../../../services/portalService';
 
 export function BooksPage({ userRole }: { userRole: UserRole }) {
-  const canManage = userRole === 'ADMIN' || userRole === 'LIBRARIAN';
-  const canDelete = userRole === 'ADMIN';
+  const canManage = usePermissions().includes('CATALOG_EDIT');
+  const canDelete = canManage && userRole === 'ADMIN';
   const [subTab, setSubTab] = React.useState<'books' | 'authors'>('books');
   const {
     books,

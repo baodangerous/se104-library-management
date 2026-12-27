@@ -560,6 +560,7 @@ function legacyPath(path: string): string {
     [/^\/public\/categories(?=\/|$)/, "/public/theloai"],
     [/^\/public\/regulations(?=\/|$)/, "/public/thamso"],
     [/^\/public\/room-bookings(?=\/|$)/, "/public/datphong"],
+    [/^\/public\/feedback$/, "/public/feedback"],
     [/^\/public\/book-requests(?=\/|$)/, "/public/yeucausach"],
     [/^\/public\/news(?=\/|$)/, "/public/tintuc"],
     [/^\/public\/majors(?=\/|$)/, "/public/nganhhoc"],

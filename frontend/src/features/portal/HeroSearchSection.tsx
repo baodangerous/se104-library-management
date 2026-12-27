@@ -5,6 +5,7 @@ import type { TheLoai } from '../../types/library';
 
 export interface HeroSearchQuery {
   q: string;
+  nguon?: string;
   maTheLoai: string;
   maNganh: string;
   ngonNgu: string;
@@ -20,8 +21,8 @@ interface HeroSearchSectionProps {
 }
 
 const QUICK_CHIPS: Array<{ label: string; patch: Partial<HeroSearchQuery> }> = [
-  { label: 'Giáo trình', patch: { maTheLoai: 'A' } },
-  { label: 'Luận văn', patch: { maTheLoai: 'C' } },
+  { label: 'Giáo trình', patch: { nguon: 'Giáo trình UIT' } },
+  { label: 'Luận văn', patch: { nguon: 'Luận văn UIT' } },
   { label: 'Sách ngoại văn', patch: { ngonNgu: 'Tiếng Anh' } },
 ];
 

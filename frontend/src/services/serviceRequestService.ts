@@ -25,6 +25,10 @@ export const serviceRequestService = {
     return apiRequest<PhongHop[]>('/public/rooms');
   },
 
+  async occupiedRooms(day: string): Promise<LichDatPhong[]> {
+    return apiRequest('/public/datphong?ngayDat=' + encodeURIComponent(day));
+  },
+
   async listRoomBookings(ngayDat?: string): Promise<LichDatPhong[]> {
     const query = ngayDat ? `?ngayDat=${encodeURIComponent(ngayDat)}` : '';
     return apiRequest<LichDatPhong[]>(`${getAuthToken() ? '/datphong' : '/public/datphong'}${query}`);

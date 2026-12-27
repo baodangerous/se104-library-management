@@ -1,7 +1,15 @@
+import { registrationPasswordError } from "@se104/library-shared/lib/registrationPassword";
 import type { Response } from "express";
 import { z } from "zod";
 import type { ThamSo } from "@se104/library-shared/types/library";
 import { postgres } from "../database/postgres";
+
+export function rejectWeakPassword(res: Response, password: string): boolean {
+  const message = registrationPasswordError(password);
+  if (!message) return false;
+  res.status(400).json({ code: "WEAK_PASSWORD", message });
+  return true;
+}
 
 export async function getThamSo(): Promise<ThamSo> {
   const row = await postgres.one<ThamSo>(

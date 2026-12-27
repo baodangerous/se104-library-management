@@ -12,6 +12,9 @@ interface FineFormCardProps {
   selectedReader: DocGia | null;
   ngayThu: string;
   soTienThu: string;
+  returnIds: string[];
+  returnId: string;
+  onReturnChange: (id: string) => void;
   lyDoPhat: string;
   submitting: boolean;
   paymentValidation: { valid: boolean; error?: string; conLai?: number } | null;
@@ -29,6 +32,7 @@ export function FineFormCard({
   selectedReader,
   ngayThu,
   soTienThu,
+  returnIds, returnId, onReturnChange,
   lyDoPhat,
   submitting,
   paymentValidation,
@@ -109,8 +113,8 @@ export function FineFormCard({
             <Input
               id="fine-amount"
               type="number"
-              min={1000}
-              step={1000}
+              min={1}
+              step={1}
               value={soTienThu}
               onChange={(e) => onChangeSoTienThu(e.target.value)}
               placeholder="Nhập số tiền thu..."
@@ -120,9 +124,16 @@ export function FineFormCard({
           </div>
 
           <div className="space-y-1.5">
+            <Label htmlFor="fine-return">Phiếu trả liên quan (nếu có)</Label>
+            <Select id="fine-return" value={returnId} disabled={!selectedReader} onChange={e => onReturnChange(e.target.value)}>
+              <option value="">Không liên kết phiếu trả</option>
+              {returnIds.map(id => <option key={id} value={id}>{id}</option>)}
+            </Select>
+          </div>
+          <div className="space-y-1.5">
             <Label htmlFor="fine-reason">Lý do phạt</Label>
             <Input
-              id="fine-reason"
+              id="fine-reason" required maxLength={255}
               type="text"
               value={lyDoPhat}
               onChange={(e) => onChangeLyDoPhat(e.target.value)}

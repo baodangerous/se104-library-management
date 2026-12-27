@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { Button } from '../../components/ui/button';
 import { ModalDialog } from '../../components/ui/dialog';
 import { Input, Label, Select } from '../../components/ui/input';
-import { serviceRequestService } from '../../services/serviceRequestService';
+import { apiRequest } from '../../services/apiClient';
 import type { AuthUser } from '../../types/library';
 
 interface ContactFeedbackModalProps {
@@ -41,13 +41,9 @@ export function ContactFeedbackModal({
     }
     setSending(true);
     try {
-      await serviceRequestService.createBookRequest({
-        TenTaiLieu: `[Góp ý / Liên hệ] ${topic}`,
-        TacGia: 'Bạn đọc UIT',
-        MaNganh: 'CNTT',
-        NguoiGui: name.trim(),
-        Email: email.trim() || 'bandoc@uit.edu.vn',
-        LyDo: message.trim(),
+      await apiRequest('/public/feedback', {
+        method: 'POST',
+        body: JSON.stringify({ topic, NguoiGui: name.trim(), Email: email.trim(), LyDo: message.trim() }),
       });
       toast.success('Đã gửi ý kiến đóng góp đến Thư viện UIT. Cảm ơn bạn!');
       onOpenChange(false);

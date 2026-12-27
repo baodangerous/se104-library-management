@@ -1,3 +1,4 @@
+import { usePermissions } from '../permissions';
 ﻿import * as React from 'react';
 import { Building2, CheckCircle2, FileCheck2, PackagePlus, Plus, ShoppingCart } from 'lucide-react';
 import { toast } from 'sonner';
@@ -61,7 +62,8 @@ export function AcquisitionsPage({ userRole }: { userRole: UserRole }) {
     void load();
   }, [load]);
 
-  const canApprovePlan = userRole === 'ADMIN';
+  const grants = usePermissions();
+  const canApprovePlan = grants.includes('ACQ_PLAN_APPROVE');
 
   async function handleCreatePlan(e: React.FormEvent) {
     e.preventDefault();
@@ -152,7 +154,7 @@ export function AcquisitionsPage({ userRole }: { userRole: UserRole }) {
                 <Plus className="w-4 h-4" /> Kế hoạch mới
               </Button>
             )}
-            <Button variant="primary" size="sm" onClick={() => setOpenOrder(true)} className="gap-1.5">
+            <Button variant="primary" size="sm" disabled={!canApprovePlan} onClick={() => setOpenOrder(true)} className="gap-1.5">
               <ShoppingCart className="w-4 h-4" /> Lập đơn đặt mua
             </Button>
           </>
@@ -236,7 +238,7 @@ export function AcquisitionsPage({ userRole }: { userRole: UserRole }) {
                     <Badge variant={o.TrangThai === 'Đã nhận đủ' ? 'success' : 'warning'}>{o.TrangThai}</Badge>
                   </td>
                   <td className="px-4 py-3 text-right">
-                    {o.TrangThai !== 'Đã nhận đủ' && (
+                    {o.TrangThai !== 'Đã nhận đủ' && grants.includes('ACQ_RECEIVE') && (
                       <Button
                         variant="outline"
                         size="sm"
@@ -295,7 +297,7 @@ export function AcquisitionsPage({ userRole }: { userRole: UserRole }) {
       ) : (
         <div className="space-y-3">
           <div className="flex justify-end">
-            <Button variant="outline" size="sm" onClick={() => setOpenSupplier(true)} className="gap-1.5">
+            <Button variant="outline" size="sm" disabled={!canApprovePlan} onClick={() => setOpenSupplier(true)} className="gap-1.5">
               <Plus className="w-4 h-4" /> Thêm nhà cung cấp
             </Button>
           </div>

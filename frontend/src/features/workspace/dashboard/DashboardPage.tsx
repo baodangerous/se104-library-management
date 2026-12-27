@@ -1,3 +1,4 @@
+import { usePermissions, canOpen } from '../permissions';
 ﻿import * as React from 'react';
 import {
   BookCopy,
@@ -71,6 +72,7 @@ export function DashboardPage({
   user?: AuthUser;
   onNavigate: (page: NavPageId) => void;
 }) {
+  const grants = usePermissions();
   const [data, setData] = React.useState<DashboardSummary | null>(null);
   const [loading, setLoading] = React.useState(true);
 
@@ -158,7 +160,7 @@ export function DashboardPage({
           </div>
 
           <div className="grid grid-cols-2 gap-2.5 shrink-0">
-            {banner.actions.map(({ target, label, primary, Icon }) => (
+            {banner.actions.filter(item => canOpen(item.target, grants)).map(({ target, label, primary, Icon }) => (
               <button
                 key={target}
                 type="button"

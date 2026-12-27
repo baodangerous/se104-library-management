@@ -1,3 +1,4 @@
+import { toast } from 'sonner';
 ﻿import * as React from 'react';
 import { parseHashRoute, setHashRoute } from '../../lib/hashRouter';
 import { bookService } from '../../services/bookService';
@@ -30,6 +31,7 @@ const DEFAULT_CATALOG_FILTERS: CatalogFilterState = {
 };
 
 interface PublicPortalShellProps {
+  portalDataVersion: number;
   user: AuthUser | null;
   onLoginSuccess: (user: AuthUser) => void;
   onEnterWorkspace: () => void;
@@ -37,6 +39,7 @@ interface PublicPortalShellProps {
 }
 
 export function PublicPortalShell({
+  portalDataVersion,
   user,
   onLoginSuccess,
   onEnterWorkspace,
@@ -46,6 +49,7 @@ export function PublicPortalShell({
     const parsed = parseHashRoute(typeof window !== 'undefined' ? window.location.hash : '');
     return parsed.area === 'portal' ? parsed.tab : 'home';
   });
+  const [loadingCatalog, setLoadingCatalog] = React.useState(true);
   const [books, setBooks] = React.useState<Sach[]>([]);
   const [categories, setCategories] = React.useState<TheLoai[]>([]);
   const [catalogFilters, setCatalogFilters] = React.useState<CatalogFilterState>(
@@ -62,37 +66,37 @@ export function PublicPortalShell({
     setCategories(c);
   }, []);
   React.useEffect(() => {
-    loadCatalog();
-  }, [loadCatalog, activeTab]);
+    void loadCatalog().catch(() => toast.error('Không tải được danh mục. Vui lòng thử lại.')).finally(() => setLoadingCatalog(false));
+  }, [loadCatalog, portalDataVersion]);
 
   usePortalHashSync(books, setActiveTab, setSelectedBook, setPaletteOpen);
 
   const openBookWithHash = (book: Sach | null) => {
     setSelectedBook(book);
-    setHashRoute(book ? `book/${book.MaSach}` : activeTab === 'home' ? '' : activeTab);
+    setHashRoute(book ? `book/${encodeURIComponent(book.MaSach)}` : activeTab === 'home' ? '' : activeTab);
   };
 
   const handleHeroSearch = (query: HeroSearchQuery) => {
-    setCatalogFilters({ ...DEFAULT_CATALOG_FILTERS, ...query });
-    setActiveTab('catalog');
+    setCatalogFilters({ ...DEFAULT_CATALOG_FILTERS, ...query, q: query.q.trim() });
+    handleSelectTab('catalog');
   };
 
   const handleSelectTheme = (themeId: string) => {
     setCatalogFilters({ ...DEFAULT_CATALOG_FILTERS, chuDe: themeId });
-    setActiveTab('catalog');
+    handleSelectTab('catalog');
   };
 
   const handleExploreMajorInMap = (maNganh: string) => {
     setMapFocusMajor(maNganh);
     setMapFocusBookId(null);
-    setActiveTab('knowledge-map');
+    setHashRoute('knowledge-map');
   };
 
   const handleOpenBookInMap = (book: Sach) => {
     setSelectedBook(null);
     setMapFocusMajor('ALL');
     setMapFocusBookId(book.MaSach);
-    setActiveTab('knowledge-map');
+    setHashRoute('knowledge-map');
   };
 
   const handleSelectTab = (tab: PortalTabId) => {
@@ -158,29 +162,31 @@ export function PublicPortalShell({
         onLogout={onLogout}
       />
 
-      <main className="relative z-10 flex-1 max-w-[1560px] w-full mx-auto px-4 sm:px-6 xl:px-9 2xl:px-12 py-7">
+      <main key={portalDataVersion} className="relative z-10 flex-1 max-w-[1560px] w-full mx-auto px-4 sm:px-6 xl:px-9 2xl:px-12 py-7">
         {activeTab === 'home' ? (
           <PortalHomePage
             books={books}
             categories={categories}
             onHeroSearch={handleHeroSearch}
-            onSelectBook={setSelectedBook}
+            onSelectBook={openBookWithHash}
             onSelectTheme={handleSelectTheme}
             onNavigateTab={handleSelectTab}
           />
         ) : null}
         {activeTab === 'catalog' ? (
           <CatalogSearchPage
+            catalog={books}
+            loading={loadingCatalog}
             categories={categories}
             filters={catalogFilters}
             onChangeFilters={setCatalogFilters}
-            onSelectBook={setSelectedBook}
+            onSelectBook={openBookWithHash}
           />
         ) : null}
         {activeTab === 'majors' ? (
           <MajorsCatalogPage
             books={books}
-            onSelectBook={setSelectedBook}
+            onSelectBook={openBookWithHash}
             onExploreMajorInMap={handleExploreMajorInMap}
           />
         ) : null}
@@ -188,7 +194,7 @@ export function PublicPortalShell({
           <KnowledgeMapView
             initialMajor={mapFocusMajor}
             initialBookId={mapFocusBookId}
-            onOpenBookDetail={setSelectedBook}
+            onOpenBookDetail={openBookWithHash}
           />
         ) : null}
         {activeTab === 'services' ? <ServicesPage user={user} /> : null}
@@ -203,8 +209,7 @@ export function PublicPortalShell({
         onClose={() => openBookWithHash(null)}
         onOpenKnowledgeMap={handleOpenBookInMap}
         onRequireLogin={() => {
-          openBookWithHash(null);
-          setHashRoute('login');
+          if (selectedBook) setHashRoute('login?book=' + encodeURIComponent(selectedBook.MaSach));
         }}
       />
 
@@ -223,7 +228,7 @@ export function PublicPortalShell({
       />
 
       <UitLibBotWidget
-        onInspectBook={setSelectedBook}
+        onInspectBook={openBookWithHash}
         onOpenKnowledgeMap={handleOpenBookInMap}
         onExecuteAction={handleChatAction}
       />

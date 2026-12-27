@@ -2,7 +2,15 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
   "installCommand": "npm ci",
-  "buildCommand": "npm run build:frontend",
+  "buildCommand": "npm run build:vercel",
   "outputDirectory": "frontend/dist",
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "functions": {
+    "api/library.js": {
+      "includeFiles": "docs/API_CATALOG.md",
+      "maxDuration": 60
+    }
+  },
+  "rewrites": [
+    { "source": "/api/v1/:path*", "destination": "/api/library" }
+  ]
 }

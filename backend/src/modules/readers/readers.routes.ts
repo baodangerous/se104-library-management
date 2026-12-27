@@ -1,3 +1,4 @@
+import { requirePermission } from "../../middleware/auth";
 import { issueUnlinkedCard } from "../../shared/issue-unlinked-card";
 import { createAsyncRouter } from "../../database/postgres";
 import bcrypt from "bcryptjs";
@@ -39,7 +40,7 @@ router.get("/loaidocgia", requireAuth, async (_req, res) => {
 router.get(
   "/docgia",
   requireAuth,
-  requireRole("ADMIN", "LIBRARIAN"),
+  requirePermission("READER_MANAGE", "CARD_LOCK", "LOAN_CREATE", "RETURN_PROCESS", "FINANCE_COLLECT"),
   async (req, res) => {
     const today = todayIsoDate();
     const q =
@@ -104,7 +105,7 @@ const readerBodySchema = z.object({
 router.post(
   "/docgia",
   requireAuth,
-  requireRole("ADMIN", "LIBRARIAN"),
+  requirePermission("READER_MANAGE"),
   async (req: AuthenticatedRequest, res) => {
     const parsed = readerBodySchema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);
@@ -160,7 +161,7 @@ router.post(
 router.put(
   "/docgia/:id",
   requireAuth,
-  requireRole("ADMIN", "LIBRARIAN"),
+  requirePermission("READER_MANAGE"),
   async (req: AuthenticatedRequest, res) => {
     const id = req.params.id;
     const existing = await db
@@ -226,7 +227,7 @@ router.put(
 router.delete(
   "/docgia/:id",
   requireAuth,
-  requireRole("ADMIN", "LIBRARIAN"),
+  requirePermission("READER_MANAGE"),
   async (req: AuthenticatedRequest, res) => {
     const id = req.params.id;
     const existing = await db

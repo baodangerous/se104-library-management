@@ -52,14 +52,18 @@ test('only the latest invitation can set the initial password and it is consumed
   assert.equal(await inviteAccount(2), true);
   assert.notEqual(oldToken, token);
   assert.equal(digest, activationHash(token));
-  const activate = async (value: string, confirmPassword = 'my-password') => {
+  const validPassword = 'My-password1';
+  const activate = async (value: string, newPassword = validPassword, confirmPassword = newPassword) => {
     const url = 'http://127.0.0.1:' + (server.address() as AddressInfo).port + '/api/v1/auth/activate';
     return (await request(url, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token: value, newPassword: 'my-password', confirmPassword }) })).status;
+      body: JSON.stringify({ token: value, newPassword, confirmPassword }) })).status;
   };
   assert.equal(await activate(oldToken), 400);
-  assert.equal(await activate(token, 'different'), 400);
+  assert.equal(await activate(token, validPassword, 'different'), 400);
+  assert.equal(await activate(token, 'my-password'), 400);
+  assert.equal(digest, activationHash(token));
+  assert.equal(passwordHash, '');
   assert.equal(await activate(token), 200);
   assert.equal(await activate(token), 400);
-  assert.ok(await bcrypt.compare('my-password', passwordHash));
+  assert.ok(await bcrypt.compare(validPassword, passwordHash));
 });

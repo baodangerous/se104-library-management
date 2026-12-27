@@ -1,5 +1,6 @@
+import { requirePermission } from "../../middleware/auth";
 import { issueUnlinkedCard } from "../../shared/issue-unlinked-card";
-import { registrationPasswordError } from "@se104/library-shared/lib/registrationPassword";
+import { rejectWeakPassword } from "../../shared/route-utils";
 import bcrypt from "bcryptjs";
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
@@ -114,8 +115,7 @@ const registerSchema = z.object({
 router.post("/auth/register", loginLimiter, asyncHandler(async (req: AuthenticatedRequest, res) => {
   const parsed = registerSchema.safeParse(req.body);
   if (!parsed.success) return sendZodError(res, parsed.error);
-  const passwordError = registrationPasswordError(parsed.data.MatKhau);
-  if (passwordError) return res.status(400).json({ code: "WEAK_PASSWORD", message: passwordError });
+  if (rejectWeakPassword(res, parsed.data.MatKhau)) return;
   if (!isAuthEmailConfigured()) {
     res.status(503).json({ error: "Email verification is not configured." });
     return;
@@ -224,20 +224,20 @@ const pendingApplications = `
   FROM reader_card_applications a JOIN taikhoan t ON a.account_id = t.mataikhoan
   WHERE a.rejection_reason IS NULL AND t.madocgia IS NULL AND t.vaitro = 'READER' AND t.trangthai = 'ACTIVE'`;
 
-router.get("/auth/reader-registrations/count", requireAuth, requireRole("ADMIN", "LIBRARIAN"), asyncHandler(async (req: AuthenticatedRequest, res) => {
+router.get("/auth/reader-registrations/count", requireAuth, requirePermission("READER_MANAGE"), asyncHandler(async (req: AuthenticatedRequest, res) => {
   const result = await postgres.one(`SELECT ((SELECT COUNT(*) FROM (${pendingApplications}) pending)
     + (SELECT COUNT(*) FROM card_requests WHERE rejection IS NULL AND (kind = 'LOST' OR $1 = 'ADMIN')))::int AS "pendingCards"`, [req.user!.VaiTro]);
   res.set("Cache-Control", "no-store").json(result);
 }));
 
-router.get("/auth/reader-registrations", requireAuth, requireRole("ADMIN", "LIBRARIAN"), asyncHandler(async (_req, res) => {
+router.get("/auth/reader-registrations", requireAuth, requirePermission("READER_MANAGE"), asyncHandler(async (_req, res) => {
   res.json(await postgres.query(pendingApplications + " ORDER BY a.submitted_at"));
 }));
 
 router.get(
   "/auth/unlinked-reader-accounts",
   requireAuth,
-  requireRole("ADMIN", "LIBRARIAN"),
+  requirePermission("READER_MANAGE"),
   asyncHandler(async (_req, res) => {
     const rows = await postgres.query(
       `SELECT mataikhoan AS "MaTaiKhoan", email AS "Email", hoten AS "HoTen", ngaytao AS "NgayTao"
@@ -260,7 +260,7 @@ const linkReaderAccountSchema = z.object({
 router.post(
   "/auth/unlinked-reader-accounts/:accountId/approve",
   requireAuth,
-  requireRole("ADMIN", "LIBRARIAN"),
+  requirePermission("READER_MANAGE"),
   asyncHandler(async (req: AuthenticatedRequest, res) => {
     const parsed = linkReaderAccountSchema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);
@@ -312,7 +312,7 @@ const approveReaderRegistrationSchema = z.object({
 router.post(
   "/auth/reader-registrations/:email/approve",
   requireAuth,
-  requireRole("ADMIN", "LIBRARIAN"),
+  requirePermission("READER_MANAGE"),
   asyncHandler(async (req: AuthenticatedRequest, res) => {
     const parsed = approveReaderRegistrationSchema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);
@@ -389,7 +389,7 @@ router.post(
 router.post(
   "/auth/reader-registrations/:email/reject",
   requireAuth,
-  requireRole("ADMIN", "LIBRARIAN"),
+  requirePermission("READER_MANAGE"),
   asyncHandler(async (req: AuthenticatedRequest, res) => {
     const email = req.params.email.trim().toLowerCase();
     const reason = z.string().trim().min(1).max(500).safeParse(req.body?.LyDo);
@@ -466,7 +466,7 @@ router.post("/auth/forgot-password", recoveryLimiter, asyncHandler(async (req: A
 
 const resetPasswordSchema = z.object({
   token: z.string().min(32).max(128),
-  MatKhauMoi: z.string().min(8).max(128),
+  MatKhauMoi: z.string(),
   XacNhanMatKhau: z.string().min(1),
 }).refine((data) => data.MatKhauMoi === data.XacNhanMatKhau, {
   message: "Password confirmation does not match.", path: ["XacNhanMatKhau"],
@@ -474,6 +474,7 @@ const resetPasswordSchema = z.object({
 router.post("/auth/activate", recoveryLimiter, asyncHandler(async (req: AuthenticatedRequest, res) => {
   const parsed = resetPasswordSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Invalid activation details." });
+  if (rejectWeakPassword(res, parsed.data.MatKhauMoi)) return;
   const digest = activationHash(parsed.data.token);
   const invalid = () => res.status(400).json({ error: "Invalid or expired activation link." });
   const eligible = `activation_hash = $1 AND trangthai = 'PENDING' AND activation_expires_at > NOW()`;
@@ -491,6 +492,7 @@ router.post("/auth/activate", recoveryLimiter, asyncHandler(async (req: Authenti
 router.post("/auth/reset-password", recoveryLimiter, asyncHandler(async (req: AuthenticatedRequest, res) => {
   const parsed = resetPasswordSchema.safeParse(req.body);
   if (!parsed.success) return sendZodError(res, parsed.error);
+  if (rejectWeakPassword(res, parsed.data.MatKhauMoi)) return;
   const tokenHash = createHash("sha256").update(parsed.data.token).digest("hex");
   const row = await postgres.one<{ MaTaiKhoan: number }>(
     `SELECT account_id AS "MaTaiKhoan" FROM password_reset_tokens
@@ -617,7 +619,7 @@ router.get("/auth/me", requireAuth, (req: AuthenticatedRequest, res) => {
 const changePasswordSchema = z
   .object({
     MatKhauHienTai: z.string().min(1, "Vui lòng nhập mật khẩu hiện tại."),
-    MatKhauMoi: z.string().min(8, "Mật khẩu mới phải có tối thiểu 8 ký tự."),
+    MatKhauMoi: z.string(),
     XacNhanMatKhau: z.string().min(1, "Vui lòng xác nhận mật khẩu mới."),
   })
   .refine((d) => d.MatKhauMoi === d.XacNhanMatKhau, {
@@ -635,6 +637,7 @@ router.post(
   asyncHandler(async (req: AuthenticatedRequest, res) => {
     const parsed = changePasswordSchema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);
+    if (rejectWeakPassword(res, parsed.data.MatKhauMoi)) return;
 
     const row = await postgres.one<{
       MaTaiKhoan: number;

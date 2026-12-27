@@ -10,14 +10,14 @@ export function usePortalHashSync(
   setPaletteOpen: React.Dispatch<React.SetStateAction<boolean>>
 ) {
   React.useEffect(() => {
-    const syncFromHash = () => {
+    const syncFromHash = (event?: HashChangeEvent) => {
       const parsed = parseHashRoute(window.location.hash);
       if (parsed.area !== 'portal') return;
       setActiveTab(parsed.tab);
       if (parsed.bookId) {
         const found = books.find((b) => b.MaSach.toUpperCase() === parsed.bookId!.toUpperCase());
-        if (found) setSelectedBook(found);
-      }
+        if (books.length) setSelectedBook(found ?? null);
+      } else if (event) setSelectedBook(null);
     };
     syncFromHash();
     window.addEventListener('hashchange', syncFromHash);

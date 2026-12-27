@@ -8,6 +8,7 @@ export function useRegulations() {
   const [params, setParams] = React.useState<ThamSo | null>(null);
   const [categories, setCategories] = React.useState<TheLoai[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [canEditCategories, setCanEditCategories] = React.useState(false);
   const [savingParams, setSavingParams] = React.useState(false);
 
   const [catModalOpen, setCatModalOpen] = React.useState(false);
@@ -20,10 +21,12 @@ export function useRegulations() {
   const loadData = React.useCallback(async () => {
     try {
       setLoading(true);
-      const [p, c] = await Promise.all([
+      const [p, c, allowed] = await Promise.all([
         adminService.getParams(),
         adminService.listCategories(),
+        adminService.canEditCategories().catch(() => false),
       ]);
+      setCanEditCategories(allowed);
       setParams(p);
       setCategories(c);
     } catch (err) {
@@ -122,6 +125,7 @@ export function useRegulations() {
   return {
     params,
     categories,
+    canEditCategories,
     loading,
     savingParams,
     catModalOpen,

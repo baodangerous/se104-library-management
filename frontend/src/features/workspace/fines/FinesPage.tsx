@@ -1,3 +1,4 @@
+import { usePermissions } from '../permissions';
 ﻿import * as React from 'react';
 import { CheckCircle2, CreditCard, Plus, Scale } from 'lucide-react';
 import { toast } from 'sonner';
@@ -15,8 +16,12 @@ import { FineHistoryTable } from './FineHistoryTable';
 import { useFines } from './useFines';
 
 export function FinesPage({ userRole }: { userRole?: UserRole }) {
-  const state = useFines();
-  const [tab, setTab] = React.useState<'collect' | 'reconcile'>('collect');
+  const grants = usePermissions();
+  const collect = grants.includes('FINANCE_COLLECT');
+  const reconcile = grants.includes('FINANCE_RECONCILE');
+  const approve = grants.includes('FINANCE_ADJUST_APPROVE');
+  const state = useFines(collect);
+  const [tab, setTab] = React.useState<'collect' | 'reconcile'>(collect ? 'collect' : 'reconcile');
   const [reconcileData, setReconcileData] = React.useState<{
     totalSystemCash: number;
     totalOnline: number;
@@ -80,7 +85,7 @@ export function FinesPage({ userRole }: { userRole?: UserRole }) {
         title="Lập phiếu thu tiền phạt & Đối soát"
         description="Ghi nhận thu phạt tại quầy, đối soát giao dịch trực tuyến và lập phiếu điều chỉnh chứng từ đã chốt."
         actions={
-          tab === 'reconcile' ? (
+          tab === 'reconcile' && reconcile ? (
             <Button variant="primary" size="sm" onClick={() => setOpenAdj(true)} className="gap-1.5">
               <Plus className="w-4 h-4" /> Lập phiếu điều chỉnh
             </Button>
@@ -88,14 +93,14 @@ export function FinesPage({ userRole }: { userRole?: UserRole }) {
         }
       />
 
-      <SegmentedTabs
+      {collect && (reconcile || approve) && <SegmentedTabs
         value={tab}
         onChange={setTab}
         items={[
           { id: 'collect', label: 'Lập phiếu thu tiền phạt', icon: CreditCard },
           { id: 'reconcile', label: 'Đối soát thu – chi & Phiếu điều chỉnh', icon: Scale },
         ]}
-      />
+      />}
 
       {tab === 'collect' ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -105,6 +110,9 @@ export function FinesPage({ userRole }: { userRole?: UserRole }) {
             selectedReader={state.selectedReader}
             ngayThu={state.ngayThu}
             soTienThu={state.soTienThu}
+            returnIds={state.returnIds}
+            returnId={state.returnId}
+            onReturnChange={state.setReturnId}
             lyDoPhat={state.lyDoPhat}
             submitting={state.submitting}
             paymentValidation={state.paymentValidation}
@@ -168,7 +176,7 @@ export function FinesPage({ userRole }: { userRole?: UserRole }) {
                       </Badge>
                     </td>
                     <td className="px-4 py-2.5 text-right space-x-1">
-                      {a.TrangThai === 'Chờ duyệt' && userRole === 'ADMIN' && (
+                      {a.TrangThai === 'Chờ duyệt' && approve && (
                         <>
                           <Button size="sm" variant="primary" onClick={() => handleDecideAdj(a.MaPhieuDieuChinh, 'Đã duyệt')} className="text-xs gap-1">
                             <CheckCircle2 className="w-3.5 h-3.5" /> Duyệt

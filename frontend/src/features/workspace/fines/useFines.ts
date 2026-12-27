@@ -6,23 +6,27 @@ import { validateFinePayment } from '../../../services/rules/circulationRules';
 import { formatVnd, todayIsoDate } from '../../../services/rules/dateUtils';
 import type { DocGia, PhieuThuTienPhat } from '../../../types/library';
 
-export function useFines() {
+export function useFines(collect: boolean) {
+  const [returnId, setReturnId] = React.useState('');
+  const [returns, setReturns] = React.useState<Awaited<ReturnType<typeof circulationService.listReturns>>>([]);
   const [readers, setReaders] = React.useState<DocGia[]>([]);
   const [receipts, setReceipts] = React.useState<PhieuThuTienPhat[]>([]);
   const [selectedReaderId, setSelectedReaderId] = React.useState('');
   const [ngayThu, setNgayThu] = React.useState(todayIsoDate());
   const [soTienThu, setSoTienThu] = React.useState('');
-  const [lyDoPhat, setLyDoPhat] = React.useState('Trả sách quá hạn');
+  const [lyDoPhat, setLyDoPhat] = React.useState('');
   const [loading, setLoading] = React.useState(true);
   const [submitting, setSubmitting] = React.useState(false);
 
   const loadData = React.useCallback(async () => {
     try {
       setLoading(true);
-      const [r, p] = await Promise.all([
+      const [r, p, history] = await Promise.all([
         readerService.list(),
         circulationService.listFineReceipts(),
+        circulationService.listReturns(),
       ]);
+      setReturns(history);
       setReaders(r);
       setReceipts(p);
     } catch (err) {
@@ -33,8 +37,8 @@ export function useFines() {
   }, []);
 
   React.useEffect(() => {
-    loadData();
-  }, [loadData]);
+    if (collect) void loadData();
+  }, [collect, loadData]);
 
   const indebtedReaders = React.useMemo(
     () => readers.filter((r) => r.TongNo > 0),
@@ -50,6 +54,8 @@ export function useFines() {
   }, [selectedReader, soTienThu, amountNum]);
 
   function selectReader(id: string) {
+    setReturnId('');
+    setLyDoPhat('');
     setSelectedReaderId(id);
     const reader = readers.find((r) => r.MaDocGia === id);
     setSoTienThu(reader && reader.TongNo > 0 ? String(reader.TongNo) : '');
@@ -76,13 +82,14 @@ export function useFines() {
         MaDocGia: selectedReader.MaDocGia,
         NgayThu: ngayThu,
         SoTienThu: amountNum,
-        LyDoPhat: lyDoPhat.trim() || 'Trả sách quá hạn',
+        LyDoPhat: lyDoPhat.trim(),
+        MaPhieuTra: returnId || undefined,
       });
       toast.success(
         `Đã lập phiếu thu ${res.MaPhieuThu}. Đã thu ${formatVnd(res.SoTienThu)}, còn lại ${formatVnd(res.ConLai)}.`
       );
       setSoTienThu('');
-      setLyDoPhat('Trả sách quá hạn');
+      setLyDoPhat('');
       setSelectedReaderId('');
       await loadData();
     } catch (err) {
@@ -101,6 +108,8 @@ export function useFines() {
     setNgayThu,
     soTienThu,
     setSoTienThu,
+    returnId, setReturnId,
+    returnIds: returns.filter(r => r.MaDocGia === selectedReaderId).map(r => r.MaPhieuTra),
     lyDoPhat,
     setLyDoPhat,
     loading,

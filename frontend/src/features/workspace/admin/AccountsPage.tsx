@@ -1,3 +1,4 @@
+import { mayGrant } from "@se104/library-shared/lib/permissions";
 ﻿import * as React from 'react';
 import { Check, LockKeyhole, Pencil, ShieldCheck, ShieldPlus, Trash2, Users } from 'lucide-react';
 import { toast } from 'sonner';
@@ -226,6 +227,9 @@ export function AccountsPage({ currentRole }: { currentRole: UserRole }) {
                   <tr key={p.MaQuyen} className="hover:bg-slate-50">
                     <td className="px-4 py-2">
                       <p className="font-medium text-slate-800">{p.TenQuyen}</p>
+                      {p.MaQuyen === 'CATALOG_EDIT' && (
+                        <p className="text-xs text-slate-600">Cho phép thêm và sửa thể loại. Chỉ được xóa thể loại chưa có sách.</p>
+                      )}
                       <p className="font-mono text-[10px] text-slate-400">{p.MaQuyen} · {p.NhomChucNang}</p>
                     </td>
                     {(['ADMIN', 'LIBRARIAN', 'READER'] as UserRole[]).map((role) => {
@@ -236,6 +240,9 @@ export function AccountsPage({ currentRole }: { currentRole: UserRole }) {
                             <span className="sr-only">Luôn có quyền</span>
                           </td>
                         );
+                      }
+                      if (!mayGrant(role, p.MaQuyen)) {
+                        return <td key={role} className="text-center text-slate-400" title="Không áp dụng cho vai trò này">—</td>;
                       }
                       const checked = matrix.rolePermissions.some(
                         (rp) => rp.MaVaiTro === role && rp.MaQuyen === p.MaQuyen

@@ -1,0 +1,10 @@
+.env*
+**/.env*
+**/node_modules
+**/dist
+**/*.log
+test-results
+playwright-report
+.git
+docs/QA_*
+database/seed_from_sqlite.sql

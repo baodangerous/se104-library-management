@@ -1,3 +1,4 @@
+import { rejectWeakPassword } from "../../shared/route-utils";
 import { createAsyncRouter, withPostgresTransaction } from "../../database/postgres";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
@@ -17,6 +18,8 @@ import type { AuthUser, UserRole } from "@se104/library-shared/types/library";
 import {
   requireAuth,
   requireRole,
+  hasPermission,
+  requirePermission,
   signToken,
   type AuthenticatedRequest,
 } from "../../middleware/auth";
@@ -29,6 +32,123 @@ export const router = createAsyncRouter();
 /* ===========================
  * BM7.1 & BM7.2: BÁO CÁO THỐNG KÊ
  * =========================== */
+
+async function monthlyLoans(thang: number, nam: number) {
+  const ym = `${nam}-${String(thang).padStart(2, "0")}`;
+  const rawRows = await db
+    .prepare(
+      `SELECT
+        tl.MaTheLoai,
+        tl.TenTheLoai,
+        COUNT(m.MaChiTietMuon)::int AS SoLuotMuon
+       FROM THELOAI tl
+       LEFT JOIN SACH s ON s.MaTheLoai = tl.MaTheLoai
+       LEFT JOIN (
+         SELECT ct.MaChiTietMuon, ct.MaSach
+         FROM CHITIETPHIEUMUON ct
+         JOIN PHIEUMUON pm ON pm.MaPhieuMuon = ct.MaPhieuMuon
+         WHERE substr(pm.NgayMuon, 1, 7) = ?
+       ) m ON m.MaSach = s.MaSach
+       GROUP BY tl.MaTheLoai, tl.TenTheLoai
+       ORDER BY SoLuotMuon DESC, tl.MaTheLoai ASC`,
+    )
+    .all(ym) as {
+    MaTheLoai: string;
+    TenTheLoai: string;
+    SoLuotMuon: number;
+  }[];
+
+  const computed = computeCategoryReportPercentages(rawRows);
+  return {
+    thang,
+    nam,
+    tongSoLuotMuon: computed.tongSoLuotMuon,
+    rows: computed.rows,
+  };
+}
+
+async function lateReturns(ngay: string) {
+  const fineRate = (await getThamSo()).TienPhatMoiNgay ?? 1000;
+  const unreturnedOverdue = await db
+    .prepare(
+      `SELECT
+        ct.MaChiTietMuon,
+        ct.MaSach,
+        s.TenSach,
+        pm.MaDocGia,
+        dg.HoTen AS HoTenDocGia,
+        pm.NgayMuon,
+        ct.HanTra,
+        NULL AS NgayTra
+       FROM CHITIETPHIEUMUON ct
+       JOIN PHIEUMUON pm ON pm.MaPhieuMuon = ct.MaPhieuMuon
+       JOIN SACH s ON s.MaSach = ct.MaSach
+       JOIN DOCGIA dg ON dg.MaDocGia = pm.MaDocGia
+       LEFT JOIN CHITIETPHIEUTRA tr ON tr.MaChiTietMuon = ct.MaChiTietMuon
+       LEFT JOIN PHIEUTRA pt ON pt.MaPhieuTra = tr.MaPhieuTra
+       WHERE (pt.NgayTra IS NULL OR pt.NgayTra > ?) AND ct.HanTra < ?`,
+    )
+    .all(ngay, ngay) as any[];
+
+  const returnedLateOnDate = await db
+    .prepare(
+      `SELECT
+        ct.MaChiTietMuon,
+        ct.MaSach,
+        s.TenSach,
+        pm.MaDocGia,
+        dg.HoTen AS HoTenDocGia,
+        pm.NgayMuon,
+        ct.HanTra,
+        pt.NgayTra,
+        tr.TienPhat
+       FROM CHITIETPHIEUTRA tr
+       JOIN PHIEUTRA pt ON pt.MaPhieuTra = tr.MaPhieuTra
+       JOIN CHITIETPHIEUMUON ct ON ct.MaChiTietMuon = tr.MaChiTietMuon
+       JOIN PHIEUMUON pm ON pm.MaPhieuMuon = ct.MaPhieuMuon
+       JOIN SACH s ON s.MaSach = ct.MaSach
+       JOIN DOCGIA dg ON dg.MaDocGia = pm.MaDocGia
+       WHERE pt.NgayTra <= ? AND pt.NgayTra > ct.HanTra
+       ORDER BY pt.NgayTra DESC`,
+    )
+    .all(ngay) as any[];
+
+  const rows = [
+    ...unreturnedOverdue.map((r) => {
+      const { soNgayTraTre, tienPhat } = calculateReturnFine(r.HanTra, ngay, fineRate);
+      return {
+        ...r,
+        SoNgayTraTre: soNgayTraTre,
+        TienPhatDuKien: tienPhat,
+        TrangThai: "Chưa trả (Quá hạn)" as const,
+      };
+    }),
+    ...returnedLateOnDate.map((r) => {
+      const { soNgayTraTre } = calculateReturnFine(r.HanTra, r.NgayTra);
+      return {
+        MaChiTietMuon: r.MaChiTietMuon,
+        MaSach: r.MaSach,
+        TenSach: r.TenSach,
+        MaDocGia: r.MaDocGia,
+        HoTenDocGia: r.HoTenDocGia,
+        NgayMuon: r.NgayMuon,
+        HanTra: r.HanTra,
+        NgayTra: r.NgayTra,
+        SoNgayTraTre: soNgayTraTre,
+        TienPhatDuKien: r.TienPhat,
+        TrangThai: "Đã trả trễ" as const,
+      };
+    }),
+  ].sort((a, b) => b.SoNgayTraTre - a.SoNgayTraTre);
+
+  const tongTienPhat = rows.reduce((s, r) => s + r.TienPhatDuKien, 0);
+  return {
+    ngay,
+    tongSoSachTre: rows.length,
+    tongTienPhat,
+    rows,
+  };
+}
 
 router.get(
   "/baocao/bm71",
@@ -47,37 +167,7 @@ router.get(
       return;
     }
 
-    const ym = `${nam}-${String(thang).padStart(2, "0")}`;
-    const rawRows = await db
-      .prepare(
-        `SELECT
-          tl.MaTheLoai,
-          tl.TenTheLoai,
-          COUNT(m.MaChiTietMuon)::int AS SoLuotMuon
-         FROM THELOAI tl
-         LEFT JOIN SACH s ON s.MaTheLoai = tl.MaTheLoai
-         LEFT JOIN (
-           SELECT ct.MaChiTietMuon, ct.MaSach
-           FROM CHITIETPHIEUMUON ct
-           JOIN PHIEUMUON pm ON pm.MaPhieuMuon = ct.MaPhieuMuon
-           WHERE substr(pm.NgayMuon, 1, 7) = ?
-         ) m ON m.MaSach = s.MaSach
-         GROUP BY tl.MaTheLoai, tl.TenTheLoai
-         ORDER BY SoLuotMuon DESC, tl.MaTheLoai ASC`,
-      )
-      .all(ym) as {
-      MaTheLoai: string;
-      TenTheLoai: string;
-      SoLuotMuon: number;
-    }[];
-
-    const computed = computeCategoryReportPercentages(rawRows);
-    res.json({
-      thang,
-      nam,
-      tongSoLuotMuon: computed.tongSoLuotMuon,
-      rows: computed.rows,
-    });
+    res.json(await monthlyLoans(thang, nam));
   },
 );
 
@@ -91,86 +181,7 @@ router.get(
         ? req.query.ngay
         : todayIsoDate();
 
-    // Books currently overdue (unreturned as of `ngay` with HanTra < ngay) OR returned late on/before `ngay`
-    // Specifically: unreturned and overdue on `ngay`, PLUS returned late on `ngay`
-    const unreturnedOverdue = await db
-      .prepare(
-        `SELECT
-          ct.MaChiTietMuon,
-          ct.MaSach,
-          s.TenSach,
-          pm.MaDocGia,
-          dg.HoTen AS HoTenDocGia,
-          pm.NgayMuon,
-          ct.HanTra,
-          NULL AS NgayTra
-         FROM CHITIETPHIEUMUON ct
-         JOIN PHIEUMUON pm ON pm.MaPhieuMuon = ct.MaPhieuMuon
-         JOIN SACH s ON s.MaSach = ct.MaSach
-         JOIN DOCGIA dg ON dg.MaDocGia = pm.MaDocGia
-         LEFT JOIN CHITIETPHIEUTRA tr ON tr.MaChiTietMuon = ct.MaChiTietMuon
-         WHERE tr.MaChiTietTra IS NULL AND ct.HanTra < ?`,
-      )
-      .all(ngay) as any[];
-
-    const returnedLateOnDate = await db
-      .prepare(
-        `SELECT
-          ct.MaChiTietMuon,
-          ct.MaSach,
-          s.TenSach,
-          pm.MaDocGia,
-          dg.HoTen AS HoTenDocGia,
-          pm.NgayMuon,
-          ct.HanTra,
-          pt.NgayTra,
-          tr.TienPhat
-         FROM CHITIETPHIEUTRA tr
-         JOIN PHIEUTRA pt ON pt.MaPhieuTra = tr.MaPhieuTra
-         JOIN CHITIETPHIEUMUON ct ON ct.MaChiTietMuon = tr.MaChiTietMuon
-         JOIN PHIEUMUON pm ON pm.MaPhieuMuon = ct.MaPhieuMuon
-         JOIN SACH s ON s.MaSach = ct.MaSach
-         JOIN DOCGIA dg ON dg.MaDocGia = pm.MaDocGia
-         WHERE pt.NgayTra <= ? AND tr.TienPhat > 0
-         ORDER BY pt.NgayTra DESC`,
-      )
-      .all(ngay) as any[];
-
-    const rows = [
-      ...unreturnedOverdue.map((r) => {
-        const { soNgayTraTre, tienPhat } = calculateReturnFine(r.HanTra, ngay);
-        return {
-          ...r,
-          SoNgayTraTre: soNgayTraTre,
-          TienPhatDuKien: tienPhat,
-          TrangThai: "Chưa trả (Quá hạn)" as const,
-        };
-      }),
-      ...returnedLateOnDate.map((r) => {
-        const { soNgayTraTre } = calculateReturnFine(r.HanTra, r.NgayTra);
-        return {
-          MaChiTietMuon: r.MaChiTietMuon,
-          MaSach: r.MaSach,
-          TenSach: r.TenSach,
-          MaDocGia: r.MaDocGia,
-          HoTenDocGia: r.HoTenDocGia,
-          NgayMuon: r.NgayMuon,
-          HanTra: r.HanTra,
-          NgayTra: r.NgayTra,
-          SoNgayTraTre: soNgayTraTre,
-          TienPhatDuKien: r.TienPhat,
-          TrangThai: "Đã trả trễ" as const,
-        };
-      }),
-    ].sort((a, b) => b.SoNgayTraTre - a.SoNgayTraTre);
-
-    const tongTienPhat = rows.reduce((s, r) => s + r.TienPhatDuKien, 0);
-    res.json({
-      ngay,
-      tongSoSachTre: rows.length,
-      tongTienPhat,
-      rows,
-    });
+    res.json(await lateReturns(ngay));
   },
 );
 
@@ -198,7 +209,6 @@ router.get(
 const saveReportSchema = z.object({
   LoaiBaoCao: z.enum(["BM7.1", "BM7.2"]),
   KyBaoCao: z.string().trim().min(1, "Vui lòng cung cấp kỳ báo cáo.").max(64),
-  DuLieuJson: z.string().min(2, "Dữ liệu báo cáo không hợp lệ."),
 });
 
 router.post(
@@ -209,7 +219,16 @@ router.post(
     const parsed = saveReportSchema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);
 
-    const { LoaiBaoCao, KyBaoCao, DuLieuJson } = parsed.data;
+    const { LoaiBaoCao, KyBaoCao } = parsed.data;
+    const [month, year] = KyBaoCao.split("/").map(Number);
+    if (LoaiBaoCao === "BM7.1"
+      ? !/^(0[1-9]|1[0-2])\/(20[0-9]{2}|2100)$/.test(KyBaoCao)
+      : !isValidIsoDate(KyBaoCao)) {
+      return res.status(400).json({ code: "INVALID_PERIOD", message: "Kỳ báo cáo không hợp lệ." });
+    }
+    // Save a version of the report computed from the ledger at save time.
+    const DuLieuJson = JSON.stringify(LoaiBaoCao === "BM7.1"
+      ? await monthlyLoans(month, year) : await lateReturns(KyBaoCao));
     const thoiDiemLap = new Date().toISOString();
     const nguoiLap = req.user!.HoTen || req.user!.TenDangNhap;
     const inserted = (await db
@@ -262,7 +281,7 @@ const thamSoSchema = z.object({
 router.put(
   "/thamso",
   requireAuth,
-  requireRole("ADMIN"),
+  requirePermission("REGULATION_EDIT"),
   async (req: AuthenticatedRequest, res) => {
     const parsed = thamSoSchema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);
@@ -349,6 +368,12 @@ router.put(
   },
 );
 
+const categoryPermission = "CATALOG_EDIT";
+
+router.get("/theloai/access", requireAuth, async (req: AuthenticatedRequest, res) => {
+  res.json({ canEdit: await hasPermission(req.user!.VaiTro, categoryPermission) });
+});
+
 const categorySchema = z.object({
   MaTheLoai: z
     .string()
@@ -362,7 +387,7 @@ const categorySchema = z.object({
 router.post(
   "/theloai",
   requireAuth,
-  requireRole("ADMIN", "LIBRARIAN"),
+  requirePermission(categoryPermission),
   async (req: AuthenticatedRequest, res) => {
     const parsed = categorySchema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);
@@ -403,7 +428,7 @@ router.post(
 router.put(
   "/theloai/:id",
   requireAuth,
-  requireRole("ADMIN", "LIBRARIAN"),
+  requirePermission(categoryPermission),
   async (req: AuthenticatedRequest, res) => {
     const id = req.params.id;
     const schema = z.object({
@@ -442,7 +467,7 @@ router.put(
 router.delete(
   "/theloai/:id",
   requireAuth,
-  requireRole("ADMIN", "LIBRARIAN"),
+  requirePermission(categoryPermission),
   async (req: AuthenticatedRequest, res) => {
     const id = req.params.id;
     const existing = await db
@@ -463,7 +488,8 @@ router.delete(
     ).cnt;
     if (bookCnt > 0) {
       res.status(400).json({
-        error: `Không thể xóa thể loại "${existing.TenTheLoai}" vì đang có ${bookCnt} đầu sách thuộc thể loại này (QĐ8).`,
+        code: "CATEGORY_IN_USE",
+        message: `Không thể xóa thể loại "${existing.TenTheLoai}" vì đang có ${bookCnt} đầu sách thuộc thể loại này (QĐ8).`,
       });
       return;
     }
@@ -488,7 +514,7 @@ router.delete(
 router.get(
   "/taikhoan",
   requireAuth,
-  requireRole("ADMIN"),
+  requirePermission("ACCOUNT_MANAGE"),
   async (_req: AuthenticatedRequest, res) => {
     const rows = await db
       .prepare(
@@ -515,7 +541,7 @@ const createAccountSchema = z.object({
 router.post(
   "/taikhoan",
   requireAuth,
-  requireRole("ADMIN"),
+  requirePermission("ACCOUNT_MANAGE"),
   async (req: AuthenticatedRequest, res) => {
     const parsed = createAccountSchema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);
@@ -573,8 +599,7 @@ router.post(
   },
 );
 
-router.post("/taikhoan/:id/resend-activation", requireAuth, requireRole("ADMIN"),
-  createRateLimiter({ windowMs: 60000, max: 10, message: "Too many invitations." }),
+router.post("/taikhoan/:id/resend-activation", requireAuth, requirePermission("ACCOUNT_MANAGE"), createRateLimiter({ windowMs: 60000, max: 10, message: "Too many invitations." }),
   async (req: AuthenticatedRequest, res) => {
     const id = Number(req.params.id);
     if (!Number.isSafeInteger(id) || id < 1) return res.sendStatus(400);
@@ -592,13 +617,24 @@ const updateAccountSchema = z.object({
     .optional(),
   MaDocGia: z.string().trim().nullable().optional(),
   TrangThai: z.enum(["ACTIVE", "LOCKED"]).optional(),
-  MatKhauMoi: z.string().min(6, "Mật khẩu mới tối thiểu 6 ký tự.").optional(),
+  MatKhauMoi: z.string().optional(),
 });
+
+// Serialize removals so two admins cannot disable each other concurrently.
+async function withAdminGuard(id: number, change: () => Promise<void>) {
+  return withPostgresTransaction(async tx => {
+    const admins = await tx.query<{ MaTaiKhoan: number }>(
+      "SELECT mataikhoan FROM taikhoan WHERE vaitro='ADMIN' AND trangthai='ACTIVE' ORDER BY mataikhoan FOR UPDATE");
+    if (admins.length === 1 && Number(admins[0].MaTaiKhoan) === id) return false;
+    await change();
+    return true;
+  });
+}
 
 router.put(
   "/taikhoan/:id",
   requireAuth,
-  requireRole("ADMIN"),
+  requirePermission("ACCOUNT_MANAGE"),
   async (req: AuthenticatedRequest, res) => {
     const id = Number(req.params.id);
     const existing = await db
@@ -643,6 +679,7 @@ router.put(
           ? d.MaDocGia
           : existing.MaDocGia
         : null;
+    if (d.MatKhauMoi !== undefined && rejectWeakPassword(res, d.MatKhauMoi)) return;
     const nextHash = d.MatKhauMoi
       ? bcrypt.hashSync(d.MatKhauMoi, 10)
       : existing.MatKhauHash;
@@ -651,11 +688,18 @@ router.put(
       return res.status(400).json({ code: "INVALID_READER", message: "Thẻ độc giả không tồn tại." });
     }
     try {
-      await db.prepare(
-        `UPDATE TAIKHOAN
-         SET HoTen = ?, Email = ?, VaiTro = ?, MaDocGia = ?, TrangThai = ?, MatKhauHash = ?
-         WHERE MaTaiKhoan = ?`,
-      ).run(nextHoTen, d.Email !== undefined ? d.Email?.trim().toLowerCase() || null : existing.Email ?? null, nextVaiTro, nextMaDocGia, nextTrangThai, nextHash, id);
+      const update = async () => {
+        await db.prepare(
+          `UPDATE TAIKHOAN
+           SET HoTen = ?, Email = ?, VaiTro = ?, MaDocGia = ?, TrangThai = ?, MatKhauHash = ?
+           WHERE MaTaiKhoan = ?`,
+        ).run(nextHoTen, d.Email !== undefined ? d.Email?.trim().toLowerCase() || null : existing.Email ?? null, nextVaiTro, nextMaDocGia, nextTrangThai, nextHash, id);
+      };
+      if (nextTrangThai !== "ACTIVE" || nextVaiTro !== "ADMIN") {
+        if (!await withAdminGuard(id, update)) return res.status(409).json({ code: "LAST_ADMIN", message: "Cần giữ ít nhất một quản trị viên hoạt động." });
+      } else {
+        await update();
+      }
     } catch (error) {
       if ((error as { constraint?: string }).constraint !== "uq_taikhoan_reader") throw error;
       return res.status(409).json({ code: "CARD_LINKED", message: "Thẻ này đã liên kết với tài khoản khác." });
@@ -683,7 +727,7 @@ router.put(
 router.delete(
   "/taikhoan/:id",
   requireAuth,
-  requireRole("ADMIN"),
+  requirePermission("ACCOUNT_MANAGE"),
   async (req: AuthenticatedRequest, res) => {
     const id = Number(req.params.id);
     if (id === req.user!.MaTaiKhoan) {
@@ -699,7 +743,10 @@ router.delete(
       res.status(404).json({ error: "Không tìm thấy tài khoản." });
       return;
     }
-    await db.prepare("DELETE FROM TAIKHOAN WHERE MaTaiKhoan = ?").run(id);
+    const removed = await withAdminGuard(id, async () => {
+      await db.prepare("DELETE FROM TAIKHOAN WHERE MaTaiKhoan = ?").run(id);
+    });
+    if (!removed) return res.status(409).json({ code: "LAST_ADMIN", message: "Cần giữ ít nhất một quản trị viên hoạt động." });
     await writeAuditLog({
       MaTaiKhoan: req.user!.MaTaiKhoan,
       TenDangNhap: req.user!.TenDangNhap,
@@ -715,7 +762,7 @@ router.delete(
 router.get(
   "/nhatky",
   requireAuth,
-  requireRole("ADMIN"),
+  requirePermission("AUDIT_VIEW"),
   async (req, res) => {
     const limit = Math.min(200, Math.max(10, Number(req.query.limit) || 100));
     const rows = await db
@@ -728,7 +775,7 @@ router.get(
 router.get(
   "/hethong/backup",
   requireAuth,
-  requireRole("ADMIN"),
+  requirePermission("BACKUP_MANAGE"),
   async (req: AuthenticatedRequest, res) => {
     const snapshot = {
       version: "1.0",
@@ -784,7 +831,7 @@ const restoreSchema = z.object({
 router.post(
   "/hethong/restore",
   requireAuth,
-  requireRole("ADMIN"),
+  requirePermission("BACKUP_MANAGE"),
   async (req: AuthenticatedRequest, res) => {
     const parsed = restoreSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -938,8 +985,8 @@ router.post(
         }
 
         const insPThu = db.prepare(
-          `INSERT INTO PHIEUTHUTIENPHAT (MaPhieuThu, MaDocGia, NgayThu, TongNoTruocThu, SoTienThu, ConLai)
-           VALUES (?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO PHIEUTHUTIENPHAT (MaPhieuThu, MaDocGia, NgayThu, TongNoTruocThu, SoTienThu, ConLai, MaPhieuTra, LyDoPhat, NguoiLapPhieu)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         );
         for (const r of t.PHIEUTHUTIENPHAT) {
           await insPThu.run(
@@ -948,7 +995,7 @@ router.post(
             String(r.NgayThu),
             Number(r.TongNoTruocThu),
             Number(r.SoTienThu),
-            Number(r.ConLai),
+            Number(r.ConLai), r.MaPhieuTra ?? null, r.LyDoPhat ?? "Chưa ghi nhận", r.NguoiLapPhieu ?? null,
           );
         }
 

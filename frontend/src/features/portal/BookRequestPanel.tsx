@@ -28,15 +28,6 @@ export function BookRequestPanel({ user }: BookRequestPanelProps) {
   const [lyDo, setLyDo] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
 
-  const loadList = React.useCallback(async () => {
-    const rows = await serviceRequestService.listBookRequests();
-    setRequests(rows);
-  }, []);
-
-  React.useEffect(() => {
-    loadList();
-  }, [loadList]);
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!tenTaiLieu.trim() || !nguoiGui.trim()) {
@@ -45,7 +36,7 @@ export function BookRequestPanel({ user }: BookRequestPanelProps) {
     }
     setSubmitting(true);
     try {
-      await serviceRequestService.createBookRequest({
+      const saved = await serviceRequestService.createBookRequest({
         TenTaiLieu: tenTaiLieu,
         TacGia: tacGia,
         MaNganh: maNganh,
@@ -57,7 +48,7 @@ export function BookRequestPanel({ user }: BookRequestPanelProps) {
       setTenTaiLieu("");
       setTacGia("");
       setLyDo("");
-      await loadList();
+      setRequests(previous => [saved, ...previous]);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Gửi yêu cầu thất bại.");
     } finally {
@@ -176,7 +167,7 @@ export function BookRequestPanel({ user }: BookRequestPanelProps) {
       <div className="lg:col-span-6 bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-slate-900">
-            Danh sách đề xuất đã tiếp nhận
+            Đề xuất vừa gửi trong phiên này
           </h3>
           <span className="text-xs text-slate-500">
             {requests.length} yêu cầu

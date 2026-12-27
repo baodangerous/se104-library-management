@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { ChevronDown, ChevronsUpDown, HelpCircle } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { useLibraryPolicy } from './useLibraryPolicy';
 
 interface FaqItem {
   id: string;
@@ -9,52 +10,50 @@ interface FaqItem {
   answer: string;
 }
 
-const FAQ_ITEMS: FaqItem[] = [
-  {
-    id: 'faq-1',
-    category: 'Tài khoản & Thẻ',
-    question: 'Tên đăng nhập và mật khẩu tài khoản Thư viện UIT được quy định ra sao?',
-    answer:
-      'Sinh viên đăng nhập bằng mã tài khoản thư viện gắn với MSSV (dạng 15000 + MSSV), Cán bộ – Giảng viên dùng mã tài khoản theo mã cán bộ. Sau khi đăng nhập cổng thông tin hoặc Workspace, bạn có thể bấm nút "Đổi mật khẩu" ngay trên thanh công cụ để đổi sang mật khẩu cá nhân, hoặc đặt lại qua ldap.vnulib.edu.vn nếu quên mật khẩu.',
-  },
-  {
-    id: 'faq-2',
-    category: 'Mượn – Trả & Gia hạn',
-    question: 'Sinh viên được mượn tối đa bao nhiêu cuốn sách và gia hạn như thế nào?',
-    answer:
-      'Giáo trình: tối đa 5 cuốn trong 90 ngày (gia hạn 2 lần, mỗi lần 15 ngày). Sách tham khảo: tối đa 3 cuốn trong 21 ngày (gia hạn 2 lần, mỗi lần 7 ngày). Mượn liên thông trong Hệ thống Thư viện ĐHQG-HCM: 5 cuốn trong 21 ngày. Luận văn, luận án và khóa luận chỉ phục vụ đọc tại chỗ. Bạn có thể bấm gia hạn trực tuyến trước ngày hết hạn 1–2 ngày.',
-  },
-  {
-    id: 'faq-3',
-    category: 'Đặt phòng nhóm',
-    question: 'Cách đăng ký phòng học nhóm A2.01, A2.02 và mượn khóa tủ cá nhân?',
-    answer:
-      'Bạn chọn mục Dịch vụ → Đặt phòng họp nhóm (tối thiểu 3 người/nhóm), chọn phòng A2.01 hoặc A2.02 và khung giờ phù hợp. Khi đến giờ sử dụng, đại diện nhóm mang thẻ sinh viên/thẻ thư viện đến quầy tầng 2 để xuất trình và nhận chìa khóa phòng hoặc khóa tủ giữ đồ.',
-  },
-  {
-    id: 'faq-4',
-    category: 'CSDL & Nguồn mở',
-    question: 'Làm sao truy cập từ xa các CSDL IEEE Xplore, Scopus, Springer và kho số UIT?',
-    answer:
-      'Tài khoản thư viện dùng chung cho OPAC, ứng dụng VNUHCM Libraries, kho số ir.vnulib.edu.vn và cổng tìm kiếm tập trung EDS. Để kích hoạt hoặc gia hạn quyền truy cập CSDL dùng chung ĐHQG-HCM, bạn kết nối Zalo Thư viện Trung tâm (vnulib.edu.vn), gửi mã thẻ thư viện kèm nội dung "Đăng ký/Gia hạn truy cập CSDL" (CB-GV miễn phí; Sinh viên miễn phí năm đầu, từ năm 2 là 25.000đ/năm).',
-  },
-  {
-    id: 'faq-5',
-    category: 'Đề xuất tài liệu',
-    question: 'Sinh viên muốn đề xuất mua thêm sách mới hoặc nộp luận văn thì làm ở đâu?',
-    answer:
-      'Để đề xuất bổ sung giáo trình/sách chuyên ngành mới, bạn gửi biểu mẫu tại mục Dịch vụ → Yêu cầu bổ sung tài liệu; Thủ thư sẽ tiếp nhận và cập nhật trạng thái duyệt mua ngay trên hệ thống. Đối với luận văn/khóa luận tốt nghiệp, bạn nộp bản in tại quầy và tải bản số lên kho lưu trữ ir.vnulib.edu.vn.',
-  },
-  {
-    id: 'faq-6',
-    category: 'Giờ phục vụ & Hỗ trợ',
-    question: 'Thư viện UIT mở cửa vào khung giờ nào và liên hệ qua kênh nào?',
-    answer:
-      'Thư viện UIT (Tòa nhà A, Khu phố 34, P. Linh Xuân, TP.HCM) mở cửa Thứ 2 – Thứ 6 từ 07:30 đến 18:00, Thứ 7 từ 08:00 đến 16:00 (nghỉ Chủ nhật và ngày lễ). Khi cần hỗ trợ mượn trả hoặc tài khoản, bạn có thể gửi góp ý trực tiếp qua nút "Liên hệ & Góp ý" trên thanh điều hướng hoặc email thuvien@uit.edu.vn.',
-  },
-];
-
 export function PortalFaqSection() {
+  const policy = useLibraryPolicy();
+  const items: FaqItem[] = [
+    {
+      id: 'login', category: 'Tài khoản', question: 'Tôi đăng nhập bằng gì nếu chưa có thẻ?',
+      answer: 'Dùng email và mật khẩu đã đăng ký. Nếu được quản trị viên mời, hãy mở liên kết trong email để tự đặt mật khẩu. Nếu quên mật khẩu, chọn “Quên mật khẩu?” trên trang đăng nhập.',
+    },
+    {
+      id: 'card', category: 'Thẻ độc giả', question: 'Đăng ký tài khoản xong, tôi đã có thể mượn sách chưa?',
+      answer: 'Bạn cần thẻ còn hiệu lực để mượn sách. ' + policy.card,
+    },
+    {
+      id: 'loans', category: 'Mượn và trả sách', question: 'Tôi được mượn bao nhiêu quyển và gia hạn thế nào?',
+      answer: policy.loans,
+    },
+    {
+      id: 'fine', category: 'Trả trễ', question: 'Tiền phạt trả trễ được tính thế nào?',
+      answer: 'Mỗi quyển trả trễ bị tính ' + policy.fine + ' cho mỗi ngày quá hạn. Bạn có thể xem hạn trả và công nợ trong mục “Thẻ & Lịch sử mượn”.',
+    },
+    {
+      id: 'reserve', category: 'Đặt trước', question: 'Tôi có thể giữ chỗ một cuốn sách bằng cách nào?',
+      answer: 'Tìm sách trong mục “Tra cứu”, mở chi tiết và đăng nhập nếu cần. Khi có thẻ còn hiệu lực, chọn “Đặt trước sách”. Xem trạng thái hoặc hủy yêu cầu trong “Thẻ & Lịch sử mượn”.',
+    },
+    {
+      id: 'renew', category: 'Thẻ độc giả', question: 'Tôi có thể gia hạn thẻ đã hết hạn không?',
+      answer: policy.renewal,
+    },
+    {
+      id: 'lost', category: 'Thẻ độc giả', question: 'Tôi cần làm gì khi mất thẻ vật lý?',
+      answer: 'Trong “Thẻ & Lịch sử mượn”, chọn “Báo mất thẻ vật lý”. Khi bạn xác nhận, thẻ và mã QR sẽ bị khóa ngay. Mang giấy tờ tùy thân đến quầy để xác minh và nhận thẻ mới.',
+    },
+    {
+      id: 'room', category: 'Phòng học nhóm', question: 'Làm sao để đặt phòng học nhóm?',
+      answer: 'Đăng nhập bằng tài khoản có thẻ còn hiệu lực. Chọn “Dịch vụ” → “Đặt phòng họp nhóm”, chọn phòng, ngày và khung giờ rồi gửi yêu cầu. Theo dõi kết quả ở phần lịch đặt phòng.',
+    },
+    {
+      id: 'hours', category: 'Giờ phục vụ', question: 'Làm sao biết thư viện có đang mở cửa?',
+      answer: 'Cuộn xuống cuối trang để xem lịch phục vụ và trạng thái mở cửa. Bạn cũng có thể hỏi UIT LibBot về giờ mở cửa trước khi đến thư viện.',
+    },
+    {
+      id: 'resources', category: 'Học liệu số', question: 'Tôi tìm kho số và nguồn học liệu mở ở đâu?',
+      answer: 'Vào “Dịch vụ” → “Chính sách thẻ & Mượn sách”, tìm phần “Tài nguyên và dịch vụ bên ngoài”. Một số cổng liên kết có thể yêu cầu tài khoản riêng.',
+    },
+  ];
   const [openIds, setOpenIds] = React.useState<Set<string>>(() => new Set());
 
   const toggleItem = (id: string) => {
@@ -66,9 +65,9 @@ export function PortalFaqSection() {
     });
   };
 
-  const allExpanded = openIds.size === FAQ_ITEMS.length;
+  const allExpanded = openIds.size === items.length;
   const toggleAllItems = () => {
-    setOpenIds(allExpanded ? new Set() : new Set(FAQ_ITEMS.map((i) => i.id)));
+    setOpenIds(allExpanded ? new Set() : new Set(items.map((i) => i.id)));
   };
 
   return (
@@ -98,7 +97,7 @@ export function PortalFaqSection() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
-        {FAQ_ITEMS.map((item) => {
+        {items.map((item) => {
           const isOpen = openIds.has(item.id);
           return (
             <div
@@ -132,6 +131,7 @@ export function PortalFaqSection() {
                 />
               </button>
               <div
+                aria-hidden={!isOpen}
                 className={cn(
                   'grid transition-all duration-200 ease-in-out',
                   isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'

@@ -1,8 +1,7 @@
-﻿import * as React from 'react';
-import * as Tabs from '@radix-ui/react-tabs';
+import { usePermissions } from '../workspace/permissions';
+﻿import * as Tabs from '@radix-ui/react-tabs';
 import { BookPlus, DoorOpen, ShieldCheck } from 'lucide-react';
-import { bookService } from '../../services/bookService';
-import type { AuthUser, ThamSo } from '../../types/library';
+import type { AuthUser } from '../../types/library';
 import { BookRequestPanel } from './BookRequestPanel';
 import { RoomBookingPanel } from './RoomBookingPanel';
 import { ServicePoliciesAndTools } from './ServicePoliciesAndTools';
@@ -12,12 +11,7 @@ interface ServicesPageProps {
 }
 
 export function ServicesPage({ user }: ServicesPageProps) {
-  const [params, setParams] = React.useState<ThamSo | null>(null);
-
-  React.useEffect(() => {
-    bookService.getPublicParams().then(setParams).catch(() => {});
-  }, []);
-
+  const mayRequest = usePermissions().includes('ACQ_REQUEST');
   return (
     <div className="space-y-6">
       <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-xs">
@@ -37,13 +31,13 @@ export function ServicesPage({ user }: ServicesPageProps) {
             <DoorOpen className="w-4 h-4" />
             Đặt phòng họp nhóm
           </Tabs.Trigger>
-          <Tabs.Trigger
+          {mayRequest && <Tabs.Trigger
             value="requests"
             className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 data-[state=active]:bg-[#0054A6] data-[state=active]:text-white transition-colors cursor-pointer"
           >
             <BookPlus className="w-4 h-4" />
             Yêu cầu bổ sung tài liệu
-          </Tabs.Trigger>
+          </Tabs.Trigger>}
           <Tabs.Trigger
             value="policies"
             className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 data-[state=active]:bg-[#0054A6] data-[state=active]:text-white transition-colors cursor-pointer"
@@ -64,12 +58,12 @@ export function ServicesPage({ user }: ServicesPageProps) {
             </p>}
         </Tabs.Content>
 
-        <Tabs.Content value="requests">
+        {mayRequest && <Tabs.Content value="requests">
           <BookRequestPanel user={user} />
-        </Tabs.Content>
+        </Tabs.Content>}
 
         <Tabs.Content value="policies">
-          <ServicePoliciesAndTools params={params} />
+          <ServicePoliciesAndTools />
         </Tabs.Content>
       </Tabs.Root>
     </div>

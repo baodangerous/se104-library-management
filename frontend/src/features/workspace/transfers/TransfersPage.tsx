@@ -1,3 +1,4 @@
+import { usePermissions } from '../permissions';
 ﻿import * as React from 'react';
 import { ArrowLeftRight, CheckCircle2, PackageCheck, Plus, Truck, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
@@ -70,7 +71,8 @@ export function TransfersPage({ userRole }: { userRole: UserRole }) {
     }
   }
 
-  const canApprove = userRole === 'ADMIN';
+  const grants = usePermissions();
+  const canApprove = grants.includes('TRANSFER_APPROVE');
 
   return (
     <div className="space-y-6">
@@ -79,7 +81,7 @@ export function TransfersPage({ userRole }: { userRole: UserRole }) {
         title="Điều chuyển tài liệu giữa chi nhánh"
         description="Theo dõi vòng đời 7 bước (QĐ29): chi nhánh quản lý bản sao chỉ cập nhật khi xác nhận nhập kho."
         actions={
-          <Button variant="primary" size="sm" onClick={() => setOpenCreate(true)} className="gap-1.5">
+          <Button variant="primary" size="sm" disabled={!grants.includes('TRANSFER_CREATE')} onClick={() => setOpenCreate(true)} className="gap-1.5">
             <Plus className="w-4 h-4" /> Lập phiếu điều chuyển
           </Button>
         }
@@ -141,12 +143,12 @@ export function TransfersPage({ userRole }: { userRole: UserRole }) {
                         </Button>
                       </>
                     )}
-                    {t.TrangThai === 'Đã duyệt' && (
+                    {grants.includes('TRANSFER_WAREHOUSE') && t.TrangThai === 'Đã duyệt' && (
                       <Button size="sm" variant="outline" onClick={() => handleTransition(t.SoPhieuDC, 'Đã xuất kho')} className="text-xs gap-1">
                         <Truck className="w-3.5 h-3.5" /> Xác nhận xuất kho
                       </Button>
                     )}
-                    {t.TrangThai === 'Đã xuất kho' && (
+                    {grants.includes('TRANSFER_WAREHOUSE') && t.TrangThai === 'Đã xuất kho' && (
                       <>
                         <Button size="sm" variant="primary" onClick={() => handleTransition(t.SoPhieuDC, 'Đã nhập kho')} className="text-xs gap-1">
                           <PackageCheck className="w-3.5 h-3.5" /> Xác nhận nhập kho

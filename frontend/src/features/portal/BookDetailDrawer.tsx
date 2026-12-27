@@ -69,12 +69,14 @@ export function BookDetailDrawer({
       authors: string;
     }>
   >([]);
+  const [citation, setCitation] = React.useState("");
   const [scholarLoading, setScholarLoading] = React.useState(false);
   const [rating, setRating] = React.useState(5);
   const [comment, setComment] = React.useState("");
 
   React.useEffect(() => {
     if (!book) return;
+    setCitation("");
     setDrmPreview(null);
     setScholarHits([]);
     operationalService
@@ -103,11 +105,11 @@ export function BookDetailDrawer({
 
   async function handleReserve() {
     if (!book) return;
-    if (!user?.MaDocGia) {
-      toast.info("Vui lòng đăng nhập tài khoản Độc giả để đặt trước sách.");
+    if (!user) {
       onRequireLogin?.();
       return;
     }
+    if (!user.MaDocGia || user.hasActiveCard === false) return;
     setReserving(true);
     try {
       const res = await reservationService.create(book.MaSach, user.MaDocGia);
@@ -122,7 +124,7 @@ export function BookDetailDrawer({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end">
+    <div className="fixed inset-0 z-[60] flex justify-end">
       <div
         className="fixed inset-0 bg-slate-900/40 backdrop-blur-[1px]"
         onClick={onClose}
@@ -378,6 +380,8 @@ export function BookDetailDrawer({
               <Quote className="w-3.5 h-3.5 text-[#0054A6]" /> Trích dẫn &amp;
               Xuất chuẩn thư mục
             </p>
+            {citation && <textarea readOnly rows={4} value={citation} aria-label="Nội dung trích dẫn"
+              className="w-full rounded-lg border p-2 text-xs" onFocus={event => event.currentTarget.select()} />}
             <div className="flex flex-wrap gap-1.5">
               {(["ieee", "apa", "bibtex", "marc21"] as const).map((fmt) => (
                 <button
@@ -389,8 +393,15 @@ export function BookDetailDrawer({
                         book.MaSach,
                         fmt,
                       );
-                      if (!res.content || !navigator.clipboard) throw new Error("Clipboard unavailable");
-                      await navigator.clipboard.writeText(res.content);
+                      if (!res.content) throw new Error("Empty citation");
+                      try {
+                        await navigator.clipboard.writeText(res.content);
+                        setCitation("");
+                      } catch {
+                        setCitation(res.content);
+                        toast.info("Trình duyệt không cho sao chép tự động. Hãy chọn nội dung trích dẫn bên dưới.");
+                        return;
+                      }
                       toast.success(
                         `Đã sao chép trích dẫn chuẩn ${fmt.toUpperCase()}.`,
                       );
@@ -565,7 +576,7 @@ export function BookDetailDrawer({
           <Button
             variant="primary"
             className="flex-1 gap-1.5"
-            disabled={reserving || !user?.MaDocGia || user.hasActiveCard === false}
+            disabled={reserving || (user ? !user.MaDocGia || user.hasActiveCard === false : !onRequireLogin)}
             onClick={handleReserve}
           >
             <BookmarkPlus className="w-4 h-4" />

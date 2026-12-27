@@ -1,3 +1,7 @@
+import { SEED_CAUHINHCONG } from "@se104/library-shared/database/seedPortalData";
+import { slotKey, slotUnavailable } from "@se104/library-shared/services/rules/roomSlots";
+import { staffPermission } from "../../middleware/auth";
+import { requirePermission } from "../../middleware/auth";
 import { lockTitles, syncReservations } from "../../shared/reservation-queue";
 import { createAsyncRouter, withPostgresTransaction } from "../../database/postgres";
 import {
@@ -113,17 +117,19 @@ portalRouter.post("/public/datphong", requireAuth, requireActiveCard, async (req
   if (req.user!.VaiTro === "READER") {
     req.body = { ...req.body, MaSoSV: req.user!.MaDocGia, NguoiDat: req.user!.HoTen, Email: req.user!.TenDangNhap };
   }
-  const { MaPhong, NguoiDat, MaSoSV, Email, NgayDat, KhungGio, MucDich } =
+  const { MaPhong, NguoiDat, MaSoSV, Email, NgayDat, KhungGio: requested, MucDich } =
     req.body ?? {};
-  if (typeof KhungGio !== "string" || !KhungGio.trim())
+  if (typeof requested !== "string" || !requested.trim())
     return res.status(400).json({ code: "TIME_REQUIRED", message: "Vui lòng chọn khung giờ đặt phòng." });
   if (!isValidIsoDate(NgayDat))
     return res.status(400).json({ error: "Ngày đặt phòng không hợp lệ." });
-  if (diffDaysIso(NgayDat, todayIsoDate()) < 0) {
-    return res
-      .status(400)
-      .json({ error: "Không thể đặt phòng cho ngày trong quá khứ." });
-  }
+  const config = await db.prepare("SELECT valueJson FROM PORTAL_META WHERE key = 'config'").get() as { valueJson: string } | undefined;
+  const slots: string[] | undefined = config && JSON.parse(config.valueJson).khungGioDatPhong;
+  const KhungGio = (slots?.length ? slots : SEED_CAUHINHCONG.khungGioDatPhong)
+    .find(slot => slotKey(slot) === slotKey(requested));
+  if (!KhungGio) return res.status(400).json({ code: 'INVALID_SLOT', message: 'Khung giờ không có trong lịch thư viện.' });
+  const reason = slotUnavailable(NgayDat, KhungGio);
+  if (reason) return res.status(400).json({ code: 'CLOSED_SLOT', message: reason });
   const room = await db
     .prepare("SELECT * FROM PHONGHOP WHERE MaPhong = ?")
     .get(MaPhong) as
@@ -134,12 +140,12 @@ portalRouter.post("/public/datphong", requireAuth, requireActiveCard, async (req
   if (room.TrangThai !== "Sẵn sàng")
     return res.status(400).json({ error: "Phòng họp này hiện đang bảo trì." });
   const tx = db.transaction(async () => {
-    const conflict = await db
-      .prepare(
-        `SELECT 1 FROM DATPHONG WHERE TrangThai IN ('Chờ duyệt', 'Đã xác nhận') AND MaPhong = ? AND NgayDat = ? AND KhungGio = ?`,
-      )
-      .get(MaPhong, NgayDat, KhungGio);
-    if (conflict) return null;
+    // Serialize both the availability check and nextCode across rooms.
+    await db.prepare("SELECT pg_advisory_xact_lock(hashtext('room-booking-id'))").get();
+    const occupied = await db.prepare(
+      "SELECT KhungGio FROM DATPHONG WHERE TrangThai IN ('Chờ duyệt', 'Đã xác nhận') AND MaPhong = ? AND NgayDat = ?",
+    ).all(MaPhong, NgayDat) as { KhungGio: string }[];
+    if (occupied.some(row => slotKey(row.KhungGio) === slotKey(KhungGio))) return null;
     const maDatPhong = await nextCode("DATPHONG", "MaDatPhong", "DP");
     await db.prepare(
       `INSERT INTO DATPHONG (MaDatPhong, MaPhong, NguoiDat, MaSoSV, Email, NgayDat, KhungGio, MucDich, TrangThai)
@@ -216,9 +222,19 @@ portalRouter.patch(
         .status(400)
         .json({ error: "Trạng thái đặt phòng không hợp lệ." });
     }
+    const current = await db.prepare("SELECT NgayDat, KhungGio, TrangThai FROM DATPHONG WHERE MaDatPhong = ?")
+      .get(req.params.id) as { NgayDat: string; KhungGio: string; TrangThai: string } | undefined;
+    if (!current) return res.status(404).json({ message: "Không tìm thấy lịch đặt phòng." });
+    if (current.TrangThai === "Đã hủy" || current.TrangThai === trangThai) {
+      return res.status(409).json({ message: "Lịch đặt phòng đã được xử lý. Hãy tải lại danh sách." });
+    }
+    if (trangThai !== "Đã hủy") {
+      const reason = slotUnavailable(current.NgayDat, current.KhungGio);
+      if (reason) return res.status(409).json({ message: reason });
+    }
     const info = await db
-      .prepare("UPDATE DATPHONG SET TrangThai = ? WHERE MaDatPhong = ?")
-      .run(trangThai, req.params.id);
+      .prepare("UPDATE DATPHONG SET TrangThai = ? WHERE MaDatPhong = ? AND TrangThai = ?")
+      .run(trangThai, req.params.id, current.TrangThai);
     if (info.changes === 0)
       return res.status(404).json({ error: "Không tìm thấy lịch đặt phòng." });
     const booking = await db
@@ -271,7 +287,16 @@ portalRouter.get(
   },
 );
 
-portalRouter.post("/public/yeucausach", async (req, res) => {
+portalRouter.post("/public/yeucausach", requireAuth, requirePermission("ACQ_REQUEST"), saveRequest);
+portalRouter.post("/public/feedback", async (req, res) => {
+  const { topic, NguoiGui, Email, LyDo } = req.body ?? {};
+  if (!String(LyDo || "").trim()) return res.status(400).json({ message: "Vui lòng nhập nội dung góp ý." });
+  req.body = { TenTaiLieu: "[Góp ý / Liên hệ] " + String(topic || "UIT").slice(0, 80),
+    TacGia: "Bạn đọc UIT", MaNganh: "CNTT", NguoiGui, Email, LyDo };
+  return saveRequest(req, res);
+});
+
+async function saveRequest(req: import("express").Request, res: import("express").Response) {
   const { TenTaiLieu, TacGia, MaNganh, NguoiGui, Email, LyDo } = req.body ?? {};
   if (!String(TenTaiLieu || "").trim() || !String(NguoiGui || "").trim()) {
     return res
@@ -304,7 +329,7 @@ portalRouter.post("/public/yeucausach", async (req, res) => {
     NgayGui: ngayGui,
     TrangThai: "Đang tiếp nhận",
   });
-});
+}
 
 portalRouter.patch(
   "/yeucausach/:id/status",
@@ -333,7 +358,7 @@ portalRouter.patch(
   },
 );
 
-portalRouter.get("/dattruoc", requireAuth, async (req: AuthenticatedRequest, res) => {
+portalRouter.get("/dattruoc", requireAuth, staffPermission("LOAN_CREATE", "RETURN_PROCESS"), async (req: AuthenticatedRequest, res) => {
   if (req.user!.VaiTro === "READER" && !req.user!.MaDocGia) return res.status(403).json({ code: "CARD_REQUIRED", message: "Bạn chưa có thẻ độc giả." });
   const rows = await db
     .prepare(
@@ -353,6 +378,7 @@ portalRouter.get("/dattruoc", requireAuth, async (req: AuthenticatedRequest, res
 portalRouter.post(
   "/dattruoc",
   requireAuth,
+  staffPermission("LOAN_CREATE"),
   requireActiveCard,
   async (req: AuthenticatedRequest, res) => {
     const maSach = String(req.body?.MaSach || "");
@@ -403,7 +429,7 @@ portalRouter.post(
 portalRouter.patch(
   "/dattruoc/:id/cancel",
   requireAuth,
-  requireRole("ADMIN", "LIBRARIAN", "READER"),
+  staffPermission("LOAN_CREATE"),
   async (req: AuthenticatedRequest, res) => {
     const reservation = await db.prepare("SELECT MaDocGia, MaSach FROM DATTRUOC WHERE MaDatTruoc = ?")
       .get(req.params.id) as { MaDocGia: string; MaSach: string } | undefined;
@@ -432,6 +458,7 @@ portalRouter.patch(
 portalRouter.post(
   "/phieumuon/renew",
   requireAuth,
+  staffPermission("LOAN_CREATE"),
   requireActiveCard,
   async (req: AuthenticatedRequest, res) => {
     const maChiTietMuon = Number(req.body?.MaChiTietMuon);
@@ -482,6 +509,14 @@ portalRouter.post(
     });
     if (!check.valid || !check.newHanTra)
       return res.status(400).json({ code: "RENEWAL_BLOCKED", message: check.error });
+    const pending = await db.prepare(
+      "SELECT 1 FROM DATTRUOC WHERE MaSach = ? AND MaDocGia <> ? AND TrangThai = 'Đang chờ' LIMIT 1"
+    ).get(row.MaSach, row.MaDocGia);
+    if (pending) return res.status(409).json({ code: "RESERVED", message: "Đang có độc giả khác chờ mượn sách này." });
+    const activeCard = await db.prepare(
+      "SELECT 1 FROM THETHUVIEN WHERE MaDocGia = ? AND TrangThai = 'Đang dùng' AND NgayHetHan >= ?"
+    ).get(row.MaDocGia, ngayGiaHan);
+    if (!activeCard) return res.status(409).json({ code: "CARD_REQUIRED", message: "Thẻ độc giả không còn hiệu lực." });
     const soLanMoi = row.SoLanGiaHan + 1;
     const update = await db.prepare(
       `UPDATE CHITIETPHIEUMUON SET HanTra = ?, SoLanGiaHan = ?

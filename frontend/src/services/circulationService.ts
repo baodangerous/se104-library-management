@@ -7,6 +7,11 @@
 import { apiRequest } from './apiClient';
 import { todayIsoDate } from './rules/dateUtils';
 
+type RecentTransaction = DashboardSummary['giaoDichGanDay'][number];
+type DashboardResponse = Omit<DashboardSummary, 'giaoDichGanDay'> & {
+  giaoDichGanDay: (Omit<RecentTransaction, 'loai'> & { readerType: RecentTransaction['loai'] })[];
+};
+
 export interface ActiveBorrowedItem {
   MaChiTietMuon: number;
   MaPhieuMuon: string;
@@ -20,7 +25,15 @@ export interface ActiveBorrowedItem {
 
 export const circulationService = {
   async getDashboardSummary(): Promise<DashboardSummary> {
-    return apiRequest<DashboardSummary>('/dashboard/summary');
+    const summary = await apiRequest<DashboardResponse>('/dashboard/summary');
+    // API v1 maps "loai" to "readerType" even for circulation transactions.
+    return {
+      ...summary,
+      giaoDichGanDay: summary.giaoDichGanDay.map(({ readerType, ...tx }) => ({
+        ...tx,
+        loai: readerType,
+      })),
+    };
   },
 
   async listLoans(): Promise<PhieuMuon[]> {

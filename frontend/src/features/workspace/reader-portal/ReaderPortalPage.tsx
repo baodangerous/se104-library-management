@@ -472,7 +472,7 @@ export function ReaderPortalPage({
                 </button>
               )}
             </div>
-            <TextInput type="number" min={1000} max={data.docGia?.TongNo ?? 0} step={1000} value={payAmount} onChange={(e) => setPayAmount(e.target.value)} disabled={paying} required />
+            <TextInput type="number" min={1} max={data.docGia?.TongNo ?? 0} step={1} value={payAmount} onChange={(e) => setPayAmount(e.target.value)} disabled={paying} required />
           </div>
 
           {data.docGia && Number(payAmount) > 0 && Number(payAmount) <= data.docGia.TongNo && (

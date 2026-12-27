@@ -1,3 +1,4 @@
+import { usePermissions, canOpen } from '../permissions';
 ﻿import * as React from 'react';
 import { Bell, BookOpen, Globe, KeyRound, LogOut, Menu } from 'lucide-react';
 import { Button } from '../../../components/ui/button';
@@ -28,9 +29,10 @@ export function AppShell({
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   const [changePwOpen, setChangePwOpen] = React.useState(false);
 
+  const grants = usePermissions();
   const visibleItems = React.useMemo(
-    () => NAV_ITEMS.filter((item) => item.roles.includes(user.VaiTro)),
-    [user.VaiTro]
+    () => NAV_ITEMS.filter((item) => item.roles.includes(user.VaiTro) && canOpen(item.id, grants)),
+    [user.VaiTro, grants]
   );
 
   const sections = React.useMemo(() => {

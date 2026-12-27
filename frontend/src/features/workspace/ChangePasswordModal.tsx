@@ -1,4 +1,6 @@
 ﻿import * as React from 'react';
+import { registrationPasswordError } from '@se104/library-shared/lib/registrationPassword';
+import { PasswordRequirements } from '../../components/ui/PasswordRequirements';
 import { KeyRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '../../components/ui/button';
@@ -32,8 +34,9 @@ export function ChangePasswordModal({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (newPassword.length < 8) {
-      toast.error('Mật khẩu mới phải có tối thiểu 8 ký tự.');
+    const error = registrationPasswordError(newPassword);
+    if (error) {
+      toast.error(error);
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -74,7 +77,7 @@ export function ChangePasswordModal({
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="cp-new">Mật khẩu mới (tối thiểu 8 ký tự)</Label>
+          <Label htmlFor="cp-new">Mật khẩu mới</Label>
           <Input
             id="cp-new"
             type="password"
@@ -85,6 +88,7 @@ export function ChangePasswordModal({
             minLength={8}
             required
           />
+          <PasswordRequirements password={newPassword} />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="cp-confirm">Xác nhận mật khẩu mới</Label>

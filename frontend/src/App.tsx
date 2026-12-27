@@ -73,6 +73,13 @@ export default function App() {
 
   function handleLoginSuccess(loggedInUser: AuthUser) {
     setUser(loggedInUser);
+    const bookId = new URLSearchParams(window.location.hash.split("?")[1]).get("book");
+    if (bookId && loggedInUser.VaiTro === "READER") {
+      setMode("portal");
+      authService.saveMode(loggedInUser.MaTaiKhoan, "portal");
+      setHashRoute("book/" + encodeURIComponent(bookId));
+      return;
+    }
     setMode("workspace");
     authService.saveMode(loggedInUser.MaTaiKhoan, "workspace");
     setHashRoute(loggedInUser.VaiTro === "READER" ? "staff/reader-portal" : "staff/dashboard");
@@ -85,6 +92,17 @@ export default function App() {
     setMode("portal");
     toast.info("Đã đăng xuất khỏi không gian làm việc.");
   }
+
+  React.useEffect(() => {
+    const invalidate = () => {
+      authService.logout();
+      setUser(null);
+      setHashRoute('login');
+      toast.error('Phiên đăng nhập đã thay đổi. Vui lòng đăng nhập lại.');
+    };
+    window.addEventListener('session-invalid', invalidate);
+    return () => window.removeEventListener('session-invalid', invalidate);
+  }, []);
 
   function confirmLogout() {
     setLogoutConfirmOpen(false);
@@ -110,7 +128,7 @@ export default function App() {
         />
       ) : (
         <PublicPortalShell
-          key={portalDataVersion}
+          portalDataVersion={portalDataVersion}
           user={user}
           onLoginSuccess={handleLoginSuccess}
           onEnterWorkspace={() => updateMode("workspace")}

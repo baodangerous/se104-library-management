@@ -1,31 +1,33 @@
 ﻿import * as React from 'react';
 import { BookOpen, ExternalLink, FileText, Globe, KeyRound, ShieldCheck } from 'lucide-react';
-import type { ThamSo } from '../../types/library';
+import { useLibraryPolicy } from './useLibraryPolicy';
 
 const UIT_EXTERNAL_MODULES = [
   {
     title: 'Kho số & Đề cương môn học UIT',
-    desc: 'Truy cập giáo trình điện tử, luận văn và tài liệu theo môn học (M4, M5)',
+    desc: 'Truy cập giáo trình điện tử, luận văn và tài liệu theo môn học',
     url: 'https://ir.vnulib.edu.vn/',
   },
   {
-    title: 'Mục lục OPAC & Tài nguyên mở (43 CSDL)',
-    desc: 'Tra cứu Hệ thống Thư viện ĐHQG-HCM, Tủ sách suốt đời & Văn hóa Nhật Bản (M3, M10)',
+    title: 'Mục lục OPAC & Tài nguyên mở',
+    desc: 'Tra cứu Hệ thống Thư viện ĐHQG-HCM, Tủ sách suốt đời & Văn hóa Nhật Bản',
     url: 'https://thuvien.uit.edu.vn/page/csdl-nguon-mo',
   },
   {
     title: 'Văn bản Pháp luật & Quy định UIT',
-    desc: '39 văn bản pháp luật và 6 văn bản hướng dẫn nội bộ Thư viện UIT (M11)',
+    desc: 'Tra cứu các văn bản và hướng dẫn của thư viện',
     url: 'https://thuvien.uit.edu.vn/page/van-ban-uit',
   },
   {
-    title: 'Quên mật khẩu tài khoản thư viện (LDAP)',
-    desc: 'Đặt lại mật khẩu tài khoản 13 số dùng cho OPAC, VNUHCM Libraries & CSDL (L3)',
+    title: 'Khôi phục tài khoản OPAC (LDAP)',
+    desc: 'Dành riêng cho tài khoản của hệ thống ĐHQG-HCM',
     url: 'https://ldap.vnulib.edu.vn/',
   },
 ];
 
-export function ServicePoliciesAndTools({ params }: { params: ThamSo | null }) {
+export function ServicePoliciesAndTools() {
+  const policy = useLibraryPolicy();
+  const { params } = policy;
   const [roleType, setRoleType] = React.useState<'SV' | 'CBGV'>('SV');
   const [codeInput, setCodeInput] = React.useState('23520001');
 
@@ -38,17 +40,46 @@ export function ServicePoliciesAndTools({ params }: { params: ThamSo | null }) {
 
   return (
     <div className="space-y-6">
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+        <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
+          <ShieldCheck className="h-5 w-5 text-[#0a2b86]" /> Quy định mượn và trả sách
+        </h2>
+        {params ? (
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <RuleTile title="Hạn mức" value={params.SoSachMuonToiDa + ' quyển'} sub="Tổng số sách được mượn cùng lúc" />
+            <RuleTile title="Thời hạn mượn" value={params.SoNgayMuonToiDa + ' ngày'} sub="Tính từ ngày mượn sách" />
+            <RuleTile title="Gia hạn sách" value={'Tối đa ' + policy.renewals + ' lần'} sub={'Mỗi lần cộng ' + params.SoNgayMuonToiDa + ' ngày vào hạn trả'} />
+            <RuleTile title="Phạt trả trễ" value={policy.fine + ' / ngày'} sub="Tính riêng cho từng quyển quá hạn" />
+          </div>
+        ) : <p role="status" className="mt-3 text-sm text-slate-600">{policy.status}</p>}
+        <p className="mt-4 text-sm leading-6 text-slate-600">
+          Xem hạn trả trong <strong>Thẻ &amp; Lịch sử mượn</strong>. Chọn <strong>Gia hạn</strong> khi thẻ còn hiệu lực và sách chưa quá hạn.
+        </p>
+      </section>
+
+      <section className="grid gap-5 rounded-xl border border-slate-200 bg-white p-5 text-sm leading-6 text-slate-600 shadow-xs sm:p-6 lg:grid-cols-2">
+        <div>
+          <h2 className="mb-2 text-base font-bold text-slate-900">Đăng ký thẻ độc giả</h2>
+          <p>{policy.card}</p>
+          {params && <p className="mt-2 font-medium text-[#0a2b86]">Thẻ mới có hiệu lực {params.ThoiHanThe} tháng kể từ ngày cấp.</p>}
+        </div>
+        <div>
+          <h2 className="mb-2 text-base font-bold text-slate-900">Gia hạn thẻ</h2>
+          <p>{policy.renewal}</p>
+        </div>
+      </section>
+
       {/* 13-digit Account Lookup Tool (M7, L3) */}
       <section className="bg-white border border-slate-200 rounded-xl p-6 shadow-xs space-y-4">
         <div className="flex items-center gap-2 text-[#0a2b86]">
           <KeyRound className="w-5 h-5" />
           <h2 className="text-base font-bold text-slate-900">
-            Tra cứu quy tắc Tài khoản 13 số &amp; Thẻ điện tử (M7)
+            Tra mã tham khảo cho OPAC và kho số ĐHQG-HCM
           </h2>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
-          <div className="lg:col-span-7 space-y-3">
+        <div className="space-y-3">
+          <div className="space-y-3">
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
@@ -89,65 +120,15 @@ export function ServicePoliciesAndTools({ params }: { params: ThamSo | null }) {
                 className="flex-1 h-10 px-3 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-[#1556d6]"
               />
               <div className="h-10 px-4 rounded-lg bg-[#f3f8ff] border border-[#1556d6]/30 flex items-center gap-2 text-xs">
-                <span className="text-slate-500">Tên đăng nhập:</span>
+                <span className="text-slate-500">Mã tham khảo</span>
                 <span className="font-mono font-bold text-[#0a2b86]">{account13}</span>
               </div>
             </div>
             <p className="text-xs text-slate-500">
-              Dùng chung cho OPAC, ứng dụng <strong>VNUHCM Libraries</strong> (thẻ điện tử có hiệu lực
-              từ 01/01/2022), kho số và CSDL dùng chung ĐHQG-HCM. Hỗ trợ kỹ thuật: máy lẻ{' '}
-              <strong>154</strong>.
+              Mã này dành cho dịch vụ bên ngoài. Để đăng nhập trang thư viện này, hãy dùng email đã xác nhận.
             </p>
           </div>
 
-          <div className="lg:col-span-5 p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2">
-            <p className="font-bold text-slate-900">Phí đăng ký / gia hạn CSDL ĐHQG-HCM (L6)</p>
-            <ul className="space-y-1 text-slate-600">
-              <li>• Cán bộ, giảng viên: <strong className="text-emerald-700">Miễn phí</strong></li>
-              <li>• Sinh viên: Miễn phí năm đầu, từ năm 2 là <strong>25.000đ/năm</strong></li>
-              <li>• Học viên cao học: <strong>45.000đ</strong> lần đầu, <strong>25.000đ/năm</strong> gia hạn</li>
-            </ul>
-            <p className="text-[11px] text-slate-500 pt-1">
-              Liên hệ Zalo Thư viện Trung tâm tại <span className="font-semibold">vnulib.edu.vn</span> kèm mã 13 số.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* UIT Circulation Rules (M8, L4, L5) */}
-      <section className="bg-white border border-slate-200 rounded-xl p-6 shadow-xs space-y-4">
-        <div className="flex items-center gap-2 text-[#0a2b86]">
-          <ShieldCheck className="w-5 h-5" />
-          <h2 className="text-base font-bold text-slate-900">
-            Chính sách Mượn – Trả – Gia hạn chuẩn Thư viện UIT (M8)
-          </h2>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-          <RuleTile
-            title="Giáo trình (Mã vạch #5 = 2)"
-            value="5 cuốn · 90 ngày"
-            sub="Gia hạn tối đa 2 lần, mỗi lần +15 ngày"
-          />
-          <RuleTile
-            title="Tham khảo (Mã vạch #5 = 1)"
-            value="3 cuốn · 21 ngày"
-            sub="Gia hạn tối đa 2 lần, mỗi lần +7 ngày"
-          />
-          <RuleTile
-            title="Luận án, luận văn, khóa luận"
-            value="Đọc tại chỗ"
-            sub="Không cho mượn về nhà · Tra cứu kho số IR"
-          />
-          <RuleTile
-            title="Liên thông Hệ thống ĐHQG-HCM"
-            value="5 cuốn · 21 ngày"
-            sub={
-              params
-                ? `Gia hạn +7 ngày · Tối đa ${params.SoSachMuonToiDa} quyển/thẻ`
-                : 'Gia hạn tối đa 2 lần (+7 ngày/lần)'
-            }
-          />
         </div>
       </section>
 
@@ -156,7 +137,7 @@ export function ServicePoliciesAndTools({ params }: { params: ThamSo | null }) {
         <div className="flex items-center gap-2 text-[#0a2b86]">
           <Globe className="w-5 h-5" />
           <h2 className="text-base font-bold text-slate-900">
-            Tài nguyên số, Văn bản &amp; Cổng hệ thống ngoài (M3–M11)
+            Tài nguyên và dịch vụ bên ngoài
           </h2>
         </div>
 
@@ -192,7 +173,7 @@ export function ServicePoliciesAndTools({ params }: { params: ThamSo | null }) {
 function RuleTile({ title, value, sub }: { title: string; value: string; sub: string }) {
   return (
     <div className="p-4 rounded-xl border border-slate-200 bg-[#f3f8ff]/60 space-y-1.5">
-      <p className="font-semibold text-slate-600">{title}</p>
+      <p className="text-xs font-semibold text-slate-600">{title}</p>
       <p className="text-base font-bold text-[#0a2b86]">{value}</p>
       <p className="text-[11px] text-slate-500">{sub}</p>
     </div>
