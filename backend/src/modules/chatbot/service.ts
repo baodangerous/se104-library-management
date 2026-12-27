@@ -83,7 +83,7 @@ export function createChatService(repository: ChatRepository, options: {
         signal?.throwIfAborted();
         if (plan.intent === 'REGULATIONS') {
           const p = await repository.getParams();
-          reply.text = `**Quy định hiện hành trong hệ thống:**\n• Mượn tối đa **${p.SoSachMuonToiDa} quyển**, thời hạn **${p.SoNgayMuonToiDa} ngày**.\n• Độ tuổi lập thẻ: **${p.TuoiToiThieu}–${p.TuoiToiDa} tuổi**; thời hạn thẻ **${p.ThoiHanThe} tháng**.\n• Phạt trả trễ: **${FINE_PER_OVERDUE_DAY.toLocaleString('vi-VN')}đ/ngày/sách** theo số ngày trễ.\n• Gia hạn tối đa **${MAX_RENEWALS_PER_LOAN} lần**, mỗi lần thêm **${p.SoNgayMuonToiDa} ngày**; sách chưa trả, chưa quá hạn và thẻ còn hiệu lực.\n• Tiếp nhận sách xuất bản trong vòng **${p.KhoangCachNamXuatBan} năm**.\nĐiều kiện mượn cụ thể được hệ thống kiểm tra khi thực hiện giao dịch.`;
+          reply.text = `**Quy định hiện hành trong hệ thống:**\n• Mượn tối đa **${p.SoSachMuonToiDa} quyển**, thời hạn **${p.SoNgayMuonToiDa} ngày**.\n• Độ tuổi lập thẻ: **${p.TuoiToiThieu}–${p.TuoiToiDa} tuổi**; thời hạn thẻ **${p.ThoiHanThe} tháng**.\n• Phạt trả trễ: **${(p.TienPhatMoiNgay ?? FINE_PER_OVERDUE_DAY).toLocaleString('vi-VN')}đ/ngày/sách** theo số ngày trễ.\n• Gia hạn tối đa **${MAX_RENEWALS_PER_LOAN} lần**, mỗi lần thêm **${p.SoNgayMuonToiDa} ngày**; sách chưa trả, chưa quá hạn, thẻ còn hiệu lực và không có độc giả khác đang chờ mượn.\n• Tiếp nhận sách xuất bản trong vòng **${p.KhoangCachNamXuatBan} năm**.\nĐiều kiện mượn cụ thể được hệ thống kiểm tra khi thực hiện giao dịch.`;
           reply.sources = ['Tham số hệ thống hiện hành', 'Quy tắc mượn trả dùng chung'];
         } else if (plan.intent === 'HOW_TO') {
           reply.text = howTo(query);
@@ -130,7 +130,7 @@ export function createChatService(repository: ChatRepository, options: {
               ? 'Mình chưa tìm thấy sách khớp các điều kiện này. Bạn thử tên sách ngắn hơn, tên tác giả hoặc tìm lại theo ngành học nhé.'
               : reply.books.length === 0
                 ? `Bạn đã xem hết **${matched.length} kết quả**. Hãy tìm chủ đề mới hoặc mở trang tra cứu.`
-                : `Tìm thấy **${matched.length} tài liệu** phù hợp. Đang hiển thị kết quả **${offset + 1}–${offset + reply.books.length}**. Bạn có thể hỏi “cuốn thứ hai ở kệ nào?” hoặc bổ sung điều kiện tìm kiếm.`;
+                : `Tìm thấy **${matched.length} tài liệu** phù hợp. Đang hiển thị kết quả **${offset + 1}–${offset + reply.books.length}**. Bạn có thể hỏi “${reply.books.length > 1 ? 'cuốn thứ hai' : 'cuốn này'} ở kệ nào?” hoặc bổ sung điều kiện tìm kiếm.`;
             if (filters.terms && (filters.alternatives.length ||
               (reply.source === 'ai' && normalize(filters.terms) !== normalize(local.terms)))) {
               const expansion = filters.alternatives.length

@@ -6,7 +6,7 @@ import { ConfirmDialog } from '../../components/ui/dialog';
 import { FieldLabel, SelectInput, TextInput } from '../../components/ui/input';
 import { formatDateVN } from '../../lib/utils';
 import { portalService } from '../../services/portalService';
-import { todayIsoDate } from '../../services/rules/dateUtils';
+import { slotKey, slotUnavailable, vietnamTime } from '@se104/library-shared/services/rules/roomSlots';
 import { serviceRequestService } from '../../services/serviceRequestService';
 import type { AuthUser } from '../../types/library';
 import type { LichDatPhong, PhongHop } from '../../types/portal';
@@ -20,7 +20,20 @@ export function RoomBookingPanel({ user }: { user: AuthUser | null }) {
   const [rooms, setRooms] = React.useState<PhongHop[]>([]);
   const [bookings, setBookings] = React.useState<LichDatPhong[]>([]);
   const [maPhong, setMaPhong] = React.useState('');
-  const [ngayDat, setNgayDat] = React.useState(todayIsoDate());
+  const [now, setNow] = React.useState(() => vietnamTime());
+  const [ngayDat, setNgayDat] = React.useState(now.slice(0, 10));
+  const [occupied, setOccupied] = React.useState<LichDatPhong[]>([]);
+  React.useEffect(() => {
+    const timer = setInterval(() => setNow(vietnamTime()), 15000);
+    return () => clearInterval(timer);
+  }, []);
+  React.useEffect(() => {
+    let active = true;
+    if (ngayDat) serviceRequestService.occupiedRooms(ngayDat)
+      .then(data => { if (active) setOccupied(data); })
+      .catch(() => { if (active) toast.error('Không tải được lịch phòng. Vui lòng thử lại.'); });
+    return () => { active = false; };
+  }, [ngayDat, bookings]);
   const [khungGio, setKhungGio] = React.useState(ROOM_TIME_SLOTS[0] ?? '');
   const [nguoiDat, setNguoiDat] = React.useState(user?.HoTen || '');
   const [maSoSV, setMaSoSV] = React.useState(user?.MaDocGia || '');
@@ -39,22 +52,22 @@ export function RoomBookingPanel({ user }: { user: AuthUser | null }) {
 
   const bookedSlotsForSelection = React.useMemo(() => {
     return new Set(
-      bookings
+      occupied
         .filter(
           (b) =>
             (b.TrangThai === 'Đã xác nhận' || b.TrangThai === 'Chờ duyệt') &&
             b.MaPhong === maPhong &&
             b.NgayDat === ngayDat
         )
-        .map((b) => b.KhungGio)
+        .map((b) => slotKey(b.KhungGio))
     );
-  }, [bookings, maPhong, ngayDat]);
+  }, [occupied, maPhong, ngayDat]);
 
   React.useEffect(() => {
-    if (!ROOM_TIME_SLOTS.includes(khungGio) || bookedSlotsForSelection.has(khungGio)) {
-      setKhungGio(ROOM_TIME_SLOTS.find(slot => !bookedSlotsForSelection.has(slot)) ?? '');
+    if (!ROOM_TIME_SLOTS.includes(khungGio) || bookedSlotsForSelection.has(slotKey(khungGio)) || slotUnavailable(ngayDat, khungGio, now)) {
+      setKhungGio(ROOM_TIME_SLOTS.find(slot => !bookedSlotsForSelection.has(slotKey(slot)) && !slotUnavailable(ngayDat, slot, now)) ?? '');
     }
-  }, [ROOM_TIME_SLOTS, bookedSlotsForSelection, khungGio]);
+  }, [ROOM_TIME_SLOTS, bookedSlotsForSelection, khungGio, ngayDat, now]);
 
   const loadData = React.useCallback(async () => {
     const [r, b] = await Promise.all([
@@ -167,16 +180,17 @@ export function RoomBookingPanel({ user }: { user: AuthUser | null }) {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <FieldLabel htmlFor="rb-date" required>Ngày sử dụng</FieldLabel>
-              <TextInput id="rb-date" type="date" min={todayIsoDate()} value={ngayDat} onChange={(e) => setNgayDat(e.target.value)} />
+              <TextInput id="rb-date" type="date" min={now.slice(0, 10)} value={ngayDat} onChange={(e) => setNgayDat(e.target.value)} />
             </div>
             <div>
               <FieldLabel htmlFor="rb-slot" required>Khung giờ</FieldLabel>
               <SelectInput required id="rb-slot" value={khungGio} onChange={(e) => setKhungGio(e.target.value)}>
+                {!khungGio && <option value="">Không còn ca phù hợp. Chọn ngày khác.</option>}
                 {ROOM_TIME_SLOTS.map((slot) => {
-                  const isTaken = bookedSlotsForSelection.has(slot);
+                  const reason = bookedSlotsForSelection.has(slotKey(slot)) ? 'Đã đặt' : slotUnavailable(ngayDat, slot, now);
                   return (
-                    <option key={slot} value={slot} disabled={isTaken}>
-                      {slot}{isTaken ? ' (Đã đặt)' : ''}
+                    <option key={slot} value={slot} disabled={Boolean(reason)}>
+                      {slot}{reason ? ' (' + reason + ')' : ''}
                     </option>
                   );
                 })}

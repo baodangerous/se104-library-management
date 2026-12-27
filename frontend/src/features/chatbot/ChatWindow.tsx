@@ -47,10 +47,10 @@ export function ChatWindow({
 
   return (
     <section
-      role="dialog"
+      role="dialog" data-libbot-chat=""
       aria-label="Trợ lý AI Thư viện UIT (UIT LibBot)"
       onKeyDown={(event) => { if (event.key === 'Escape') onClose(); }}
-      className="w-[calc(100vw-2rem)] sm:w-[400px] h-[560px] max-h-[calc(100vh-7rem)] rounded-2xl overflow-hidden flex flex-col border border-white/60 bg-white/92 backdrop-blur-xl shadow-2xl ring-1 ring-slate-900/10"
+      className="w-[calc(100vw-2rem)] sm:w-[400px] h-[560px] max-h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] rounded-2xl overflow-hidden flex flex-col border border-white/60 bg-white/92 backdrop-blur-xl shadow-2xl ring-1 ring-slate-900/10"
     >
       {/* Glassmorphic UIT Blue Header */}
       <div className="px-4 py-3.5 bg-gradient-to-r from-[#003B73] to-[#0054A6] text-white flex items-center justify-between gap-3 shrink-0">

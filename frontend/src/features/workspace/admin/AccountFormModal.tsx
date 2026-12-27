@@ -1,4 +1,5 @@
-﻿import * as React from 'react';
+﻿import { PasswordRequirements } from '../../../components/ui/PasswordRequirements';
+import * as React from 'react';
 import { Button } from '../../../components/ui/button';
 import { ModalDialog } from '../../../components/ui/dialog';
 import { Input, Label, Select } from '../../../components/ui/input';
@@ -75,9 +76,10 @@ export function AccountFormModal({
         {editing && (
           <div className="space-y-1.5">
             <Label htmlFor="acc-pass">Mật khẩu mới (để trống nếu giữ nguyên)</Label>
-            <Input id="acc-pass" type="password" autoComplete="new-password" minLength={6}
+            <Input id="acc-pass" type="password" autoComplete="new-password" minLength={8}
               value={form.MatKhau}
               onChange={(e) => onChangeForm((p) => ({ ...p, MatKhau: e.target.value }))} />
+            {form.MatKhau && <PasswordRequirements password={form.MatKhau} />}
           </div>
         )}
 

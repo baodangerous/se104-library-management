@@ -86,8 +86,10 @@ export function RecentActivitySection({
                         <span className="text-[#0054A6]">Mượn sách</span>
                       ) : tx.loai === 'TRA' ? (
                         <span className="text-emerald-700">Trả sách</span>
-                      ) : (
+                      ) : tx.loai === 'THU_PHAT' ? (
                         <span className="text-amber-700">Thu phạt</span>
+                      ) : (
+                        <span className="text-slate-500">Chưa xác định</span>
                       )}
                     </td>
                     <td className="px-5 py-3 text-slate-800">{tx.tenDocGia}</td>

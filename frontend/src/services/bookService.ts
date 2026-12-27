@@ -38,7 +38,7 @@ export interface BookSearchFilters {
 
 export type BookEntryOptionKind = 'publisher' | 'language' | 'source' | 'subject';
 
-function applyClientFilters(
+export function applyClientFilters(
   books: Sach[],
   filters?: BookSearchFilters,
 ): Sach[] {

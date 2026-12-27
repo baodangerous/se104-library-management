@@ -114,6 +114,7 @@ for (const mode of ['guest', 'reader'] as const) {
       const path = new URL(route.request().url()).pathname;
       if (path.startsWith('/api/v1/chatbot/')) return route.continue();
       const responses: Record<string, unknown> = {
+        '/api/v1/ops/permissions/me': { grants: ['CATALOG_VIEW', 'ACQ_REQUEST'] },
         '/api/v1/auth/me': { user }, '/api/v1/public/books': catalog, '/api/v1/public/categories': db.THELOAI,
         '/api/v1/public/regulations': db.THAMSO[0], '/api/v1/public/rooms': db.PHONGHOP,
         '/api/v1/public/stats': { roomCount: db.PHONGHOP.length, readerCount: 0 },
@@ -138,6 +139,6 @@ for (const mode of ['guest', 'reader'] as const) {
     await page.getByRole('button', { name: 'Mở trang tra cứu', exact: true }).last().click();
     await expect(page.getByRole('dialog', { name: 'Trợ lý AI Thư viện UIT (UIT LibBot)' })).toHaveCount(0);
     if (mode === 'guest') await expect(page).toHaveURL(/#\/catalog$/);
-    else await expect(page.getByRole('heading', { name: 'Tra cứu học liệu', exact: true })).toBeVisible();
+    else await expect(page.getByRole('heading', { name: 'Tra cứu & Sách mới', exact: true })).toBeVisible();
   });
 }

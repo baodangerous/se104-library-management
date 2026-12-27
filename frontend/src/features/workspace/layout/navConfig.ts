@@ -29,6 +29,7 @@ export type NavPageId =
   | "readers"
   | "reader-registrations"
   | "books"
+  | "categories"
   | "book-entry-options"
   | "knowledge-map"
   | "loans"
@@ -110,6 +111,13 @@ export const NAV_ITEMS: NavItem[] = [
     section: "Học liệu & Độc giả",
     roles: ["ADMIN", "LIBRARIAN", "READER"],
     icon: BookCopy,
+  },
+  {
+    id: "categories",
+    label: "Thể loại sách",
+    section: "Học liệu & Độc giả",
+    roles: ["LIBRARIAN"],
+    icon: BookOpenCheck,
   },
   {
     id: "book-entry-options",
@@ -220,7 +228,7 @@ export const NAV_ITEMS: NavItem[] = [
     id: "regulations",
     label: "Thay đổi quy định",
     section: "Quản trị hệ thống",
-    roles: ["ADMIN"],
+    roles: ["ADMIN", "LIBRARIAN"],
     icon: SlidersHorizontal,
   },
   {
@@ -234,7 +242,7 @@ export const NAV_ITEMS: NavItem[] = [
     id: "audit",
     label: "Nhật ký hoạt động",
     section: "Quản trị hệ thống",
-    roles: ["ADMIN"],
+    roles: ["ADMIN", "LIBRARIAN"],
     icon: History,
   },
   {

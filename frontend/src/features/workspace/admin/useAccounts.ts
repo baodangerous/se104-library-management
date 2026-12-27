@@ -1,4 +1,5 @@
-﻿import * as React from 'react';
+﻿import { registrationPasswordError } from '@se104/library-shared/lib/registrationPassword';
+import * as React from 'react';
 import { toast } from 'sonner';
 import { adminService } from '../../../services/adminService';
 import { readerService } from '../../../services/readerService';
@@ -92,13 +93,15 @@ export function useAccounts() {
     try {
       setSaving(true);
       if (editing) {
+        const error = form.MatKhau && registrationPasswordError(form.MatKhau);
+        if (error) throw new Error(error);
         await adminService.updateAccount(editing.MaTaiKhoan, {
           HoTen: form.HoTen,
           Email: form.Email.trim() || null,
           VaiTro: form.VaiTro,
           TrangThai: form.TrangThai,
           MaDocGia: form.VaiTro === 'READER' ? form.MaDocGia || null : null,
-          MatKhauMoi: form.MatKhau.trim() || undefined,
+          MatKhauMoi: form.MatKhau || undefined,
         });
         toast.success(`Đã cập nhật tài khoản ${editing.TenDangNhap}.`);
       } else {

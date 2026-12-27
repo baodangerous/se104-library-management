@@ -1,3 +1,5 @@
+import { staffPermission } from "../../middleware/auth";
+import { mayGrant } from "@se104/library-shared/lib/permissions";
 import { lockTitles, syncReservations } from "../../shared/reservation-queue";
 import { createAsyncRouter, postgres, withPostgresTransaction } from "../../database/postgres";
 import { z } from "zod";
@@ -8,7 +10,7 @@ import {
 import {
   requireAuth,
   requirePermission,
-  requireRole,
+  hasPermission,
   type AuthenticatedRequest,
 } from "../../middleware/auth";
 import { db, writeAuditLog } from "../../database/legacy-db";
@@ -52,7 +54,7 @@ operationalRouter.get("/ops/branches", async (_req, res) => {
 operationalRouter.post(
   "/ops/branches",
   requireAuth,
-  requireRole("ADMIN"),
+  requirePermission("REGULATION_EDIT"),
   async (req: AuthenticatedRequest, res) => {
     const schema = z.object({
       MaCN: z.string().trim().min(2).max(10),
@@ -88,7 +90,7 @@ operationalRouter.post(
 operationalRouter.post(
   "/ops/shelves",
   requireAuth,
-  requireRole("ADMIN", "LIBRARIAN"),
+  requirePermission("COPY_MANAGE"),
   async (req: AuthenticatedRequest, res) => {
     const schema = z.object({
       MaKe: z.string().trim().min(2).max(15),
@@ -109,7 +111,7 @@ operationalRouter.post(
 /* ===========================
  * 2. BẢN SAO VẬT LÝ & LỊCH SỬ
  * =========================== */
-operationalRouter.get("/ops/copies", requireAuth, async (req, res) => {
+operationalRouter.get("/ops/copies", requireAuth, requirePermission("CATALOG_VIEW", "COPY_MANAGE", "TRANSFER_CREATE", "TRANSFER_WAREHOUSE", "TRANSFER_APPROVE", "INVENTORY_COUNT", "INVENTORY_APPROVE", "DISPOSAL_PROPOSE", "DISPOSAL_APPROVE", "RETURN_PROCESS", "LOAN_CREATE"), async (req, res) => {
   const maSach =
     typeof req.query.maSach === "string" ? req.query.maSach.trim() : "";
   const maCN = typeof req.query.maCN === "string" ? req.query.maCN.trim() : "";
@@ -271,6 +273,7 @@ operationalRouter.patch(
 operationalRouter.get(
   "/ops/copies/:maBanSao/history",
   requireAuth,
+  requirePermission("COPY_MANAGE", "INVENTORY_COUNT", "INVENTORY_APPROVE"),
   async (req, res) => {
     const rows = await db
       .prepare(
@@ -287,6 +290,7 @@ operationalRouter.get(
 operationalRouter.get(
   "/ops/cards/:maDocGia",
   requireAuth,
+  staffPermission("READER_MANAGE", "CARD_LOCK"),
   async (req: AuthenticatedRequest, res) => {
     if (
       req.user!.VaiTro === "READER" &&
@@ -323,7 +327,7 @@ function cardAudit(user: NonNullable<AuthenticatedRequest["user"]>, action: stri
   });
 }
 
-operationalRouter.get("/ops/card-requests", requireAuth, async (req: AuthenticatedRequest, res) => {
+operationalRouter.get("/ops/card-requests", requireAuth, staffPermission("READER_MANAGE", "CARD_LOCK"), async (req: AuthenticatedRequest, res) => {
   const user = req.user!;
   res.set("Cache-Control", "no-store");
   if (user.VaiTro === "READER") {
@@ -342,7 +346,7 @@ operationalRouter.get("/ops/card-requests", requireAuth, async (req: Authenticat
 });
 
 for (const action of ["renew", "report-lost"] as const) {
-  operationalRouter.post("/ops/cards/:maDocGia/" + action, requireAuth, async (req: AuthenticatedRequest, res) => {
+  operationalRouter.post("/ops/cards/:maDocGia/" + action, requireAuth, staffPermission(action === "report-lost" ? "CARD_LOCK" : "READER_MANAGE"), async (req: AuthenticatedRequest, res) => {
     const user = req.user!;
     const readerId = req.params.maDocGia;
     if (user.VaiTro === "READER" && user.MaDocGia !== readerId) return res.sendStatus(403);
@@ -376,8 +380,7 @@ for (const action of ["renew", "report-lost"] as const) {
   });
 }
 
-operationalRouter.post("/ops/card-requests/:id/decision", requireAuth, requireRole("ADMIN", "LIBRARIAN"),
-  async (req: AuthenticatedRequest, res) => {
+operationalRouter.post("/ops/card-requests/:id/decision", requireAuth, requirePermission("READER_MANAGE"), async (req: AuthenticatedRequest, res) => {
     const user = req.user!;
     const id = Number(req.params.id);
     const parsed = z.object({ approveCard: z.boolean(), denialNote: z.string().trim().max(500).optional() }).safeParse(req.body);
@@ -426,7 +429,7 @@ operationalRouter.post("/ops/card-requests/:id/decision", requireAuth, requireRo
 operationalRouter.post(
   "/ops/cards/:maDocGia/lock",
   requireAuth,
-  requireRole("ADMIN", "LIBRARIAN"),
+  requirePermission("CARD_LOCK"),
   async (req: AuthenticatedRequest, res) => {
     const schema = z.object({
       LyDoKhoa: z.string().trim().min(3, "Vui lòng nhập lý do khoá thẻ."),
@@ -454,10 +457,19 @@ operationalRouter.post(
 /* ===========================
  * 4. MA TRẬN PHÂN QUYỀN & PHẠM VI CHI NHÁNH
  * =========================== */
+operationalRouter.get("/ops/permissions/me", requireAuth, async (req: AuthenticatedRequest, res) => {
+  const role = req.user!.VaiTro;
+  const rows = await postgres.query<{ MaQuyen: string }>(
+    `SELECT q.maquyen AS "MaQuyen" FROM quyen q
+     WHERE $1 = 'ADMIN' OR EXISTS (SELECT 1 FROM vaitroquyen v
+       WHERE v.mavaitro = $1 AND v.maquyen = q.maquyen) ORDER BY q.maquyen`, [role]);
+  res.set("Cache-Control", "no-store").json({ grants: rows.map(row => row.MaQuyen).filter(code => mayGrant(role, code)) });
+});
+
 operationalRouter.get(
   "/ops/permissions/matrix",
   requireAuth,
-  requireRole("ADMIN"),
+  requirePermission("ACCOUNT_MANAGE"),
   async (_req, res) => {
     const permissions = await db
       .prepare("SELECT * FROM QUYEN ORDER BY NhomChucNang, MaQuyen")
@@ -469,14 +481,14 @@ operationalRouter.get(
     `).all();
     const branchScopes = await db.prepare("SELECT * FROM PHAMVICHINHANH").all();
     const branches = await db.prepare("SELECT * FROM CHINHANH ORDER BY MaCN").all();
-    res.json({ permissions, rolePermissions, branchScopes, branches });
+    res.json({ permissions, rolePermissions: rolePermissions.filter((row: any) => mayGrant(row.MaVaiTro, row.MaQuyen)), branchScopes, branches });
   },
 );
 
 operationalRouter.put(
   "/ops/permissions/role",
   requireAuth,
-  requireRole("ADMIN"),
+  requirePermission("ACCOUNT_MANAGE"),
   async (req: AuthenticatedRequest, res) => {
     const schema = z.object({
       MaVaiTro: z.enum([
@@ -499,6 +511,12 @@ operationalRouter.put(
       return;
     }
 
+    if (d.enabled && !mayGrant(d.MaVaiTro, d.MaQuyen)) {
+      return res.status(403).json({ code: "ROLE_LIMIT", message: "Quyền này không áp dụng cho vai trò đã chọn." });
+    }
+    if (!await postgres.one("SELECT 1 FROM quyen WHERE maquyen=$1", [d.MaQuyen])) {
+      return res.status(400).json({ code: "UNKNOWN_PERMISSION", message: "Mã quyền không tồn tại." });
+    }
     if (d.enabled) {
       await db.prepare(
         "INSERT OR IGNORE INTO VAITROQUYEN (MaVaiTro, MaQuyen) VALUES (?, ?)",
@@ -524,7 +542,7 @@ operationalRouter.put(
 operationalRouter.put(
   "/ops/permissions/branch-scope",
   requireAuth,
-  requireRole("ADMIN"),
+  requirePermission("ACCOUNT_MANAGE"),
   async (req: AuthenticatedRequest, res) => {
     const schema = z.object({
       MaTaiKhoan: z.number().int().positive(),
@@ -554,7 +572,7 @@ operationalRouter.put(
 operationalRouter.get(
   "/ops/regulations/history",
   requireAuth,
-  requireRole("ADMIN", "LIBRARIAN"),
+  requirePermission("REGULATION_EDIT"),
   async (_req, res) => {
     const rows = await db
       .prepare(
@@ -571,7 +589,7 @@ operationalRouter.get(
 operationalRouter.get(
   "/ops/acquisitions",
   requireAuth,
-  requireRole("ADMIN", "LIBRARIAN"),
+  requirePermission("ACQ_PLAN_APPROVE", "ACQ_RECEIVE"),
   async (_req, res) => {
     const plans = await db
       .prepare("SELECT * FROM KEHOACHMUASAM ORDER BY NgayBatDau DESC")
@@ -648,7 +666,7 @@ operationalRouter.post(
 operationalRouter.post(
   "/ops/acquisitions/suppliers",
   requireAuth,
-  requireRole("ADMIN", "LIBRARIAN"),
+  requirePermission("ACQ_PLAN_APPROVE"),
   async (req: AuthenticatedRequest, res) => {
     const schema = z.object({
       TenNCC: z.string().trim().min(2),
@@ -670,7 +688,7 @@ operationalRouter.post(
 operationalRouter.post(
   "/ops/acquisitions/orders",
   requireAuth,
-  requireRole("ADMIN", "LIBRARIAN"),
+  requirePermission("ACQ_PLAN_APPROVE"),
   async (req: AuthenticatedRequest, res) => {
     const schema = z.object({
       MaKeHoach: z.string().trim().min(1),
@@ -812,7 +830,7 @@ operationalRouter.post(
 /* ===========================
  * 7. ĐIỀU CHUYỂN TÀI LIỆU (7 BƯỚC - QĐ29)
  * =========================== */
-operationalRouter.get("/ops/transfers", requireAuth, async (_req, res) => {
+operationalRouter.get("/ops/transfers", requireAuth, requirePermission("TRANSFER_CREATE", "TRANSFER_APPROVE", "TRANSFER_WAREHOUSE"), async (_req, res) => {
   const rows = await db
     .prepare(
       `SELECT p.*, s.TenSach, g.TenCN AS TenChiNhanhGui, n.TenCN AS TenChiNhanhNhan
@@ -919,6 +937,11 @@ operationalRouter.post(
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);
 
+    const approval = ["Đã duyệt", "Từ chối"].includes(parsed.data.nextStatus);
+    if (!await hasPermission(req.user!.VaiTro, approval ? "TRANSFER_APPROVE" : "TRANSFER_WAREHOUSE")) {
+      return res.status(403).json({ code: "PERMISSION_DENIED", message: "Bạn chưa được cấp quyền thực hiện bước điều chuyển này." });
+    }
+
     const transfer = await db
       .prepare("SELECT * FROM PHIEUDIEUCHUYEN WHERE SoPhieuDC = ?")
       .get(req.params.soPhieu) as
@@ -952,17 +975,6 @@ operationalRouter.post(
       return;
     }
 
-    if (
-      (nextStatus === "Đã duyệt" || nextStatus === "Từ chối") &&
-      req.user!.VaiTro !== "ADMIN"
-    ) {
-      res
-        .status(403)
-        .json({
-          error: "Chỉ Quản lý thư viện mới có quyền duyệt/từ chối điều chuyển.",
-        });
-      return;
-    }
 
     const today = todayIsoDate();
     const tx = db.transaction(async () => {
@@ -1027,7 +1039,7 @@ operationalRouter.post(
 /* ===========================
  * 8. KIỂM KÊ, THANH LÝ & BỒI THƯỜNG
  * =========================== */
-operationalRouter.get("/ops/inventory", requireAuth, async (_req, res) => {
+operationalRouter.get("/ops/inventory", requireAuth, requirePermission("INVENTORY_COUNT", "INVENTORY_APPROVE", "DISPOSAL_PROPOSE", "DISPOSAL_APPROVE"), async (_req, res) => {
   const sessions = await db
     .prepare(
       `SELECT b.*, c.TenCN FROM BIENBANKIEMKE b JOIN CHINHANH c ON c.MaCN = b.MaCN ORDER BY b.NgayKiemKe DESC`,
@@ -1111,14 +1123,6 @@ operationalRouter.post(
   requireAuth,
   requirePermission("INVENTORY_APPROVE"),
   async (req: AuthenticatedRequest, res) => {
-    if (req.user!.VaiTro !== "ADMIN") {
-      res
-        .status(403)
-        .json({
-          error: "Chỉ Quản lý thư viện mới có quyền duyệt điều chỉnh tồn kho.",
-        });
-      return;
-    }
     await db.prepare(
       "UPDATE BIENBANKIEMKE SET TrangThai = 'Đã duyệt điều chỉnh' WHERE MaBBKK = ?",
     ).run(req.params.maBBKK);
@@ -1160,15 +1164,6 @@ operationalRouter.post(
   requireAuth,
   requirePermission("DISPOSAL_APPROVE"),
   async (req: AuthenticatedRequest, res) => {
-    if (req.user!.VaiTro !== "ADMIN") {
-      res
-        .status(403)
-        .json({
-          error:
-            "Chỉ Quản lý thư viện mới có quyền duyệt thanh lý (QĐ tách biệt quyền duyệt).",
-        });
-      return;
-    }
     const schema = z.object({ QuyetDinh: z.enum(["Đã duyệt", "Từ chối"]) });
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);
@@ -1202,7 +1197,7 @@ operationalRouter.post(
 operationalRouter.post(
   "/ops/compensations",
   requireAuth,
-  requireRole("ADMIN", "LIBRARIAN"),
+  requirePermission("FINANCE_COLLECT"),
   async (req: AuthenticatedRequest, res) => {
     const schema = z.object({
       MaDocGia: z.string().trim().min(1),
@@ -1271,7 +1266,7 @@ operationalRouter.post(
 operationalRouter.get(
   "/ops/finance/reconcile",
   requireAuth,
-  requireRole("ADMIN", "LIBRARIAN"),
+  requirePermission("FINANCE_RECONCILE", "FINANCE_ADJUST_APPROVE"),
   async (_req, res) => {
     const totalSystemCash = (
       await db
@@ -1323,7 +1318,7 @@ operationalRouter.get(
 operationalRouter.post(
   "/ops/finance/adjustments",
   requireAuth,
-  requireRole("ADMIN", "LIBRARIAN"),
+  requirePermission("FINANCE_RECONCILE"),
   async (req: AuthenticatedRequest, res) => {
     const schema = z.object({
       LoaiChungTu: z.enum(["PhieuPhat", "PhieuBoiThuong", "GiaoDichThanhToan"]),
@@ -1356,15 +1351,6 @@ operationalRouter.post(
   requireAuth,
   requirePermission("FINANCE_ADJUST_APPROVE"),
   async (req: AuthenticatedRequest, res) => {
-    if (req.user!.VaiTro !== "ADMIN") {
-      res
-        .status(403)
-        .json({
-          error:
-            "Chỉ Quản lý thư viện mới có quyền duyệt phiếu điều chỉnh tài chính.",
-        });
-      return;
-    }
     const schema = z.object({ QuyetDinh: z.enum(["Đã duyệt", "Từ chối"]) });
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);
@@ -1378,6 +1364,7 @@ operationalRouter.post(
 operationalRouter.post(
   "/ops/finance/online-pay",
   requireAuth,
+  staffPermission("FINANCE_COLLECT"),
   async (req: AuthenticatedRequest, res) => {
     const schema = z.object({
       MaDocGia: z.string().trim().min(1),
@@ -1506,6 +1493,7 @@ operationalRouter.post(
 operationalRouter.get(
   "/ops/overrides",
   requireAuth,
+  staffPermission("LOAN_CREATE", "LOAN_OVERRIDE_APPROVE"),
   async (req: AuthenticatedRequest, res) => {
     const rows =
       req.user!.VaiTro === "READER"
@@ -1528,6 +1516,7 @@ operationalRouter.get(
 operationalRouter.post(
   "/ops/overrides",
   requireAuth,
+  staffPermission("LOAN_CREATE"),
   async (req: AuthenticatedRequest, res) => {
     const schema = z.object({
       MaDocGia: z.string().trim().min(1),
@@ -1560,14 +1549,6 @@ operationalRouter.post(
   requireAuth,
   requirePermission("LOAN_OVERRIDE_APPROVE"),
   async (req: AuthenticatedRequest, res) => {
-    if (req.user!.VaiTro !== "ADMIN") {
-      res
-        .status(403)
-        .json({
-          error: "Chỉ Quản lý thư viện mới có quyền phê duyệt ngoại lệ mượn.",
-        });
-      return;
-    }
     const schema = z.object({ QuyetDinh: z.enum(["Đã duyệt", "Từ chối"]) });
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);

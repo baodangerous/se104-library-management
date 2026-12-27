@@ -1,3 +1,4 @@
+import { canOpen, Permissions, useEffectiveGrants } from './permissions';
 ﻿import * as React from 'react';
 import { toast } from 'sonner';
 import type { AuthUser, Sach } from '../../types/library';
@@ -34,6 +35,7 @@ import { ReaderPortalPage } from './reader-portal/ReaderPortalPage';
 import { ReadersPage } from './readers/ReadersPage';
 import { ReaderRegistrationsPage } from './readers/ReaderRegistrationsPage';
 import { RegulationsPage } from './regulations/RegulationsPage';
+import { CategoriesPage } from './regulations/CategoriesPage';
 import { ReportsPage } from './reports/ReportsPage';
 import { ReturnsPage } from './returns/ReturnsPage';
 import { TransfersPage } from './transfers/TransfersPage';
@@ -63,9 +65,11 @@ export function WorkspaceApp({
     getWorkspacePage(user.VaiTro)
   );
   const [pendingCards, setPendingCards] = React.useState(0);
+  const { failed, grants } = useEffectiveGrants(user.MaTaiKhoan);
+  const mayReview = grants?.includes('READER_MANAGE');
   const reviewingCards = activePage === 'reader-registrations';
   React.useEffect(() => {
-    if (user.VaiTro === 'READER' || reviewingCards) return;
+    if (!mayReview || reviewingCards) return;
     let active = true;
     let loading = false;
     async function refreshCount() {
@@ -90,28 +94,43 @@ export function WorkspaceApp({
       document.removeEventListener('visibilitychange', refreshCount);
       window.removeEventListener('focus', refreshCount);
     };
-  }, [user.VaiTro, reviewingCards]);
+  }, [mayReview, reviewingCards]);
 
   const [inspectedBook, setInspectedBook] = React.useState<Sach | null>(null);
   const [mapFocusBookId, setMapFocusBookId] = React.useState<string | null>(null);
+  const [loadingCatalog, setLoadingCatalog] = React.useState(true);
   const [portalBooks, setPortalBooks] = React.useState<Sach[]>([]);
 
   React.useEffect(() => {
     if (user.VaiTro === 'READER' && portalBooks.length === 0) {
-      bookService.listPublic().then(setPortalBooks).catch(() => {});
+      bookService.listPublic().then(setPortalBooks)
+        .catch(() => toast.error('Không tải được danh mục. Vui lòng thử lại.'))
+        .finally(() => setLoadingCatalog(false));
     }
   }, [user.VaiTro, portalBooks.length]);
 
   React.useEffect(() => {
-    const syncPage = () => setActivePage(getWorkspacePage(user.VaiTro));
+    const syncPage = () => {
+      const route = parseHashRoute(window.location.hash);
+      const page = getWorkspacePage(user.VaiTro);
+      if (route.area === 'workspace' && route.page !== page) setHashRoute('staff/' + page);
+      setActivePage(page);
+    };
     syncPage();
     window.addEventListener('hashchange', syncPage);
     return () => window.removeEventListener('hashchange', syncPage);
   }, [user.MaTaiKhoan, user.VaiTro]);
 
+  React.useEffect(() => {
+    if (grants && !canOpen(activePage, grants)) {
+      setHashRoute(user.VaiTro === 'READER' ? 'staff/reader-portal' : 'staff/dashboard');
+      toast.error('Bạn chưa được cấp quyền mở trang này.');
+    }
+  }, [activePage, grants, user.VaiTro]);
+
   function handleNavigate(target: NavPageId) {
     const item = NAV_ITEMS.find((i) => i.id === target);
-    if (!item || !item.roles.includes(user.VaiTro)) {
+    if (!item || !item.roles.includes(user.VaiTro) || !canOpen(target, grants ?? [])) {
       toast.error('Bạn không có quyền truy cập chức năng này.');
       return;
     }
@@ -173,10 +192,12 @@ export function WorkspaceApp({
         return <ReaderRegistrationsPage onCountChange={setPendingCards} />;
       case 'books':
         return user.VaiTro === 'READER' ? (
-          <ReaderCatalogView onSelectBook={setInspectedBook} />
+          <ReaderCatalogView catalog={portalBooks} loading={loadingCatalog} onSelectBook={setInspectedBook} />
         ) : (
           <BooksPage userRole={user.VaiTro} />
         );
+      case 'categories':
+        return <CategoriesPage />;
       case 'book-entry-options':
         return <BookEntryOptionsPage role={user.VaiTro} />;
       case 'knowledge-map':
@@ -243,10 +264,13 @@ export function WorkspaceApp({
     }
   }
 
+  if (failed) return <div className="p-6">Không tải được quyền truy cập. <button className="underline" onClick={() => window.location.reload()}>Thử lại</button></div>;
+  if (!grants || !canOpen(activePage, grants)) return <div className="p-6">Đang kiểm tra quyền truy cập…</div>;
+
   return (
-    <>
-      <AppShell
-        pendingCards={user.VaiTro === 'READER' ? 0 : pendingCards}
+    <Permissions.Provider value={grants}>
+      <AppShell key={user.MaTaiKhoan + ':' + grants.join(',')}
+        pendingCards={mayReview ? pendingCards : 0}
         user={user}
         activePage={activePage}
         onNavigate={handleNavigate}
@@ -263,12 +287,12 @@ export function WorkspaceApp({
         onOpenKnowledgeMap={handleOpenBookInMap}
       />
 
-      <UitLibBotWidget
+      {user.VaiTro === 'READER' && <UitLibBotWidget
         onInspectBook={setInspectedBook}
         onOpenKnowledgeMap={handleOpenBookInMap}
         onExecuteAction={handleChatAction}
-      />
-    </>
+      />}
+    </Permissions.Provider>
   );
 }
 

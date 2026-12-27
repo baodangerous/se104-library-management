@@ -61,7 +61,11 @@ export async function apiRequest<T>(
   }
 
   if (!res.ok) {
-    if (res.status === 401 && token) {
+    if (res.status === 403 && data?.code === 'PERMISSION_DENIED') {
+      window.dispatchEvent?.(new Event('permissions-changed'));
+    }
+    if (res.status === 401 && token && token === getAuthToken()) {
+      window.dispatchEvent?.(new Event('session-invalid'));
       setAuthToken(null);
     }
     // Chú thích: API trả lỗi nghiệp vụ trong `error`; ưu tiên hiển thị lỗi đó để người dùng biết cần sửa trường nào.

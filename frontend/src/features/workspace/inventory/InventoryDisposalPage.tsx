@@ -1,3 +1,4 @@
+import { usePermissions } from '../permissions';
 ﻿import * as React from 'react';
 import { CheckCircle2, ClipboardCheck, Plus, ShieldAlert, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -54,7 +55,7 @@ export function InventoryDisposalPage({ userRole }: { userRole: UserRole }) {
     void load();
   }, [load]);
 
-  const canApprove = userRole === 'ADMIN';
+  const grants = usePermissions();
 
   async function handleCreateInv(e: React.FormEvent) {
     e.preventDefault();
@@ -115,10 +116,10 @@ export function InventoryDisposalPage({ userRole }: { userRole: UserRole }) {
         description="Đối chiếu tồn kho theo chi nhánh, phê duyệt thanh lý bản sao hỏng/mất và theo dõi bồi thường."
         actions={
           <>
-            <Button variant="outline" size="sm" onClick={() => setOpenDisp(true)} className="gap-1.5">
+            <Button variant="outline" size="sm" disabled={!grants.includes('DISPOSAL_PROPOSE')} onClick={() => setOpenDisp(true)} className="gap-1.5">
               <Trash2 className="w-4 h-4" /> Đề xuất thanh lý
             </Button>
-            <Button variant="primary" size="sm" onClick={() => setOpenInv(true)} className="gap-1.5">
+            <Button variant="primary" size="sm" disabled={!grants.includes('INVENTORY_COUNT')} onClick={() => setOpenInv(true)} className="gap-1.5">
               <Plus className="w-4 h-4" /> Tạo phiên kiểm kê
             </Button>
           </>
@@ -152,7 +153,7 @@ export function InventoryDisposalPage({ userRole }: { userRole: UserRole }) {
                 </div>
                 <div className="flex items-center gap-2">
                   <Badge variant={s.TrangThai === 'Đã duyệt điều chỉnh' ? 'success' : 'warning'}>{s.TrangThai}</Badge>
-                  {s.TrangThai === 'Chờ duyệt' && canApprove && (
+                  {s.TrangThai === 'Chờ duyệt' && grants.includes('INVENTORY_APPROVE') && (
                     <Button size="sm" variant="primary" onClick={() => handleApproveInv(s.MaBBKK)} className="text-xs gap-1">
                       <CheckCircle2 className="w-3.5 h-3.5" /> Duyệt điều chỉnh
                     </Button>
@@ -218,7 +219,7 @@ export function InventoryDisposalPage({ userRole }: { userRole: UserRole }) {
                     </Badge>
                   </td>
                   <td className="px-4 py-3 text-right space-x-1.5">
-                    {d.TrangThai === 'Chờ duyệt' && canApprove && (
+                    {d.TrangThai === 'Chờ duyệt' && grants.includes('DISPOSAL_APPROVE') && (
                       <>
                         <Button size="sm" variant="primary" onClick={() => handleDecideDisp(d.SoPhieuTL, 'Đã duyệt')} className="text-xs">Duyệt</Button>
                         <Button size="sm" variant="outline" onClick={() => handleDecideDisp(d.SoPhieuTL, 'Từ chối')} className="text-xs">Từ chối</Button>

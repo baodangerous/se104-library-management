@@ -17,8 +17,10 @@ const DEFAULT_FILTERS: CatalogFilterState = {
 };
 
 export function ReaderCatalogView({
-  onSelectBook,
+  onSelectBook, catalog, loading,
 }: {
+  catalog: Sach[];
+  loading: boolean;
   onSelectBook: (book: Sach) => void;
 }) {
   const [categories, setCategories] = React.useState<TheLoai[]>([]);
@@ -29,7 +31,7 @@ export function ReaderCatalogView({
   }, []);
 
   return (
-    <CatalogSearchPage
+    <CatalogSearchPage catalog={catalog} loading={loading}
       categories={categories}
       filters={filters}
       onChangeFilters={setFilters}

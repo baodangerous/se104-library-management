@@ -23,7 +23,6 @@ export const reportService = {
   async saveReport(payload: {
     LoaiBaoCao: 'BM7.1' | 'BM7.2';
     KyBaoCao: string;
-    DuLieuJson: string;
   }): Promise<BaoCaoDaLap> {
     return apiRequest<BaoCaoDaLap>('/baocao/saved', {
       method: 'POST',

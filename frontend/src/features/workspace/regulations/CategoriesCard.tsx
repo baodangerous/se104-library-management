@@ -5,6 +5,7 @@ import type { TheLoai } from '../../../types/library';
 
 interface CategoriesCardProps {
   categories: TheLoai[];
+  canEdit: boolean;
   onAdd: () => void;
   onEdit: (cat: TheLoai) => void;
   onRequestDelete: (cat: TheLoai) => void;
@@ -12,6 +13,7 @@ interface CategoriesCardProps {
 
 export function CategoriesCard({
   categories,
+  canEdit,
   onAdd,
   onEdit,
   onRequestDelete,
@@ -20,12 +22,12 @@ export function CategoriesCard({
     <Card className="lg:col-span-6">
       <CardHeader
         title="Danh mục thể loại sách"
-        description="Hệ thống cấm xóa thể loại đang có sách tham chiếu."
-        action={
+        description="Chỉ có thể xóa thể loại chưa có sách."
+        action={canEdit && (
           <Button size="sm" onClick={onAdd}>
             <Plus className="w-4 h-4" /> Thêm thể loại
           </Button>
-        }
+        )}
       />
       <CardBody className="p-0">
         <table className="w-full text-sm">
@@ -35,7 +37,7 @@ export function CategoriesCard({
               <th className="px-4 py-3 text-left">Mã</th>
               <th className="px-4 py-3 text-left">Tên thể loại</th>
               <th className="px-4 py-3 text-right">Số sách</th>
-              <th className="px-4 py-3 text-right">Thao tác</th>
+              {canEdit && <th className="px-4 py-3 text-right">Thao tác</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -49,7 +51,7 @@ export function CategoriesCard({
                 <td className="px-4 py-3 text-right tabular-nums text-slate-600">
                   {cat.SoLuongSach ?? 0}
                 </td>
-                <td className="px-4 py-3">
+                {canEdit && <td className="px-4 py-3">
                   <div className="flex items-center justify-end gap-1">
                     <Button
                       variant="ghost"
@@ -63,12 +65,13 @@ export function CategoriesCard({
                       variant="ghost"
                       size="icon"
                       aria-label="Xóa thể loại"
+                      disabled={Number(cat.SoLuongSach) > 0}
                       onClick={() => onRequestDelete(cat)}
                     >
                       <Trash2 className="w-3.5 h-3.5 text-rose-600" />
                     </Button>
                   </div>
-                </td>
+                </td>}
               </tr>
             ))}
           </tbody>

@@ -1,3 +1,4 @@
+import { requirePermission } from "../../middleware/auth";
 import bcrypt from "bcryptjs";
 import express from "express";
 import { randomUUID } from "node:crypto";
@@ -30,7 +31,7 @@ export const router = createAsyncRouter();
 router.post(
   "/admin/book-covers",
   requireAuth,
-  requireRole("ADMIN", "LIBRARIAN"),
+  requirePermission("CATALOG_EDIT"),
   express.raw({
     type: () => true,
     limit: "8mb",
@@ -345,7 +346,7 @@ const authorBodySchema = z.object({
 router.post(
   "/tacgia",
   requireAuth,
-  requireRole("ADMIN", "LIBRARIAN"),
+  requirePermission("CATALOG_EDIT"),
   async (req: AuthenticatedRequest, res) => {
     const parsed = authorBodySchema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);
@@ -381,7 +382,7 @@ router.post(
 router.put(
   "/tacgia/:id",
   requireAuth,
-  requireRole("ADMIN", "LIBRARIAN"),
+  requirePermission("CATALOG_EDIT"),
   async (req: AuthenticatedRequest, res) => {
     const id = Number(req.params.id);
     const existing = await db
@@ -428,6 +429,7 @@ router.delete(
   "/tacgia/:id",
   requireAuth,
   requireRole("ADMIN"),
+  requirePermission("CATALOG_EDIT"),
   async (req: AuthenticatedRequest, res) => {
     const id = Number(req.params.id);
     const existing = await db
@@ -462,14 +464,14 @@ router.delete(
 );
 
 const bookOptionKind = z.enum(["publisher", "language", "source", "subject"]);
-router.get("/bookEntryOptions/:kind", requireAuth, requireRole("ADMIN", "LIBRARIAN"), asyncHandler(async (req, res) => {
+router.get("/bookEntryOptions/:kind", requireAuth, requirePermission("CATALOG_VIEW", "CATALOG_EDIT"), asyncHandler(async (req, res) => {
   const kind = bookOptionKind.safeParse(req.params.kind);
   if (!kind.success) return res.status(400).json({ error: "Unsupported book option kind." });
   const rows = await db.prepare("SELECT value FROM book_entry_options WHERE kind = ? ORDER BY LOWER(value), value").all(kind.data);
   res.json(rows);
 }));
 
-router.post("/bookEntryOptions/:kind", requireAuth, requireRole("ADMIN", "LIBRARIAN"), asyncHandler(async (req: AuthenticatedRequest, res) => {
+router.post("/bookEntryOptions/:kind", requireAuth, requirePermission("CATALOG_EDIT"), asyncHandler(async (req: AuthenticatedRequest, res) => {
   const kind = bookOptionKind.safeParse(req.params.kind);
   const value = z.string().trim().min(1).max(160).safeParse(req.body?.value);
   if (!kind.success || !value.success) return res.status(400).json({ error: "A valid option kind and value are required." });
@@ -478,7 +480,7 @@ router.post("/bookEntryOptions/:kind", requireAuth, requireRole("ADMIN", "LIBRAR
   res.status(201).json({ kind: kind.data, value: value.data });
 }));
 
-router.delete("/bookEntryOptions/:kind/:value", requireAuth, requireRole("ADMIN"), asyncHandler(async (req: AuthenticatedRequest, res) => {
+router.delete("/bookEntryOptions/:kind/:value", requireAuth, requireRole("ADMIN"), requirePermission("CATALOG_EDIT"), asyncHandler(async (req: AuthenticatedRequest, res) => {
   const kind = bookOptionKind.safeParse(req.params.kind);
   if (!kind.success) return res.status(400).json({ error: "Unsupported book option kind." });
   const value = decodeURIComponent(req.params.value);
@@ -491,6 +493,7 @@ router.delete("/bookEntryOptions/:kind/:value", requireAuth, requireRole("ADMIN"
 router.get(
   "/sach",
   requireAuth,
+  requirePermission("CATALOG_VIEW", "CATALOG_EDIT", "LOAN_CREATE", "RETURN_PROCESS", "ACQ_RECEIVE"),
   asyncHandler(async (req, res) => {
     const q = typeof req.query.q === "string" ? req.query.q : undefined;
     const maTheLoai =
@@ -559,7 +562,7 @@ async function upsertBookAuthors(
 router.post(
   "/sach",
   requireAuth,
-  requireRole("ADMIN", "LIBRARIAN"),
+  requirePermission("CATALOG_EDIT"),
   asyncHandler(async (req: AuthenticatedRequest, res) => {
     const parsed = bookBodySchema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);
@@ -645,7 +648,7 @@ router.post(
 router.put(
   "/sach/:id",
   requireAuth,
-  requireRole("ADMIN", "LIBRARIAN"),
+  requirePermission("CATALOG_EDIT"),
   asyncHandler(async (req: AuthenticatedRequest, res) => {
     const id = req.params.id;
     const existing = await db
@@ -721,6 +724,7 @@ router.delete(
   "/sach/:id",
   requireAuth,
   requireRole("ADMIN"),
+  requirePermission("CATALOG_EDIT"),
   async (req: AuthenticatedRequest, res) => {
     const id = req.params.id;
     const existing = await db
@@ -747,6 +751,9 @@ router.delete(
       return;
     }
 
+    if (await db.prepare("SELECT 1 FROM DATTRUOC WHERE MaSach = ? LIMIT 1").get(id)) {
+      return res.status(409).json({ code: "BOOK_RESERVED", message: "Không thể xóa sách có lịch sử đặt trước." });
+    }
     await db.prepare("DELETE FROM SACH WHERE MaSach = ?").run(id);
     await writeAuditLog({
       MaTaiKhoan: req.user!.MaTaiKhoan,

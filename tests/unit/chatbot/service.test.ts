@@ -24,6 +24,7 @@ test('follow-up filters retain major and availability; a new topic clears them',
   const next = await bot.ask('Chỉ lấy sách tiếng Anh', first.sessionId);
   assert.equal(next.total, 4);
   const fresh = await bot.ask('Tìm sách KTPM', first.sessionId);
+  assert.doesNotMatch(fresh.text, /thứ hai/);
   assert.deepEqual(fresh.books.map((book) => book.MaSach), ['S007']);
 });
 test('references use the last search page and reread live availability', async () => {
@@ -138,4 +139,13 @@ test('library hours come from current portal config, and missing config is expli
   const reply = await bot.ask('Giờ mở cửa');
   assert.match(reply.text, /09:00–17:00/);
   assert.doesNotMatch(reply.text, /07:30/);
+});
+
+test('policy uses the configured fine, including a zero rate', async () => {
+  for (const rate of [0, 2500]) {
+    const repo = fixtureRepository();
+    repo.getParams = async () => ({ ...params, TienPhatMoiNgay: rate });
+    const reply = await createChatService(repo).ask('Quy định mượn sách và tiền phạt');
+    assert.ok(reply.text.includes(rate.toLocaleString('vi-VN') + 'đ/ngày/sách'));
+  }
 });

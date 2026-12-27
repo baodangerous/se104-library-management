@@ -21,7 +21,7 @@ export function useReports() {
       const list = await reportService.listSavedReports();
       setSavedReports(list);
     } catch {
-      // ignore if not authorized
+      toast.error('Không thể tải lịch sử báo cáo.');
     }
   }, []);
 
@@ -70,7 +70,6 @@ export function useReports() {
       await reportService.saveReport({
         LoaiBaoCao: kind,
         KyBaoCao: kyBaoCao,
-        DuLieuJson: JSON.stringify(data),
       });
       toast.success(`Đã lưu báo cáo ${kind} kỳ ${kyBaoCao}.`);
       await loadSavedReports();

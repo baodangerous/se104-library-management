@@ -29,6 +29,11 @@ export const adminService = {
     });
   },
 
+  async canEditCategories(): Promise<boolean> {
+    const access = await apiRequest<{ canEdit: boolean }>('/theloai/access');
+    return access.canEdit === true;
+  },
+
   async listCategories(): Promise<TheLoai[]> {
     const rows = await apiRequest<Array<Record<string, unknown>>>('/theloai');
     return rows.map((row) => ({

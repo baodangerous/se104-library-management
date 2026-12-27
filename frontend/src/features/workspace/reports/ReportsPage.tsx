@@ -1,4 +1,6 @@
 ﻿import * as React from 'react';
+import { ModalDialog } from '../../../components/ui/dialog';
+import type { BaoCaoDaLap, BaoCaoBM71Response, BaoCaoBM72Response } from '../../../types/library';
 import * as Tabs from '@radix-ui/react-tabs';
 import { Printer, Save } from 'lucide-react';
 import { Button } from '../../../components/ui/button';
@@ -9,6 +11,7 @@ import { useReports } from './useReports';
 
 export function ReportsPage() {
   const state = useReports();
+  const [snapshot, setSnapshot] = React.useState<BaoCaoDaLap | null>(null);
   const [activeTab, setActiveTab] = React.useState<'bm71' | 'bm72'>('bm71');
 
   return (
@@ -22,7 +25,7 @@ export function ReportsPage() {
             <Button
               variant="primary"
               size="sm"
-              disabled={state.savingReport}
+              disabled={state.savingReport || (activeTab === 'bm71' ? state.loading71 || !state.bm71 : state.loading72 || !state.bm72)}
               onClick={() => state.saveCurrentReport(activeTab === 'bm71' ? 'BM7.1' : 'BM7.2')}
             >
               <Save className="w-4 h-4" />
@@ -93,6 +96,7 @@ export function ReportsPage() {
                 <th className="px-4 py-2.5">Kỳ báo cáo</th>
                 <th className="px-4 py-2.5">Người lập</th>
                 <th className="px-4 py-2.5">Thời điểm lập</th>
+                <th className="px-4 py-2.5">Nội dung</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -105,13 +109,32 @@ export function ReportsPage() {
                   <td className="px-4 py-2 text-slate-500 tabular-nums">
                     {new Date(r.ThoiDiemLap).toLocaleString('vi-VN')}
                   </td>
+                  <td className="px-4 py-2"><Button variant="outline" size="sm" onClick={() => setSnapshot(r)}>Xem bản lưu</Button></td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
       </div>
+      {snapshot && (
+        <ModalDialog open onOpenChange={() => setSnapshot(null)} title={snapshot.LoaiBaoCao + ' · ' + snapshot.KyBaoCao}
+          description={'Lập bởi ' + snapshot.NguoiLap + ' · ' + new Date(snapshot.ThoiDiemLap).toLocaleString('vi-VN')}>
+          <SavedContent report={snapshot} />
+        </ModalDialog>
+      )}
     </div>
   );
+}
+
+function SavedContent({ report }: { report: BaoCaoDaLap }) {
+  try {
+    const data = JSON.parse(report.DuLieuJson);
+    const lines = report.LoaiBaoCao === 'BM7.1'
+      ? (data as BaoCaoBM71Response).rows.map(r => r.TenTheLoai + ' · ' + r.SoLuotMuon + ' lượt mượn (' + r.TiLe + '%)')
+      : (data as BaoCaoBM72Response).rows.map(r => r.TenSach + ' · ' + r.MaDocGia + ' · ' + r.SoNgayTraTre + ' ngày trễ · ' + r.TienPhatDuKien.toLocaleString('vi-VN') + ' ₫ · ' + r.TrangThai);
+    return lines.length ? <ul className="divide-y text-sm">{lines.map((line, i) => <li key={i} className="py-3">{line}</li>)}</ul> : <p>Kỳ này không có dữ liệu.</p>;
+  } catch {
+    return <p>Không đọc được nội dung bản lưu này.</p>;
+  }
 }
 

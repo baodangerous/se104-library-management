@@ -1,3 +1,4 @@
+import { usePermissions } from '../permissions';
 ﻿import * as React from 'react';
 import { Pencil, Plus, Search, Trash2, Users } from 'lucide-react';
 import { toast } from 'sonner';
@@ -11,8 +12,8 @@ import type { TacGia, UserRole } from '../../../types/library';
 type AuthorRow = TacGia & { SoLuongSach?: number };
 
 export function AuthorsPanel({ userRole }: { userRole: UserRole }) {
-  const canAdd = userRole === 'ADMIN' || userRole === 'LIBRARIAN';
-  const canEditDelete = userRole === 'ADMIN';
+  const canAdd = usePermissions().includes('CATALOG_EDIT');
+  const canEditDelete = canAdd;
 
   const [authors, setAuthors] = React.useState<AuthorRow[]>([]);
   const [loading, setLoading] = React.useState(true);
@@ -149,7 +150,7 @@ export function AuthorsPanel({ userRole }: { userRole: UserRole }) {
                         >
                           <Pencil className="w-3.5 h-3.5 text-slate-600" />
                         </Button>
-                        <Button
+                        <Button disabled={userRole !== 'ADMIN'}
                           variant="ghost"
                           size="icon"
                           aria-label={`Xóa ${a.TenTacGia}`}

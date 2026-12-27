@@ -1,6 +1,6 @@
 ﻿import * as React from "react";
 import { BookOpen } from "lucide-react";
-import { bookService } from "../../services/bookService";
+import { applyClientFilters } from "../../services/bookService";
 import { portalService } from "../../services/portalService";
 import type { Sach, TheLoai } from "../../types/library";
 import { CatalogBookCard } from "./CatalogBookCard";
@@ -9,6 +9,8 @@ import { CatalogFilterBar, type CatalogFilterState } from "./CatalogFilterBar";
 export type { CatalogFilterState };
 
 interface CatalogSearchPageProps {
+  catalog: Sach[];
+  loading: boolean;
   categories: TheLoai[];
   filters: CatalogFilterState;
   onChangeFilters: (next: CatalogFilterState) => void;
@@ -16,13 +18,16 @@ interface CatalogSearchPageProps {
 }
 
 export function CatalogSearchPage({
+  catalog, loading,
   categories,
   filters,
   onChangeFilters,
   onSelectBook,
 }: CatalogSearchPageProps) {
-  const [books, setBooks] = React.useState<Sach[]>([]);
-  const [loading, setLoading] = React.useState(true);
+  const books = React.useMemo(
+    () => applyClientFilters(catalog, { ...filters, hideBorrowerName: true }),
+    [catalog, filters],
+  );
   const [sortBy, setSortBy] = React.useState<
     "newest" | "available" | "title" | "year"
   >("newest");
@@ -32,21 +37,6 @@ export function CatalogSearchPage({
   const majors = React.useMemo(() => portalService.listMajors(), []);
   const themes = React.useMemo(() => portalService.listThematicShelves(), []);
 
-  React.useEffect(() => {
-    let active = true;
-    setLoading(true);
-    bookService
-      .listPublic(filters)
-      .then((rows) => {
-        if (active) setBooks(rows);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [filters]);
 
   const sortedBooks = React.useMemo(() => {
     const list = [...books];

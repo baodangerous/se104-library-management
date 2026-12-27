@@ -10,6 +10,7 @@ import { CategoryModal } from './CategoryModal';
 export function CategoriesPage() {
   const [categories, setCategories] = React.useState<TheLoai[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [canEdit, setCanEdit] = React.useState(false);
   const [modalOpen, setModalOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<TheLoai | null>(null);
   const [code, setCode] = React.useState('');
@@ -28,7 +29,21 @@ export function CategoriesPage() {
     }
   }, []);
 
-  React.useEffect(() => { void load(); }, [load]);
+  const checkAccess = React.useCallback(async () => {
+    const allowed = await adminService.canEditCategories().catch(() => false);
+    setCanEdit(allowed);
+    if (!allowed) {
+      setModalOpen(false);
+      setDeleting(null);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    void load();
+    void checkAccess();
+    window.addEventListener('focus', checkAccess);
+    return () => window.removeEventListener('focus', checkAccess);
+  }, [load, checkAccess]);
 
   function openAdd() {
     setEditing(null);
@@ -58,6 +73,7 @@ export function CategoriesPage() {
       setModalOpen(false);
       await load();
     } catch (error) {
+      void checkAccess();
       toast.error(error instanceof Error ? error.message : 'Không thể lưu thể loại.');
     } finally {
       setSaving(false);
@@ -72,6 +88,7 @@ export function CategoriesPage() {
       setDeleting(null);
       await load();
     } catch (error) {
+      void checkAccess();
       toast.error(error instanceof Error ? error.message : 'Không thể xóa thể loại.');
     }
   }
@@ -81,12 +98,14 @@ export function CategoriesPage() {
       <WorkspacePageHeader
         eyebrow="Học liệu & Độc giả"
         title="Quản lý thể loại sách"
-        description="Thêm, đổi tên và theo dõi số lượng sách theo từng thể loại. Không thể xóa thể loại đang được sách sử dụng."
+        description={canEdit
+          ? 'Thêm, đổi tên và theo dõi số lượng sách theo từng thể loại. Chỉ có thể xóa thể loại chưa có sách.'
+          : 'Bạn đang xem danh mục ở chế độ chỉ đọc.'}
       />
       {loading ? (
         <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Đang tải danh mục thể loại…</div>
       ) : (
-        <CategoriesCard categories={categories} onAdd={openAdd} onEdit={openEdit} onRequestDelete={setDeleting} />
+        <CategoriesCard categories={categories} canEdit={canEdit} onAdd={openAdd} onEdit={openEdit} onRequestDelete={setDeleting} />
       )}
       <CategoryModal
         open={modalOpen}

@@ -9,7 +9,7 @@ ALTER TABLE PHIEUTHUTIENPHAT
   ADD COLUMN IF NOT EXISTS MaPhieuTra TEXT REFERENCES PHIEUTRA(MaPhieuTra) ON DELETE SET NULL;
 
 ALTER TABLE PHIEUTHUTIENPHAT
-  ADD COLUMN IF NOT EXISTS LyDoPhat TEXT NOT NULL DEFAULT 'Trả sách quá hạn';
+  ADD COLUMN IF NOT EXISTS LyDoPhat TEXT NOT NULL DEFAULT 'Chưa ghi nhận';
 
 ALTER TABLE PHIEUTHUTIENPHAT
   ADD COLUMN IF NOT EXISTS NguoiLapPhieu TEXT;
@@ -23,13 +23,21 @@ CREATE TABLE IF NOT EXISTS BAOCAODALAP (
   NguoiLap TEXT NOT NULL
 );
 
+-- Reports are available through the authenticated server, not the public Data API.
+ALTER TABLE BAOCAODALAP ENABLE ROW LEVEL SECURITY;
+
 CREATE INDEX IF NOT EXISTS idx_baocaodalap_loai_thoigian
   ON BAOCAODALAP(LoaiBaoCao, ThoiDiemLap DESC);
 
 UPDATE SACH SET MaNganh = 'KTPM' WHERE MaNganh = 'CNPM';
 
-UPDATE TAIKHOAN
-SET Email = LOWER(TenDangNhap)
-WHERE (Email IS NULL OR TRIM(Email) = '') AND TenDangNhap LIKE '%@%';
+UPDATE TAIKHOAN a
+SET Email = LOWER(a.TenDangNhap)
+WHERE NULLIF(TRIM(a.Email), '') IS NULL
+  AND a.TenDangNhap ~ '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$'
+  AND NOT EXISTS (
+    SELECT 1 FROM TAIKHOAN b WHERE b.MaTaiKhoan <> a.MaTaiKhoan
+      AND LOWER(a.TenDangNhap) IN (LOWER(b.Email), LOWER(b.TenDangNhap))
+  );
 
 COMMIT;

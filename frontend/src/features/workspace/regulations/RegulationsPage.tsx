@@ -50,6 +50,7 @@ export function RegulationsPage() {
         />
         <CategoriesCard
           categories={state.categories}
+          canEdit={state.canEditCategories}
           onAdd={state.openAddCategory}
           onEdit={state.openEditCategory}
           onRequestDelete={state.setDeletingCat}

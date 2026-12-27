@@ -1,3 +1,4 @@
+import { requirePermission } from "../../middleware/auth";
 import { lockTitles, syncReservations } from "../../shared/reservation-queue";
 import { createAsyncRouter } from "../../database/postgres";
 import bcrypt from "bcryptjs";
@@ -17,7 +18,6 @@ import {
 import type { AuthUser, UserRole } from "@se104/library-shared/types/library";
 import {
   requireAuth,
-  requireRole,
   signToken,
   type AuthenticatedRequest,
 } from "../../middleware/auth";
@@ -32,7 +32,7 @@ export const router = createAsyncRouter();
 router.get(
   "/phieumuon",
   requireAuth,
-  requireRole("ADMIN", "LIBRARIAN"),
+  requirePermission("LOAN_CREATE", "RETURN_PROCESS"),
   async (_req, res) => {
     const loans = await db
       .prepare(
@@ -88,7 +88,7 @@ const createLoanSchema = z.object({
 router.post(
   "/phieumuon",
   requireAuth,
-  requireRole("ADMIN", "LIBRARIAN"),
+  requirePermission("LOAN_CREATE"),
   async (req: AuthenticatedRequest, res) => {
     const parsed = createLoanSchema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);
@@ -277,7 +277,7 @@ router.post(
 router.get(
   "/docgia/:id/dang-muon",
   requireAuth,
-  requireRole("ADMIN", "LIBRARIAN"),
+  requirePermission("LOAN_CREATE", "RETURN_PROCESS"),
   async (req, res) => {
     const rows = await db
       .prepare(
@@ -306,7 +306,7 @@ router.get(
 router.get(
   "/phieutra",
   requireAuth,
-  requireRole("ADMIN", "LIBRARIAN"),
+  requirePermission("RETURN_PROCESS", "FINANCE_COLLECT"),
   async (_req, res) => {
     const returns = await db
       .prepare(
@@ -356,7 +356,7 @@ const createReturnSchema = z.object({
 router.post(
   "/phieutra",
   requireAuth,
-  requireRole("ADMIN", "LIBRARIAN"),
+  requirePermission("RETURN_PROCESS"),
   async (req: AuthenticatedRequest, res) => {
     const parsed = createReturnSchema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);
@@ -535,7 +535,7 @@ router.post(
 router.get(
   "/phieuthu",
   requireAuth,
-  requireRole("ADMIN", "LIBRARIAN"),
+  requirePermission("FINANCE_COLLECT", "FINANCE_RECONCILE"),
   async (_req, res) => {
     const rows = await db
       .prepare(
@@ -554,20 +554,20 @@ const createFineReceiptSchema = z.object({
   NgayThu: z.string().trim().optional(),
   SoTienThu: z.coerce.number().positive("Số tiền thu phải lớn hơn 0."),
   MaPhieuTra: z.string().trim().optional().nullable(),
-  LyDoPhat: z.string().trim().max(255).optional(),
+  LyDoPhat: z.string().trim().min(1).max(255),
 });
 
 router.post(
   "/phieuthu",
   requireAuth,
-  requireRole("ADMIN", "LIBRARIAN"),
+  requirePermission("FINANCE_COLLECT"),
   async (req: AuthenticatedRequest, res) => {
     const parsed = createFineReceiptSchema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);
 
     const { MaDocGia, SoTienThu } = parsed.data;
     const maPhieuTra = parsed.data.MaPhieuTra?.trim() || null;
-    const lyDoPhat = parsed.data.LyDoPhat?.trim() || "Trả sách quá hạn";
+    const lyDoPhat = parsed.data.LyDoPhat;
     const nguoiLapPhieu = req.user!.HoTen || req.user!.TenDangNhap;
     const ngayThu = parsed.data.NgayThu || todayIsoDate();
     if (!isValidIsoDate(ngayThu)) {
@@ -582,6 +582,10 @@ router.post(
             .prepare("SELECT * FROM DOCGIA WHERE MaDocGia = ? FOR UPDATE")
             .get(MaDocGia) as any;
           if (!reader) throw new Error("Không tìm thấy độc giả.");
+
+          if (maPhieuTra && !await db.prepare(
+            "SELECT 1 FROM PHIEUTRA WHERE MaPhieuTra = ? AND MaDocGia = ? FOR KEY SHARE",
+          ).get(maPhieuTra, MaDocGia)) throw new Error("Phiếu trả không thuộc độc giả này.");
 
           const check = validateFinePayment(reader.TongNo, SoTienThu);
           if (!check.valid || check.conLai === undefined) {
