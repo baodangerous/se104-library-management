@@ -1469,7 +1469,24 @@ operationalRouter.post(
         await db.prepare(
           "UPDATE DOCGIA SET TongNo = GREATEST(0, TongNo - ?) WHERE MaDocGia = ?",
         ).run(d.SoTien, d.MaDocGia);
-        return Math.max(0, liveReader.TongNo - d.SoTien);
+        const conLaiMoi = Math.max(0, liveReader.TongNo - d.SoTien);
+        await db.prepare(
+          `INSERT INTO THONGBAO (MaDocGia, LoaiTB, TieuDe, NoiDung, KenhGui, ThoiGianGui, DaDoc)
+           VALUES (?, 'Thanh toán phạt', 'Thanh toán tiền phạt thành công', ?, 'App', ?, 0)`,
+        ).run(
+          d.MaDocGia,
+          `Đã thanh toán ${d.SoTien.toLocaleString("vi-VN")} ₫ qua ${d.KenhThanhToan} (mã ${maGD}). Công nợ còn lại: ${conLaiMoi.toLocaleString("vi-VN")} ₫.`,
+          new Date().toISOString(),
+        );
+        await writeAuditLog({
+          MaTaiKhoan: req.user!.MaTaiKhoan,
+          TenDangNhap: req.user!.TenDangNhap,
+          VaiTro: req.user!.VaiTro,
+          HanhDong: "THANH_TOAN_ONLINE",
+          BangTacDong: "GIAODICHTHANHTOAN",
+          ChiTiet: `Thanh toán trực tuyến ${maGD} (${d.KenhThanhToan}) cho ${d.MaDocGia}: ${d.SoTien.toLocaleString("vi-VN")} ₫, còn nợ ${conLaiMoi.toLocaleString("vi-VN")} ₫.`,
+        });
+        return conLaiMoi;
       });
       const conLai = await tx.immediate();
       res.status(201).json({ MaGD: maGD, ConLai: conLai });
