@@ -72,6 +72,11 @@
 }
 
 /* Keep the chat mounted, including its draft, underneath application dialogs. */
-body:has([role="dialog"]:not([data-libbot-chat]), [role="alertdialog"], dialog[open]) .libbot-launcher {
+body:has(
+    [role="dialog"]:not([data-libbot-chat]),
+    [role="alertdialog"],
+    dialog[open]
+  )
+  .libbot-launcher {
   display: none;
 }

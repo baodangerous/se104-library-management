@@ -18,6 +18,7 @@ import {
   Network,
   Newspaper,
   PackagePlus,
+  Phone,
   SlidersHorizontal,
   UserCircle2,
   Users,
@@ -41,6 +42,7 @@ export type NavPageId =
   | "fines"
   | "reports"
   | "news"
+  | "portal-contact"
   | "regulations"
   | "admin-guide"
   | "majors"
@@ -65,14 +67,14 @@ export interface NavItem {
 export const ROLE_LABELS: Record<UserRole, string> = {
   ADMIN: "Quản trị hệ thống",
   LIBRARIAN: "Thủ thư",
-  READER: "Sinh viên / Độc giả",
+  READER: "Độc giả",
 };
 
 export const NAV_ITEMS: NavItem[] = [
   {
     id: "dashboard",
     label: "Tổng quan",
-    section: "Hoạt động chính",
+    section: "",
     roles: ["ADMIN", "LIBRARIAN"],
     icon: LayoutDashboard,
   },
@@ -106,7 +108,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     id: "books",
-    label: "Tiếp nhận sách mới / Tra cứu sách",
+    label: "Quản lý sách",
     readerLabel: "Tra cứu sách",
     section: "Học liệu & Độc giả",
     roles: ["ADMIN", "LIBRARIAN", "READER"],
@@ -178,28 +180,28 @@ export const NAV_ITEMS: NavItem[] = [
   {
     id: "loans",
     label: "Cho mượn sách",
-    section: "Lưu thông & Tài chính",
+    section: "Dịch vụ",
     roles: ["ADMIN", "LIBRARIAN"],
     icon: BookUp,
   },
   {
     id: "returns",
     label: "Nhận trả sách",
-    section: "Lưu thông & Tài chính",
+    section: "Dịch vụ",
     roles: ["ADMIN", "LIBRARIAN"],
     icon: BookDown,
   },
   {
     id: "service-requests",
     label: "Yêu cầu & Đặt phòng",
-    section: "Lưu thông & Tài chính",
+    section: "Dịch vụ",
     roles: ["ADMIN", "LIBRARIAN"],
     icon: SlidersHorizontal,
   },
   {
     id: "fines",
     label: "Lập phiếu thu tiền phạt",
-    section: "Lưu thông & Tài chính",
+    section: "Dịch vụ",
     roles: ["ADMIN", "LIBRARIAN"],
     icon: CreditCard,
   },
@@ -218,6 +220,13 @@ export const NAV_ITEMS: NavItem[] = [
     icon: Newspaper,
   },
   {
+    id: "portal-contact",
+    label: "Thông tin liên hệ",
+    section: "Quản trị hệ thống",
+    roles: ["ADMIN"],
+    icon: Phone,
+  },
+  {
     id: "majors",
     label: "Quản lý ngành học",
     section: "Học liệu & Độc giả",
@@ -233,7 +242,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     id: "accounts",
-    label: "Tài khoản & Phân quyền",
+    label: "Quản lý tài khoản",
     section: "Quản trị hệ thống",
     roles: ["ADMIN"],
     icon: UserCircle2,
@@ -255,7 +264,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     id: "admin-guide",
     label: "Hướng dẫn sử dụng",
-    section: "Quản trị hệ thống",
+    section: "",
     roles: ["ADMIN"],
     icon: BookOpenCheck,
   },

@@ -16,6 +16,7 @@ import { AuditLogPage } from './admin/AuditLogPage';
 import { BackupPage } from './admin/BackupPage';
 import { DataImportPage } from './admin/DataImportPage';
 import { NewsManagePage } from './admin/NewsManagePage';
+import { PortalContactPage } from './admin/PortalContactPage';
 import { MajorsManagePage } from './admin/MajorsManagePage';
 import { ServiceRequestsManagePage } from './admin/ServiceRequestsManagePage';
 import { AcquisitionsPage } from './acquisitions/AcquisitionsPage';
@@ -225,6 +226,8 @@ export function WorkspaceApp({
         return <ReportsPage />;
       case 'news':
         return <NewsManagePage />;
+      case 'portal-contact':
+        return <PortalContactPage />;
       case 'regulations':
         return <RegulationsPage />;
       case 'admin-guide':

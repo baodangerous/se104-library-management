@@ -23,8 +23,10 @@ export default function App() {
   });
   const [portalDataVersion, setPortalDataVersion] = React.useState(0);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = React.useState(false);
-  const [showLoginPage, setShowLoginPage] = React.useState(() =>
-    parseHashRoute(typeof window !== "undefined" ? window.location.hash : "").area === "login",
+  const [showLoginPage, setShowLoginPage] = React.useState(
+    () =>
+      parseHashRoute(typeof window !== "undefined" ? window.location.hash : "")
+        .area === "login",
   );
 
   React.useEffect(() => {
@@ -67,13 +69,17 @@ export default function App() {
     if (nextMode === "portal") {
       setHashRoute("");
     } else {
-      setHashRoute(user?.VaiTro === "READER" ? "staff/reader-portal" : "staff/dashboard");
+      setHashRoute(
+        user?.VaiTro === "READER" ? "staff/reader-portal" : "staff/dashboard",
+      );
     }
   }
 
   function handleLoginSuccess(loggedInUser: AuthUser) {
     setUser(loggedInUser);
-    const bookId = new URLSearchParams(window.location.hash.split("?")[1]).get("book");
+    const bookId = new URLSearchParams(window.location.hash.split("?")[1]).get(
+      "book",
+    );
     if (bookId && loggedInUser.VaiTro === "READER") {
       setMode("portal");
       authService.saveMode(loggedInUser.MaTaiKhoan, "portal");
@@ -82,7 +88,11 @@ export default function App() {
     }
     setMode("workspace");
     authService.saveMode(loggedInUser.MaTaiKhoan, "workspace");
-    setHashRoute(loggedInUser.VaiTro === "READER" ? "staff/reader-portal" : "staff/dashboard");
+    setHashRoute(
+      loggedInUser.VaiTro === "READER"
+        ? "staff/reader-portal"
+        : "staff/dashboard",
+    );
   }
 
   function handleLogout() {
@@ -97,11 +107,11 @@ export default function App() {
     const invalidate = () => {
       authService.logout();
       setUser(null);
-      setHashRoute('login');
-      toast.error('Phiên đăng nhập đã thay đổi. Vui lòng đăng nhập lại.');
+      setHashRoute("login");
+      toast.error("Phiên đăng nhập đã thay đổi. Vui lòng đăng nhập lại.");
     };
-    window.addEventListener('session-invalid', invalidate);
-    return () => window.removeEventListener('session-invalid', invalidate);
+    window.addEventListener("session-invalid", invalidate);
+    return () => window.removeEventListener("session-invalid", invalidate);
   }, []);
 
   function confirmLogout() {
@@ -119,9 +129,13 @@ export default function App() {
         />
       ) : mode === "workspace" && user ? (
         <WorkspaceApp
-          onCardIssued={(MaDocGia, hasActiveCard) => setUser(current =>
-            current?.MaTaiKhoan === user.MaTaiKhoan ? { ...current, MaDocGia, hasActiveCard } : current
-          )}
+          onCardIssued={(MaDocGia, hasActiveCard) =>
+            setUser((current) =>
+              current?.MaTaiKhoan === user.MaTaiKhoan
+                ? { ...current, MaDocGia, hasActiveCard }
+                : current,
+            )
+          }
           user={user}
           onBackToPortal={() => updateMode("portal")}
           onLogout={() => setLogoutConfirmOpen(true)}
@@ -139,7 +153,7 @@ export default function App() {
         open={logoutConfirmOpen}
         onOpenChange={setLogoutConfirmOpen}
         title="Xác nhận đăng xuất"
-        description={`Bạn có chắc muốn đăng xuất khỏi tài khoản${user?.HoTen ? ` ${user.HoTen}` : ''}?`}
+        description={`Bạn có chắc muốn đăng xuất khỏi tài khoản${user?.HoTen ? ` ${user.HoTen}` : ""}?`}
         confirmLabel="Đăng xuất"
         cancelLabel="Ở lại"
         onConfirm={confirmLogout}

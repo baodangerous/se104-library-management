@@ -94,7 +94,7 @@ export function AboutPage({ books }: AboutPageProps) {
             <h2 className="text-base font-bold text-slate-900">Lịch phục vụ bạn đọc</h2>
           </div>
 
-          <LiveLibraryHours variant="card" />
+          <LiveLibraryHours variant="card" schedule={portalConfig.gioMoCuaTuan} />
 
           <div className="divide-y divide-slate-100">
             {portalConfig.gioMoCuaChiTiet.map((row) => (

@@ -122,6 +122,21 @@ export interface LibraryPortalConfig {
   diaChi: string;
   gioMoCuaNgan: string;
   gioMoCuaChiTiet: Array<{ thu: string; gio: string; ghiChu: string }>;
+  gioMoCuaTuan?: PortalDaySchedule[];
   khungGioDatPhong: string[];
   noiQuyThuVien: string[];
+}
+
+export interface PortalDaySchedule {
+  dayOfWeek: number;
+  isOpen: boolean;
+  startTime: string;
+  endTime: string;
+}
+
+export interface PortalContactInfo {
+  hotline: string;
+  emailAddress: string;
+  physicalAddress: string;
+  weeklySchedule: PortalDaySchedule[];
 }

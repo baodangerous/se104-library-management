@@ -33,17 +33,17 @@ export function PortalFooter({ onSelectTab }: PortalFooterProps) {
           </p>
           <p className="flex items-start gap-2 text-slate-300">
             <MapPin className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
-            <span>{UIT_LIBRARY_INFO.diaChi}</span>
+            <span>{UIT_LIBRARY_INFO.diaChi?.trim() || 'Đang cập nhật'}</span>
           </p>
           <p className="flex items-center gap-2 text-slate-300">
             <Phone className="w-4 h-4 text-sky-400 shrink-0" />
-            <span>{UIT_LIBRARY_INFO.hotline}</span>
+            <span>{UIT_LIBRARY_INFO.hotline?.trim() || 'Đang cập nhật'}</span>
           </p>
           <p className="flex items-center gap-2 text-slate-300">
             <Mail className="w-4 h-4 text-sky-400 shrink-0" />
-            <span>{UIT_LIBRARY_INFO.email}</span>
+            <span>{UIT_LIBRARY_INFO.email?.trim() || 'Đang cập nhật'}</span>
           </p>
-          <LiveLibraryHours variant="footer" />
+          <LiveLibraryHours variant="footer" schedule={UIT_LIBRARY_INFO.gioMoCuaTuan} />
         </div>
 
         <div className="md:col-span-3 space-y-2 text-xs">

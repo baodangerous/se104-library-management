@@ -13,6 +13,7 @@ import {
 import { validateLoanRenewal } from "@se104/library-shared/services/rules/circulationRules";
 import { requireActiveCard, requireAuth, requireRole, type AuthenticatedRequest } from "../../middleware/auth";
 import { db, writeAuditLog } from "../../database/legacy-db";
+import { z } from "zod";
 
 export const portalRouter = createAsyncRouter();
 
@@ -826,6 +827,103 @@ portalRouter.get("/public/portal-bundle", async (_req, res) => {
     config: cfgRow ? JSON.parse(cfgRow.valueJson) : null,
     guide: guideRow ? JSON.parse(guideRow.valueJson) : null,
   });
+});
+
+function contactInfoFromConfig(config: typeof SEED_CAUHINHCONG) {
+  return {
+    hotline: config.hotline,
+    emailAddress: config.email,
+    physicalAddress: config.diaChi,
+    weeklySchedule: config.gioMoCuaTuan ?? defaultWeeklySchedule(),
+  };
+}
+
+function defaultWeeklySchedule() {
+  return [
+    ...[1, 2, 3, 4, 5].map((dayOfWeek) => ({ dayOfWeek, isOpen: true, startTime: "07:30", endTime: "18:00" })),
+    { dayOfWeek: 6, isOpen: true, startTime: "08:00", endTime: "16:00" },
+    { dayOfWeek: 0, isOpen: false, startTime: "", endTime: "" },
+  ];
+}
+
+function weeklyScheduleSummary(schedule: ReturnType<typeof defaultWeeklySchedule>): string {
+  const order = [1, 2, 3, 4, 5, 6, 0];
+  const labels = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+  const byDay = new Map(schedule.map((item) => [item.dayOfWeek, item]));
+  const describe = (item: (typeof schedule)[number]) => item.isOpen ? `${item.startTime}–${item.endTime}` : "Nghỉ";
+  const groups: string[] = [];
+  for (let index = 0; index < order.length;) {
+    const start = index;
+    const current = byDay.get(order[index])!;
+    const value = describe(current);
+    while (index + 1 < order.length && describe(byDay.get(order[index + 1])!) === value) index += 1;
+    const from = labels[order[start]];
+    const to = labels[order[index]];
+    groups.push(`${from}${start === index ? "" : `–${to}`}: ${value}`);
+    index += 1;
+  }
+  return groups.join(" | ");
+}
+
+async function readPortalConfig(): Promise<typeof SEED_CAUHINHCONG> {
+  const row = await db.prepare("SELECT valueJson FROM PORTAL_META WHERE key = 'config'").get() as { valueJson: string } | undefined;
+  if (!row) return SEED_CAUHINHCONG;
+  try {
+    return { ...SEED_CAUHINHCONG, ...JSON.parse(row.valueJson) };
+  } catch {
+    return SEED_CAUHINHCONG;
+  }
+}
+
+const portalContactSchema = z.object({
+  hotline: z.string().trim().min(3).max(80),
+  emailAddress: z.string().trim().email().max(254),
+  physicalAddress: z.string().trim().min(5).max(300),
+  weeklySchedule: z.array(z.object({
+    dayOfWeek: z.number().int().min(0).max(6),
+    isOpen: z.boolean(),
+    startTime: z.string().max(5),
+    endTime: z.string().max(5),
+  })).length(7),
+});
+
+portalRouter.get("/portal-contact", requireAuth, requireRole("ADMIN"), async (_req, res) => {
+  res.json(contactInfoFromConfig(await readPortalConfig()));
+});
+
+portalRouter.put("/portal-contact", requireAuth, requireRole("ADMIN"), async (req: AuthenticatedRequest, res) => {
+  const parsed = portalContactSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || "Contact information is invalid." });
+  const schedule = parsed.data.weeklySchedule;
+  if (new Set(schedule.map((item) => item.dayOfWeek)).size !== 7 || schedule.some((item) => item.isOpen && (!/^([01]\d|2[0-3]):[0-5]\d$/.test(item.startTime) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(item.endTime) || item.startTime >= item.endTime))) {
+    return res.status(400).json({ error: "Giờ bắt đầu/kết thúc không hợp lệ; giờ bắt đầu phải trước giờ kết thúc." });
+  }
+  const current = await readPortalConfig();
+  const next = {
+    ...current,
+    hotline: parsed.data.hotline,
+    email: parsed.data.emailAddress,
+    diaChi: parsed.data.physicalAddress,
+    gioMoCuaTuan: schedule,
+    gioMoCuaNgan: weeklyScheduleSummary(schedule),
+    gioMoCuaChiTiet: schedule.map((item) => ({
+      thu: ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"][item.dayOfWeek],
+      gio: item.isOpen ? `${item.startTime} – ${item.endTime}` : "Nghỉ phục vụ",
+      ghiChu: "",
+    })),
+  };
+  await db.prepare(
+    "INSERT INTO PORTAL_META (key, valueJson) VALUES ('config', ?) ON CONFLICT (key) DO UPDATE SET valueJson = excluded.valueJson",
+  ).run(JSON.stringify(next));
+  await writeAuditLog({
+    MaTaiKhoan: req.user!.MaTaiKhoan,
+    TenDangNhap: req.user!.TenDangNhap,
+    VaiTro: req.user!.VaiTro,
+    HanhDong: "CAP_NHAT_THONG_TIN_LIEN_HE",
+    BangTacDong: "PORTAL_META",
+    ChiTiet: "Cập nhật thông tin liên hệ hiển thị trên website thư viện.",
+  });
+  res.json(contactInfoFromConfig(next));
 });
 
 portalRouter.post(

@@ -5,6 +5,7 @@ import { Button } from '../../components/ui/button';
 import { ModalDialog } from '../../components/ui/dialog';
 import { Input, Label, Select } from '../../components/ui/input';
 import { apiRequest } from '../../services/apiClient';
+import { portalService } from '../../services/portalService';
 import type { AuthUser } from '../../types/library';
 
 interface ContactFeedbackModalProps {
@@ -23,6 +24,7 @@ export function ContactFeedbackModal({
   const [topic, setTopic] = React.useState('Góp ý chất lượng dịch vụ thư viện');
   const [message, setMessage] = React.useState('');
   const [sending, setSending] = React.useState(false);
+  const contactInfo = portalService.getConfig();
 
   React.useEffect(() => {
     if (open) {
@@ -68,20 +70,20 @@ export function ContactFeedbackModal({
           <div className="flex items-start gap-2.5">
             <PhoneCall className="w-4 h-4 text-[#0054A6] shrink-0 mt-0.5" />
             <div>
-              <p className="font-semibold text-slate-900">(028) 3725 2002</p>
-              <p className="text-xs text-slate-500">T2–T6: 07:30–18:00 · T7: 08:00–16:00</p>
+              <p className="font-semibold text-slate-900">{contactInfo.hotline?.trim() || 'Đang cập nhật'}</p>
+              <p className="text-xs text-slate-500">{contactInfo.gioMoCuaNgan?.trim() || 'Đang cập nhật'}</p>
             </div>
           </div>
           <div className="flex items-start gap-2.5">
             <Mail className="w-4 h-4 text-[#0054A6] shrink-0 mt-0.5" />
             <div>
-              <p className="font-semibold text-slate-900">thuvien@uit.edu.vn</p>
+              <p className="font-semibold text-slate-900">{contactInfo.email?.trim() || 'Đang cập nhật'}</p>
               <p className="text-xs text-slate-500">Hỗ trợ bạn đọc trực tuyến</p>
             </div>
           </div>
           <div className="sm:col-span-2 flex items-center gap-2.5 pt-2 border-t border-slate-200/80 text-xs text-slate-600">
             <MapPin className="w-3.5 h-3.5 text-[#0054A6] shrink-0" />
-            <span>Tòa nhà A, Khu phố 34, Phường Linh Xuân, TP. Hồ Chí Minh</span>
+            <span>{contactInfo.diaChi?.trim() || 'Đang cập nhật'}</span>
           </div>
         </div>
 

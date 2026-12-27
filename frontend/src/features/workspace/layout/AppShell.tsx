@@ -1,11 +1,16 @@
-import { usePermissions, canOpen } from '../permissions';
-﻿import * as React from 'react';
-import { Bell, BookOpen, Globe, KeyRound, LogOut, Menu } from 'lucide-react';
-import { Button } from '../../../components/ui/button';
-import type { AuthUser } from '../../../types/library';
-import { ChangePasswordModal } from '../ChangePasswordModal';
-import { NAV_ITEMS, ROLE_LABELS, type NavItem, type NavPageId } from './navConfig';
-import { Sidebar } from './Sidebar';
+import { usePermissions, canOpen } from "../permissions";
+import * as React from "react";
+import { Bell, BookOpen, Globe, KeyRound, LogOut, Menu } from "lucide-react";
+import { Button } from "../../../components/ui/button";
+import type { AuthUser } from "../../../types/library";
+import { ChangePasswordModal } from "../ChangePasswordModal";
+import {
+  NAV_ITEMS,
+  ROLE_LABELS,
+  type NavItem,
+  type NavPageId,
+} from "./navConfig";
+import { Sidebar } from "./Sidebar";
 
 interface AppShellProps {
   pendingCards: number;
@@ -31,8 +36,11 @@ export function AppShell({
 
   const grants = usePermissions();
   const visibleItems = React.useMemo(
-    () => NAV_ITEMS.filter((item) => item.roles.includes(user.VaiTro) && canOpen(item.id, grants)),
-    [user.VaiTro, grants]
+    () =>
+      NAV_ITEMS.filter(
+        (item) => item.roles.includes(user.VaiTro) && canOpen(item.id, grants),
+      ),
+    [user.VaiTro, grants],
   );
 
   const sections = React.useMemo(() => {
@@ -48,9 +56,10 @@ export function AppShell({
     return groups;
   }, [visibleItems]);
 
-  const currentItem = visibleItems.find((i) => i.id === activePage) || visibleItems[0];
+  const currentItem =
+    visibleItems.find((i) => i.id === activePage) || visibleItems[0];
   const headerTitle =
-    user.VaiTro === 'READER' && currentItem?.readerLabel
+    user.VaiTro === "READER" && currentItem?.readerLabel
       ? currentItem.readerLabel
       : currentItem?.label;
 
@@ -69,14 +78,15 @@ export function AppShell({
           className="absolute -top-32 right-0 w-[680px] h-[420px] rounded-full opacity-45 blur-3xl"
           style={{
             background:
-              'radial-gradient(circle, rgba(58,134,255,0.14), rgba(0,84,166,0.04) 60%, transparent 75%)',
+              "radial-gradient(circle, rgba(58,134,255,0.14), rgba(0,84,166,0.04) 60%, transparent 75%)",
           }}
         />
         <div
           className="absolute inset-0 opacity-25"
           style={{
-            backgroundImage: 'radial-gradient(#94a3b8 0.85px, transparent 0.85px)',
-            backgroundSize: '26px 26px',
+            backgroundImage:
+              "radial-gradient(#94a3b8 0.85px, transparent 0.85px)",
+            backgroundSize: "26px 26px",
           }}
         />
       </div>
@@ -128,33 +138,64 @@ export function AppShell({
                 Thư viện UIT
               </span>
               <span className="text-slate-300 hidden sm:inline">/</span>
-              <h1 className="font-semibold text-slate-900 truncate">{headerTitle}</h1>
+              <h1 className="font-semibold text-slate-900 truncate">
+                {headerTitle}
+              </h1>
             </div>
           </div>
 
           <div className="flex items-center gap-2.5 sm:gap-3 shrink-0 text-xs text-slate-600">
-            {pendingCards > 0 && activePage !== 'reader-registrations' && (
-              <button type="button" onClick={() => handleSelect('reader-registrations')}
+            {pendingCards > 0 && activePage !== "reader-registrations" && (
+              <button
+                type="button"
+                onClick={() => handleSelect("reader-registrations")}
                 aria-label={`Mở ${pendingCards} hồ sơ thẻ chờ duyệt`}
-                className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2 py-1.5 font-semibold text-amber-900 hover:bg-amber-100">
+                className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2 py-1.5 font-semibold text-amber-900 hover:bg-amber-100"
+              >
                 <Bell className="h-4 w-4" />
                 <span className="hidden sm:inline">Thẻ chờ duyệt</span>
-                <span className="rounded-full bg-red-600 px-1.5 text-xs text-white">{pendingCards}</span>
+                <span className="rounded-full bg-red-600 px-1.5 text-xs text-white">
+                  {pendingCards}
+                </span>
               </button>
             )}
             <div className="hidden xl:flex items-center gap-2.5 mr-1 border-r border-slate-200 pr-4">
-              <span className="grid h-9 w-9 place-items-center rounded-xl bg-blue-50 text-[#0054A6]"><BookOpen className="h-4 w-4" /></span>
-              <span className="min-w-0"><span className="block max-w-40 truncate text-xs font-semibold text-slate-800">{user.HoTen}</span><span className="mt-0.5 block text-[11px] text-slate-500">{ROLE_LABELS[user.VaiTro]}</span></span>
+              <span className="grid h-9 w-9 place-items-center rounded-xl bg-blue-50 text-[#0054A6]">
+                <BookOpen className="h-4 w-4" />
+              </span>
+              <span className="min-w-0">
+                <span className="block max-w-40 truncate text-xs font-semibold text-slate-800">
+                  {user.HoTen}
+                </span>
+                <span className="mt-0.5 block text-[11px] text-slate-500">
+                  {ROLE_LABELS[user.VaiTro]}
+                </span>
+              </span>
             </div>
-            <Button variant="outline" size="sm" onClick={() => setChangePwOpen(true)} className="gap-1.5">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setChangePwOpen(true)}
+              className="gap-1.5"
+            >
               <KeyRound className="w-3.5 h-3.5 text-[#0054A6]" />
               <span className="hidden md:inline">Đổi mật khẩu</span>
             </Button>
-            <Button variant="outline" size="sm" onClick={onBackToPortal} className="gap-1.5">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onBackToPortal}
+              className="gap-1.5"
+            >
               <Globe className="w-3.5 h-3.5 text-[#0054A6]" />
               <span className="hidden sm:inline">Cổng Thư viện</span>
             </Button>
-            <Button variant="outline" size="sm" onClick={onLogout} className="gap-1.5">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onLogout}
+              className="gap-1.5"
+            >
               <LogOut className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Đăng xuất</span>
             </Button>
@@ -174,4 +215,3 @@ export function AppShell({
     </div>
   );
 }
-

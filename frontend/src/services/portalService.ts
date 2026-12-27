@@ -2,6 +2,7 @@ import type {
   LibraryGuideData,
   LibraryPortalConfig,
   NganhHoc,
+  PortalContactInfo,
   TinHoatDong,
   TuSachChuyenDe,
 } from '../types/portal';
@@ -31,7 +32,13 @@ export const portalService = {
         cachedMajors = bundle.majors ?? [];
         cachedNews = bundle.news ?? [];
         cachedShelves = bundle.shelves ?? [];
-        cachedConfig = bundle.config ?? emptyConfig;
+        const incomingConfig = bundle.config as (LibraryPortalConfig & { Email?: string; DiaChi?: string }) | null | undefined;
+        cachedConfig = incomingConfig ? {
+          ...emptyConfig,
+          ...incomingConfig,
+          email: incomingConfig.email || incomingConfig.Email || '',
+          diaChi: incomingConfig.diaChi || incomingConfig.DiaChi || '',
+        } : emptyConfig;
         cachedGuide = bundle.guide ?? { tang: [], noiQuyTrucQuan: [], lienKetDatPhong: [] };
       }).catch((error) => {
         hydration = null;
@@ -122,6 +129,31 @@ export const portalService = {
     return cachedConfig;
   },
 
+  async getPortalContactInfo(): Promise<PortalContactInfo> {
+    return apiRequest<PortalContactInfo>('/portal-contact');
+  },
+
+  async savePortalContactInfo(payload: PortalContactInfo): Promise<PortalContactInfo> {
+    const saved = await apiRequest<PortalContactInfo>('/portal-contact', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+    cachedConfig = {
+      ...cachedConfig,
+      hotline: saved.hotline,
+      email: saved.emailAddress,
+      diaChi: saved.physicalAddress,
+      gioMoCuaNgan: summarizeWeeklySchedule(saved.weeklySchedule),
+      gioMoCuaTuan: saved.weeklySchedule,
+      gioMoCuaChiTiet: saved.weeklySchedule.map((day) => ({
+        thu: ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'][day.dayOfWeek] || '',
+        gio: day.isOpen ? `${day.startTime} – ${day.endTime}` : 'Nghỉ phục vụ',
+        ghiChu: '',
+      })),
+    };
+    return saved;
+  },
+
   getGuide(): LibraryGuideData {
     return cachedGuide;
   },
@@ -130,4 +162,20 @@ export const portalService = {
     return apiRequest<{ roomCount: number; readerCount: number }>('/public/stats');
   },
 };
+
+function summarizeWeeklySchedule(schedule: PortalContactInfo['weeklySchedule']): string {
+  const order = [1, 2, 3, 4, 5, 6, 0];
+  const labels = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+  const byDay = new Map(schedule.map((item) => [item.dayOfWeek, item]));
+  const describe = (item: PortalContactInfo['weeklySchedule'][number]) => item.isOpen ? `${item.startTime}–${item.endTime}` : 'Nghỉ';
+  const groups: string[] = [];
+  for (let index = 0; index < order.length;) {
+    const start = index;
+    const value = describe(byDay.get(order[index])!);
+    while (index + 1 < order.length && describe(byDay.get(order[index + 1])!) === value) index += 1;
+    groups.push(`${labels[order[start]]}${index === start ? '' : `–${labels[order[index]]}`}: ${value}`);
+    index += 1;
+  }
+  return groups.join(' | ');
+}
 

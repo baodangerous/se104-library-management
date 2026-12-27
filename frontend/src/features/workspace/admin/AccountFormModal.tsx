@@ -1,10 +1,10 @@
-﻿import { PasswordRequirements } from '../../../components/ui/PasswordRequirements';
-import * as React from 'react';
-import { Button } from '../../../components/ui/button';
-import { ModalDialog } from '../../../components/ui/dialog';
-import { Input, Label, Select } from '../../../components/ui/input';
-import type { DocGia, TaiKhoan, UserRole } from '../../../types/library';
-import type { AccountFormState } from './useAccounts';
+﻿import { PasswordRequirements } from "../../../components/ui/PasswordRequirements";
+import * as React from "react";
+import { Button } from "../../../components/ui/button";
+import { ModalDialog } from "../../../components/ui/dialog";
+import { Input, Label, Select } from "../../../components/ui/input";
+import type { DocGia, TaiKhoan, UserRole } from "../../../types/library";
+import type { AccountFormState } from "./useAccounts";
 
 interface AccountFormModalProps {
   open: boolean;
@@ -33,7 +33,11 @@ export function AccountFormModal({
     <ModalDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={editing ? `Cập nhật tài khoản: ${editing.TenDangNhap}` : 'Tạo tài khoản mới'}
+      title={
+        editing
+          ? `Cập nhật tài khoản: ${editing.TenDangNhap}`
+          : "Tạo tài khoản mới"
+      }
       maxWidthClass="max-w-md"
     >
       <form onSubmit={onSubmit} className="space-y-4">
@@ -43,7 +47,9 @@ export function AccountFormModal({
             <Input
               id="acc-user"
               value={form.TenDangNhap}
-              onChange={(e) => onChangeForm((p) => ({ ...p, TenDangNhap: e.target.value }))}
+              onChange={(e) =>
+                onChangeForm((p) => ({ ...p, TenDangNhap: e.target.value }))
+              }
               required
             />
           </div>
@@ -54,13 +60,17 @@ export function AccountFormModal({
           <Input
             id="acc-name"
             value={form.HoTen}
-            onChange={(e) => onChangeForm((p) => ({ ...p, HoTen: e.target.value }))}
+            onChange={(e) =>
+              onChangeForm((p) => ({ ...p, HoTen: e.target.value }))
+            }
             required
           />
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="acc-email">Email đăng nhập{editing ? ' (không bắt buộc)' : ' *'}</Label>
+          <Label htmlFor="acc-email">
+            Email đăng nhập{editing ? " (không bắt buộc)" : " *"}
+          </Label>
           <Input
             id="acc-email"
             type="email"
@@ -68,17 +78,32 @@ export function AccountFormModal({
             placeholder="ten@gmail.com"
             required={!editing}
             value={form.Email}
-            onChange={(e) => onChangeForm((p) => ({ ...p, Email: e.target.value }))}
+            onChange={(e) =>
+              onChangeForm((p) => ({ ...p, Email: e.target.value }))
+            }
           />
-          <p className="text-xs text-slate-500">{editing ? 'Email dùng để đăng nhập vào thư viện.' : 'Người nhận sẽ có 30 phút để mở liên kết kích hoạt và tự đặt mật khẩu.'}</p>
+          <p className="text-xs text-slate-500">
+            {editing
+              ? "Email dùng để đăng nhập vào thư viện."
+              : "Người nhận sẽ có 30 phút để mở liên kết kích hoạt và tự đặt mật khẩu."}
+          </p>
         </div>
 
         {editing && (
           <div className="space-y-1.5">
-            <Label htmlFor="acc-pass">Mật khẩu mới (để trống nếu giữ nguyên)</Label>
-            <Input id="acc-pass" type="password" autoComplete="new-password" minLength={8}
+            <Label htmlFor="acc-pass">
+              Mật khẩu mới (để trống nếu giữ nguyên)
+            </Label>
+            <Input
+              id="acc-pass"
+              type="password"
+              autoComplete="new-password"
+              minLength={8}
               value={form.MatKhau}
-              onChange={(e) => onChangeForm((p) => ({ ...p, MatKhau: e.target.value }))} />
+              onChange={(e) =>
+                onChangeForm((p) => ({ ...p, MatKhau: e.target.value }))
+              }
+            />
             {form.MatKhau && <PasswordRequirements password={form.MatKhau} />}
           </div>
         )}
@@ -90,10 +115,15 @@ export function AccountFormModal({
               id="acc-role"
               value={form.VaiTro}
               onChange={(e) =>
-                onChangeForm((p) => ({ ...p, VaiTro: e.target.value as UserRole }))
+                onChangeForm((p) => ({
+                  ...p,
+                  VaiTro: e.target.value as UserRole,
+                }))
               }
             >
-              {currentRole === 'ADMIN' ? <option value="ADMIN">ADMIN (Quản trị viên)</option> : null}
+              {currentRole === "ADMIN" ? (
+                <option value="ADMIN">ADMIN (Quản trị viên)</option>
+              ) : null}
               <option value="LIBRARIAN">LIBRARIAN (Thủ thư)</option>
               <option value="READER">READER (Độc giả)</option>
             </Select>
@@ -107,7 +137,7 @@ export function AccountFormModal({
                 onChange={(e) =>
                   onChangeForm((p) => ({
                     ...p,
-                    TrangThai: e.target.value as 'ACTIVE' | 'LOCKED',
+                    TrangThai: e.target.value as "ACTIVE" | "LOCKED",
                   }))
                 }
               >
@@ -118,13 +148,15 @@ export function AccountFormModal({
           ) : null}
         </div>
 
-        {form.VaiTro === 'READER' ? (
+        {form.VaiTro === "READER" ? (
           <div className="space-y-1.5">
             <Label htmlFor="acc-reader">Liên kết thẻ độc giả</Label>
             <Select
               id="acc-reader"
               value={form.MaDocGia}
-              onChange={(e) => onChangeForm((p) => ({ ...p, MaDocGia: e.target.value }))}
+              onChange={(e) =>
+                onChangeForm((p) => ({ ...p, MaDocGia: e.target.value }))
+              }
             >
               <option value="">-- Không liên kết --</option>
               {readers.map((r) => (
@@ -137,15 +169,22 @@ export function AccountFormModal({
         ) : null}
 
         <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+          >
             Hủy bỏ
           </Button>
           <Button type="submit" disabled={saving}>
-            {saving ? 'Đang lưu...' : editing ? 'Lưu tài khoản' : 'Tạo và gửi lời mời'}
+            {saving
+              ? "Đang lưu..."
+              : editing
+                ? "Lưu tài khoản"
+                : "Tạo và gửi lời mời"}
           </Button>
         </div>
       </form>
     </ModalDialog>
   );
 }
-

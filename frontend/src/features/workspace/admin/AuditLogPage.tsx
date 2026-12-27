@@ -1,18 +1,21 @@
-﻿import * as React from 'react';
-import { RefreshCw, Search } from 'lucide-react';
-import { toast } from 'sonner';
-import { Button } from '../../../components/ui/button';
-import { Card, CardBody, CardHeader } from '../../../components/ui/card';
-import { DataTable, type DataTableColumn } from '../../../components/ui/data-table';
-import { Input } from '../../../components/ui/input';
-import { WorkspacePageHeader } from '../../../components/ui/workspace-header';
-import { adminService } from '../../../services/adminService';
-import type { NhatKyThaoTac } from '../../../types/library';
+﻿import * as React from "react";
+import { RefreshCw, Search } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "../../../components/ui/button";
+import { Card, CardBody, CardHeader } from "../../../components/ui/card";
+import {
+  DataTable,
+  type DataTableColumn,
+} from "../../../components/ui/data-table";
+import { Input } from "../../../components/ui/input";
+import { WorkspacePageHeader } from "../../../components/ui/workspace-header";
+import { adminService } from "../../../services/adminService";
+import type { NhatKyThaoTac } from "../../../types/library";
 
 export function AuditLogPage() {
   const [logs, setLogs] = React.useState<NhatKyThaoTac[]>([]);
   const [loading, setLoading] = React.useState(true);
-  const [search, setSearch] = React.useState('');
+  const [search, setSearch] = React.useState("");
 
   const loadLogs = React.useCallback(async () => {
     try {
@@ -20,7 +23,9 @@ export function AuditLogPage() {
       const data = await adminService.listAuditLogs(150);
       setLogs(data);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Lỗi tải nhật ký thao tác');
+      toast.error(
+        err instanceof Error ? err.message : "Lỗi tải nhật ký thao tác",
+      );
     } finally {
       setLoading(false);
     }
@@ -38,36 +43,38 @@ export function AuditLogPage() {
         l.TenDangNhap.toLowerCase().includes(q) ||
         l.HanhDong.toLowerCase().includes(q) ||
         l.BangTacDong.toLowerCase().includes(q) ||
-        l.ChiTiet.toLowerCase().includes(q)
+        l.ChiTiet.toLowerCase().includes(q),
     );
   }, [logs, search]);
 
   const columns = React.useMemo<DataTableColumn<NhatKyThaoTac>[]>(
     () => [
       {
-        accessorKey: 'ThoiGian',
-        header: 'Thời gian',
+        accessorKey: "ThoiGian",
+        header: "Thời gian",
         cell: ({ row }) => (
           <span className="font-mono text-xs text-slate-500 tabular-nums whitespace-nowrap">
-            {row.original.ThoiGian.replace('T', ' ').slice(0, 19)}
+            {row.original.ThoiGian.replace("T", " ").slice(0, 19)}
           </span>
         ),
       },
       {
-        accessorKey: 'TenDangNhap',
-        header: 'Tài khoản',
+        accessorKey: "TenDangNhap",
+        header: "Tài khoản",
         cell: ({ row }) => (
           <div>
             <span className="font-mono text-xs font-semibold text-slate-900">
               {row.original.TenDangNhap}
             </span>
-            <span className="ml-1.5 text-[11px] text-slate-500">({row.original.VaiTro})</span>
+            <span className="ml-1.5 text-[11px] text-slate-500">
+              ({row.original.VaiTro})
+            </span>
           </div>
         ),
       },
       {
-        accessorKey: 'HanhDong',
-        header: 'Hành động',
+        accessorKey: "HanhDong",
+        header: "Hành động",
         cell: ({ row }) => (
           <span className="font-mono text-xs font-semibold text-[#0054A6]">
             {row.original.HanhDong}
@@ -75,19 +82,23 @@ export function AuditLogPage() {
         ),
       },
       {
-        accessorKey: 'BangTacDong',
-        header: 'Bảng tác động',
+        accessorKey: "BangTacDong",
+        header: "Bảng tác động",
         cell: ({ row }) => (
-          <span className="font-mono text-xs text-slate-700">{row.original.BangTacDong}</span>
+          <span className="font-mono text-xs text-slate-700">
+            {row.original.BangTacDong}
+          </span>
         ),
       },
       {
-        accessorKey: 'ChiTiet',
-        header: 'Chi tiết nghiệp vụ',
-        cell: ({ row }) => <span className="text-xs text-slate-700">{row.original.ChiTiet}</span>,
+        accessorKey: "ChiTiet",
+        header: "Chi tiết nghiệp vụ",
+        cell: ({ row }) => (
+          <span className="text-xs text-slate-700">{row.original.ChiTiet}</span>
+        ),
       },
     ],
-    []
+    [],
   );
 
   return (
@@ -121,7 +132,9 @@ export function AuditLogPage() {
         />
         <CardBody className="p-0">
           {loading ? (
-            <div className="p-8 text-center text-sm text-slate-500">Đang tải nhật ký...</div>
+            <div className="p-8 text-center text-sm text-slate-500">
+              Đang tải nhật ký...
+            </div>
           ) : (
             <DataTable
               columns={columns}
@@ -135,4 +148,3 @@ export function AuditLogPage() {
     </div>
   );
 }
-
