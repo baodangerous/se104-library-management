@@ -175,6 +175,73 @@ router.get(
 );
 
 /* ===========================
+ * BẢNG 2.2 #10: LƯU THÔNG TIN BÁO CÁO ĐÃ LẬP (BM7.1 / BM7.2)
+ * =========================== */
+
+router.get(
+  "/baocao/saved",
+  requireAuth,
+  requireRole("ADMIN", "LIBRARIAN"),
+  async (_req, res) => {
+    const rows = await db
+      .prepare(
+        `SELECT MaBaoCao, LoaiBaoCao, KyBaoCao, DuLieuJson, ThoiDiemLap, NguoiLap
+         FROM BAOCAODALAP
+         ORDER BY MaBaoCao DESC
+         LIMIT 50`,
+      )
+      .all();
+    res.json(rows);
+  },
+);
+
+const saveReportSchema = z.object({
+  LoaiBaoCao: z.enum(["BM7.1", "BM7.2"]),
+  KyBaoCao: z.string().trim().min(1, "Vui lòng cung cấp kỳ báo cáo.").max(64),
+  DuLieuJson: z.string().min(2, "Dữ liệu báo cáo không hợp lệ."),
+});
+
+router.post(
+  "/baocao/saved",
+  requireAuth,
+  requireRole("ADMIN", "LIBRARIAN"),
+  async (req: AuthenticatedRequest, res) => {
+    const parsed = saveReportSchema.safeParse(req.body);
+    if (!parsed.success) return sendZodError(res, parsed.error);
+
+    const { LoaiBaoCao, KyBaoCao, DuLieuJson } = parsed.data;
+    const thoiDiemLap = new Date().toISOString();
+    const nguoiLap = req.user!.HoTen || req.user!.TenDangNhap;
+    const inserted = (await db
+      .prepare(
+        `INSERT INTO BAOCAODALAP (LoaiBaoCao, KyBaoCao, DuLieuJson, ThoiDiemLap, NguoiLap)
+         VALUES (?, ?, ?, ?, ?) RETURNING MaBaoCao`,
+      )
+      .get(LoaiBaoCao, KyBaoCao, DuLieuJson, thoiDiemLap, nguoiLap)) as
+      | { MaBaoCao: number }
+      | undefined;
+
+    await writeAuditLog({
+      MaTaiKhoan: req.user!.MaTaiKhoan,
+      TenDangNhap: req.user!.TenDangNhap,
+      VaiTro: req.user!.VaiTro,
+      HanhDong: "LUU_BAO_CAO",
+      BangTacDong: "BAOCAODALAP",
+      ChiTiet: `Lưu báo cáo ${LoaiBaoCao} kỳ ${KyBaoCao}.`,
+    });
+
+    res.status(201).json({
+      MaBaoCao: Number(inserted?.MaBaoCao ?? 0),
+      LoaiBaoCao,
+      KyBaoCao,
+      DuLieuJson,
+      ThoiDiemLap: thoiDiemLap,
+      NguoiLap: nguoiLap,
+    });
+  },
+);
+
+/* ===========================
  * QĐ8: THAMSO & THELOAI (ADMIN)
  * =========================== */
 
@@ -295,7 +362,7 @@ const categorySchema = z.object({
 router.post(
   "/theloai",
   requireAuth,
-  requireRole("ADMIN"),
+  requireRole("ADMIN", "LIBRARIAN"),
   async (req: AuthenticatedRequest, res) => {
     const parsed = categorySchema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);
@@ -336,7 +403,7 @@ router.post(
 router.put(
   "/theloai/:id",
   requireAuth,
-  requireRole("ADMIN"),
+  requireRole("ADMIN", "LIBRARIAN"),
   async (req: AuthenticatedRequest, res) => {
     const id = req.params.id;
     const schema = z.object({
@@ -375,7 +442,7 @@ router.put(
 router.delete(
   "/theloai/:id",
   requireAuth,
-  requireRole("ADMIN"),
+  requireRole("ADMIN", "LIBRARIAN"),
   async (req: AuthenticatedRequest, res) => {
     const id = req.params.id;
     const existing = await db

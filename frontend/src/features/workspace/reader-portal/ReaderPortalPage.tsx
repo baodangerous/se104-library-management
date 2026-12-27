@@ -40,6 +40,7 @@ export function ReaderPortalPage({
   const [payOpen, setPayOpen] = React.useState(false);
   const [payChannel, setPayChannel] = React.useState<'VNPay' | 'Momo' | 'ZaloPay'>('VNPay');
   const [payAmount, setPayAmount] = React.useState('');
+  const [paying, setPaying] = React.useState(false);
   const [card, setCard] = React.useState<CardState>({});
   const [reportOpen, setReportOpen] = React.useState(false);
   const [sending, setSending] = React.useState(false);
@@ -407,16 +408,22 @@ export function ReaderPortalPage({
         onOpenChange={setChangePwOpen}
       />
 
-      <ModalDialog open={payOpen} onOpenChange={setPayOpen} title="Thanh toán tiền phạt trực tuyến" description="Giao dịch mô phỏng cho bản demo. Hệ thống ghi nhận giảm nợ trong thư viện và không chuyển tiền thật.">
+      <ModalDialog open={payOpen} onOpenChange={(open) => !paying && setPayOpen(open)} title="Thanh toán tiền phạt trực tuyến" description="Giao dịch mô phỏng cho bản demo. Hệ thống ghi nhận giảm nợ ngay trong thư viện và lưu biên lai đối soát.">
         <form
           onSubmit={async (e) => {
             e.preventDefault();
-            if (!data.docGia) return;
+            if (!data.docGia || paying) return;
+            const amount = Number(payAmount);
+            if (!Number.isFinite(amount) || amount <= 0 || amount > data.docGia.TongNo) {
+              toast.error('Số tiền thanh toán phải lớn hơn 0 và không vượt quá tổng nợ hiện tại.');
+              return;
+            }
             try {
+              setPaying(true);
               const res = await operationalService.payOnline({
                 MaDocGia: data.docGia.MaDocGia,
                 KenhThanhToan: payChannel,
-                SoTien: Number(payAmount),
+                SoTien: amount,
                 MaGD_CongThanhToan: `${payChannel.toUpperCase()}-${Date.now()}`,
               });
               toast.success(`Thanh toán thành công (${res.MaGD}). Nợ còn lại: ${res.ConLai.toLocaleString('vi-VN')} ₫.`);
@@ -424,25 +431,70 @@ export function ReaderPortalPage({
               loadProfile();
             } catch (err) {
               toast.error(err instanceof Error ? err.message : 'Thanh toán thất bại.');
+            } finally {
+              setPaying(false);
             }
           }}
-          className="space-y-3"
+          className="space-y-4"
         >
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs space-y-1.5 tabular-nums">
+            <div className="flex justify-between">
+              <span className="text-slate-500">Tổng nợ hiện tại:</span>
+              <span className="font-bold text-rose-700">{(data.docGia?.TongNo ?? 0).toLocaleString('vi-VN')} ₫</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">Còn lại sau thanh toán:</span>
+              <span className="font-semibold text-emerald-700">
+                {Math.max(0, (data.docGia?.TongNo ?? 0) - (Number(payAmount) || 0)).toLocaleString('vi-VN')} ₫
+              </span>
+            </div>
+          </div>
+
           <div>
             <FieldLabel required>Cổng thanh toán</FieldLabel>
-            <SelectInput value={payChannel} onChange={(e) => setPayChannel(e.target.value as typeof payChannel)}>
+            <SelectInput value={payChannel} onChange={(e) => setPayChannel(e.target.value as typeof payChannel)} disabled={paying}>
               <option value="VNPay">VNPay QR</option>
               <option value="Momo">Ví MoMo</option>
               <option value="ZaloPay">ZaloPay</option>
             </SelectInput>
           </div>
           <div>
-            <FieldLabel required>Số tiền thanh toán (VNĐ)</FieldLabel>
-            <TextInput type="number" min={1000} max={data.docGia?.TongNo ?? 0} value={payAmount} onChange={(e) => setPayAmount(e.target.value)} required />
+            <div className="flex items-center justify-between mb-1">
+              <FieldLabel required>Số tiền thanh toán (VNĐ)</FieldLabel>
+              {data.docGia && (
+                <button
+                  type="button"
+                  disabled={paying}
+                  onClick={() => setPayAmount(String(data.docGia!.TongNo))}
+                  className="text-xs font-medium text-[#0054A6] hover:underline cursor-pointer"
+                >
+                  Thanh toán toàn bộ
+                </button>
+              )}
+            </div>
+            <TextInput type="number" min={1000} max={data.docGia?.TongNo ?? 0} step={1000} value={payAmount} onChange={(e) => setPayAmount(e.target.value)} disabled={paying} required />
           </div>
+
+          {data.docGia && Number(payAmount) > 0 && Number(payAmount) <= data.docGia.TongNo && (
+            <div className="flex flex-col items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 text-center">
+              <QRCodeSVG
+                value={`UIT-LIB|${payChannel}|${data.docGia.MaDocGia}|${Number(payAmount)}`}
+                size={128}
+                marginSize={2}
+                title="Mã QR thanh toán tiền phạt"
+              />
+              <p className="text-[11px] text-slate-500">
+                Quét mã bằng <span className="font-semibold text-slate-700">{payChannel}</span> · Nội dung:{' '}
+                <span className="font-mono font-semibold text-slate-700">PHAT {data.docGia.MaDocGia}</span>
+              </p>
+            </div>
+          )}
+
           <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="outline" onClick={() => setPayOpen(false)}>Huỷ</Button>
-            <Button type="submit" variant="primary">Xác nhận thanh toán</Button>
+            <Button type="button" variant="outline" disabled={paying} onClick={() => setPayOpen(false)}>Huỷ</Button>
+            <Button type="submit" variant="primary" disabled={paying}>
+              {paying ? 'Đang xử lý...' : 'Xác nhận thanh toán'}
+            </Button>
           </div>
         </form>
       </ModalDialog>

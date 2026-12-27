@@ -127,10 +127,22 @@ export interface PhieuThuTienPhat {
   MaPhieuThu: string;
   MaDocGia: string;
   HoTenDocGia?: string;
+  MaPhieuTra?: string | null;
+  LyDoPhat?: string;
+  NguoiLapPhieu?: string | null;
   NgayThu: string;
   TongNoTruocThu: number;
   SoTienThu: number;
   ConLai: number;
+}
+
+export interface BaoCaoDaLap {
+  MaBaoCao: number;
+  LoaiBaoCao: 'BM7.1' | 'BM7.2';
+  KyBaoCao: string;
+  DuLieuJson: string;
+  ThoiDiemLap: string;
+  NguoiLap: string;
 }
 
 export interface ThamSo {
@@ -141,6 +153,7 @@ export interface ThamSo {
   KhoangCachNamXuatBan: number;
   SoSachMuonToiDa: number;
   SoNgayMuonToiDa: number;
+  TienPhatMoiNgay?: number;
 }
 
 export interface TaiKhoan {
