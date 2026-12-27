@@ -28,4 +28,8 @@ CREATE INDEX IF NOT EXISTS idx_baocaodalap_loai_thoigian
 
 UPDATE SACH SET MaNganh = 'KTPM' WHERE MaNganh = 'CNPM';
 
+UPDATE TAIKHOAN
+SET Email = LOWER(TenDangNhap)
+WHERE (Email IS NULL OR TRIM(Email) = '') AND TenDangNhap LIKE '%@%';
+
 COMMIT;

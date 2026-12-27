@@ -6821,6 +6821,11 @@ FROM (
 ) sub
 WHERE ct.mabansao IS NULL AND ct.masach = sub.masach;
 
+-- Backfill Email from TenDangNhap so email-based login works out of the box
+UPDATE taikhoan
+SET email = LOWER(tendangnhap)
+WHERE (email IS NULL OR TRIM(email) = '') AND tendangnhap LIKE '%@%';
+
 -- Reset all SERIAL sequences to MAX(id) + 1
 DO $$
 DECLARE
