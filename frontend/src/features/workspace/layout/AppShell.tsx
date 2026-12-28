@@ -195,7 +195,7 @@ export function AppShell({
             className="fixed inset-0 bg-slate-900/40"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <div className="fixed inset-y-0 left-0 w-[270px] z-10">
+          <div className="ui-slide-in-left fixed inset-y-0 left-0 z-10 w-[270px]">
             <Sidebar
               pendingCards={pendingCards}
               pendingRenewals={pendingRenewals}
@@ -257,7 +257,7 @@ export function AppShell({
                   <span className="hidden sm:inline">Thông báo</span>
                   {(user.VaiTro === 'READER' ? readerNotifications.unreadCount : pendingCards + pendingRenewals) > 0 && <span className="rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">{user.VaiTro === 'READER' ? readerNotifications.unreadCount : pendingCards + pendingRenewals}</span>}
                 </button>
-                {notificationOpen && <div className="absolute right-0 top-full z-50 mt-2 w-80 overflow-hidden rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
+                {notificationOpen && <div className="ui-pop-in absolute right-0 top-full z-50 mt-2 w-80 overflow-hidden rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
                   <p className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Thông báo</p>
                   {user.VaiTro === 'READER' ? <div className="max-h-[min(65vh,28rem)] overflow-y-auto">
                     {readerNotifications.items.length ? readerNotifications.items.map(item => <button key={item.MaTB} type="button" onClick={() => void openReaderNotification(item)} className={`w-full rounded-lg px-3 py-2.5 text-left hover:bg-slate-50 ${item.DaDoc ? 'opacity-70' : 'bg-blue-50/70'}`}>
@@ -290,7 +290,7 @@ export function AppShell({
                 <ChevronDown className="hidden h-3.5 w-3.5 text-slate-400 sm:block" />
               </button>
               {accountMenuOpen && (
-                <div className="absolute right-0 top-full z-50 mt-2 w-60 overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl">
+                <div className="ui-pop-in absolute right-0 top-full z-50 mt-2 w-60 overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl">
                   <div className="border-b border-slate-100 px-3 py-2.5 sm:hidden">
                     <p className="truncate text-sm font-semibold text-slate-800">{user.HoTen}</p>
                     <p className="mt-0.5 text-xs text-slate-500">{ROLE_LABELS[user.VaiTro]}</p>

@@ -35,7 +35,7 @@ export function FeaturedBooksCarousel({
   };
 
   return (
-    <section className="bg-white border-y border-slate-200 shadow-xs">
+    <section className="portal-fade-up portal-delay-2 bg-white border-y border-slate-200 shadow-xs">
     <div className="mx-auto w-full max-w-[1560px] px-4 py-5 sm:px-6 sm:py-6 xl:px-9 2xl:px-12 space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div>
@@ -86,7 +86,8 @@ export function FeaturedBooksCarousel({
               key={book.MaSach}
               type="button"
               onClick={() => onSelectBook(book)}
-              className="snap-start shrink-0 w-64 text-left bg-slate-50/70 hover:bg-white border border-slate-200 hover:border-[#0054A6]/50 rounded-xl overflow-hidden transition-all hover:shadow-md cursor-pointer flex flex-col group"
+              style={{ animationDelay: `${Math.min(idx, 6) * 45}ms` }}
+              className="portal-card-enter snap-start shrink-0 w-64 text-left bg-slate-50/70 hover:bg-white border border-slate-200 hover:border-[#0054A6]/50 rounded-xl overflow-hidden transition-all hover:-translate-y-1 hover:shadow-md active:scale-[0.99] cursor-pointer flex flex-col group"
             >
               {/* Book Cover: full contain book cover over blurred backdrop */}
               <div className="w-full aspect-[4/3] relative overflow-hidden bg-slate-900">

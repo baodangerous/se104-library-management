@@ -81,7 +81,7 @@ export function PortalHeader({
                 type="button"
                 onClick={() => handleSelect(item.id)}
                 className={cn(
-                  "px-3 py-2 text-sm font-medium rounded-lg transition-all cursor-pointer whitespace-nowrap",
+                  "px-3 py-2 text-sm font-medium rounded-lg transition-all duration-200 active:scale-[0.97] hover:-translate-y-px cursor-pointer whitespace-nowrap",
                   active
                     ? "bg-gradient-to-r from-[#3a86ff] to-[#1556d6] dark:from-[#8fefff] dark:to-[#4da8ff] text-white dark:text-[#030a24] font-semibold shadow-xs"
                     : "text-slate-700 hover:text-[#1556d6] hover:bg-[#dcebff]/60",
@@ -154,14 +154,14 @@ export function PortalHeader({
 
       {/* Mobile Nav Drawer */}
       {mobileOpen ? (
-        <div className="md:hidden border-t border-slate-200 bg-white px-4 py-3 space-y-1">
+        <div className="ui-pop-in md:hidden border-t border-slate-200 bg-white px-4 py-3 space-y-1">
           {NAV_ITEMS.map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => handleSelect(item.id)}
               className={cn(
-                "w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium cursor-pointer",
+                "w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 active:scale-[0.99] cursor-pointer",
                 activeTab === item.id
                   ? "bg-[#0054A6]/10 text-[#0054A6] font-semibold"
                   : "text-slate-700 hover:bg-slate-100",

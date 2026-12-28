@@ -17,45 +17,11 @@ export function UitLibBotWidget({
   const [open, setOpen] = React.useState(false);
   const { messages, thinking, sendMessage, resetChat } = useLibBot();
 
-  const launcher = React.useRef<HTMLDivElement>(null);
-
   React.useEffect(() => {
-    const root = launcher.current;
-    if (!root || open) return;
-    let frame = 0;
-    // Move the collapsed launcher only when a control would be obscured.
-    const position = () => {
-      frame = 0;
-      const rect = root.getBoundingClientRect();
-      if (!rect.width) return;
-      const x = rect.left;
-      const base = window.innerHeight - parseFloat(getComputedStyle(root).bottom) - rect.height;
-      const targets = 'button, a[href], input, textarea, select, [role="button"], [role="tab"]';
-      for (let lift = 0; lift <= 240 && base - lift > 0; lift += 60) {
-        const covered = [6, rect.width / 2, rect.width - 6].some(dx =>
-          [6, rect.height / 2, rect.height - 6].some(dy =>
-            document.elementsFromPoint(x + dx, base - lift + dy).some(el =>
-              !root.contains(el) && el.closest(targets))));
-        if (!covered) {
-          root.style.transform = 'translateY(-' + lift + 'px)';
-          return;
-        }
-      }
-      root.style.transform = '';
-    };
-    const schedule = () => { if (!frame) frame = requestAnimationFrame(position); };
-    const observer = new MutationObserver(schedule);
-    observer.observe(document.body, { childList: true, subtree: true });
-    window.addEventListener('scroll', schedule, true);
-    window.addEventListener('resize', schedule);
-    schedule();
-    return () => {
-      observer.disconnect();
-      cancelAnimationFrame(frame);
-      window.removeEventListener('scroll', schedule, true);
-      window.removeEventListener('resize', schedule);
-      root.style.transform = '';
-    };
+    if (!open) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = previousOverflow; };
   }, [open]);
 
   const handleInspect = (book: Sach) => {
@@ -69,21 +35,36 @@ export function UitLibBotWidget({
   };
 
   return (
-    <div ref={launcher} className="libbot-launcher fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 z-40 flex flex-col items-end gap-3 no-print">
-      {open ? (
-        <ChatWindow
-          messages={messages}
-          thinking={thinking}
-          onSend={sendMessage}
-          onReset={resetChat}
-          onClose={() => setOpen(false)}
-          onInspectBook={handleInspect}
-          onExecuteAction={handleAction}
+    <div className="libbot-launcher fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 z-40 no-print">
+      <div
+        aria-hidden={!open}
+        className={`fixed inset-0 z-[60] transition-[opacity,visibility] duration-300 ${open ? 'visible opacity-100' : 'invisible pointer-events-none opacity-0'}`}
+      >
+        <button
+          type="button"
+          aria-label="Đóng trợ lý UIT LibBot"
+          tabIndex={open ? 0 : -1}
+          onClick={() => setOpen(false)}
+          className="absolute inset-0 cursor-default bg-slate-950/30 backdrop-blur-[1px]"
         />
-      ) : null}
+        <aside
+          className={`fixed inset-x-0 bottom-0 h-[min(82dvh,760px)] w-full rounded-t-2xl border-t border-slate-200 bg-white shadow-2xl transition-transform duration-300 ease-out md:inset-y-0 md:right-0 md:bottom-auto md:left-auto md:h-full md:w-[min(460px,48vw)] md:rounded-none md:border-l md:border-t-0 md:translate-y-0 ${open ? 'translate-y-0 md:translate-x-0' : 'translate-y-full md:translate-x-full'}`}
+        >
+          <ChatWindow
+            active={open}
+            messages={messages}
+            thinking={thinking}
+            onSend={sendMessage}
+            onReset={resetChat}
+            onClose={() => setOpen(false)}
+            onInspectBook={handleInspect}
+            onExecuteAction={handleAction}
+          />
+        </aside>
+      </div>
 
       {/* Floating Action Button (FAB) with gentle pulse */}
-      <button
+      {!open ? <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         aria-label={open ? 'Thu gọn trợ lý UIT LibBot' : 'Mở trợ lý AI UIT LibBot'}
@@ -104,7 +85,7 @@ export function UitLibBotWidget({
             Hỏi UIT LibBot
           </span>
         ) : null}
-      </button>
+      </button> : null}
     </div>
   );
 }

@@ -80,7 +80,7 @@ export function Sidebar({
                     title={collapsed ? label : undefined}
                     aria-current={isActive ? "page" : undefined}
                     className={cn(
-                      `w-full flex items-center ${collapsed ? 'justify-center px-2' : 'gap-2.5 px-3'} py-2.5 rounded-lg text-[15px] font-medium transition-all cursor-pointer text-left`,
+                      `w-full flex items-center ${collapsed ? 'justify-center px-2' : 'gap-2.5 px-3'} py-2.5 rounded-lg text-[15px] font-medium transition-all duration-200 active:scale-[0.985] cursor-pointer text-left`,
                       isActive
                         ? "bg-gradient-to-r from-[#0054A6] to-[#0284C7] text-white shadow-xs"
                         : "text-slate-600 hover:bg-slate-100/80 hover:text-slate-900",

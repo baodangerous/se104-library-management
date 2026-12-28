@@ -78,10 +78,10 @@ export function HeroSearchSection({
           backgroundSize: "32px 32px",
         }}
       />
-      <div className="pointer-events-none absolute -top-24 -right-24 w-80 h-80 rounded-full bg-[#4de1ff]/15 blur-3xl animate-pulse" />
+      <div className="portal-orb-drift pointer-events-none absolute -top-24 -right-24 w-80 h-80 rounded-full bg-[#4de1ff]/15 blur-3xl" />
       <div className="pointer-events-none absolute -bottom-24 -left-20 w-72 h-72 rounded-full bg-[#6366f1]/20 blur-3xl" />
 
-      <div className="relative z-10 px-6 sm:px-10 py-12 sm:py-16 max-w-3xl mx-auto text-center space-y-6">
+      <div className="portal-fade-up relative z-10 px-6 sm:px-10 py-12 sm:py-16 max-w-3xl mx-auto text-center space-y-6">
         <div className="space-y-3">
           <h1 className="text-2xl sm:text-4xl font-bold text-white tracking-tight">
             Tìm học liệu <span className="text-[#4de1ff]">Thư viện UIT</span>

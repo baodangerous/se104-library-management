@@ -38,6 +38,14 @@ export function AboutPage({
   const [news, setNews] = React.useState(() =>
     showNews ? portalService.listNews() : [],
   );
+  const todayLabel = React.useMemo(() => {
+    const vietnamNow = new Date(
+      new Date().toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }),
+    );
+    return ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'][
+      vietnamNow.getDay()
+    ];
+  }, []);
 
   React.useEffect(() => {
     if (!showNews) return;
@@ -180,31 +188,47 @@ export function AboutPage({
 
       {/* Public Live Statistics */}
       <section className="bg-white border-y border-slate-200">
-        <div className="mx-auto grid w-full max-w-[1560px] grid-cols-1 gap-0 px-4 sm:px-6 xl:px-9 2xl:px-12">
+        <div className="mx-auto w-full max-w-[1560px] px-4 py-7 sm:px-6 sm:py-9 xl:px-9 2xl:px-12">
+          <div className="mb-5 flex items-center justify-between gap-4">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#1556d6]">Con số thư viện</p>
+              <h2 className="mt-1 text-xl font-bold text-[#0a1f4d] sm:text-2xl">Không gian học tập và tri thức</h2>
+            </div>
+            <span className="hidden items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 sm:inline-flex">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
+              Cập nhật trực tiếp
+            </span>
+          </div>
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm divide-y divide-slate-100">
           <StatTile
             icon={BookOpen}
             label="Đầu sách lưu thông"
-            value={`${availableBooks} / ${books.length}`}
+            value={`${availableBooks.toLocaleString('vi-VN')} / ${books.length.toLocaleString('vi-VN')}`}
             sub="Sẵn sàng tại kho mở"
+            tone="blue"
           />
           <StatTile
             icon={GraduationCap}
             label="Ngành đào tạo liên kết"
-            value={String(majors.length)}
+            value={majors.length.toLocaleString('vi-VN')}
             sub="Chương trình ĐH & Sau ĐH"
+            tone="cyan"
           />
           <StatTile
             icon={DoorOpen}
             label="Phòng học nhóm"
-            value={String(roomCount)}
+            value={roomCount.toLocaleString('vi-VN')}
             sub="Đặt lịch trực tuyến tầng 2"
+            tone="amber"
           />
           <StatTile
             icon={Users}
             label="Độc giả đang hoạt động"
-            value={String(readerCount)}
+            value={readerCount.toLocaleString('vi-VN')}
             sub="Sinh viên & Giảng viên UIT"
+            tone="green"
           />
+          </div>
         </div>
       </section>
 
@@ -212,11 +236,14 @@ export function AboutPage({
         {/* Lịch phục vụ */}
         <div className="bg-white border-y border-slate-200 p-6 shadow-xs space-y-4">
           <div className="mx-auto w-full max-w-[1560px] px-0 sm:px-2 xl:px-3 space-y-4">
-            <div className="flex items-center gap-2 text-[#0054A6]">
-              <Clock className="w-5 h-5" />
-              <h2 className="text-base font-bold text-slate-900">
-                Lịch phục vụ bạn đọc
-              </h2>
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-[#0a3975] to-[#1556d6] text-white shadow-sm">
+                <Clock className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#1556d6]">Kế hoạch trong tuần</p>
+                <h2 className="text-lg font-bold text-slate-900">Giờ phục vụ bạn đọc</h2>
+              </div>
             </div>
 
             <LiveLibraryHours
@@ -224,16 +251,23 @@ export function AboutPage({
               schedule={portalConfig.gioMoCuaTuan}
             />
 
-            <div className="divide-y divide-slate-100">
+            <div className="space-y-2">
               {portalConfig.gioMoCuaChiTiet.map((row) => (
-                <div key={row.thu} className="py-3 first:pt-0 last:pb-0">
-                  <div className="flex items-center justify-between gap-2 text-sm">
-                    <span className="font-semibold text-slate-900">
-                      {row.thu}
-                    </span>
-                    <span className="font-bold text-[#0054A6]">{row.gio}</span>
+                <div
+                  key={row.thu}
+                  className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 transition-colors ${row.thu === todayLabel ? 'border-[#1556d6]/35 bg-gradient-to-r from-[#eff6ff] to-white shadow-xs' : 'border-slate-100 bg-slate-50/60'}`}
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${row.thu === todayLabel ? 'bg-[#1556d6] ring-4 ring-blue-100' : 'bg-slate-300'}`} />
+                    <div>
+                      <span className="font-bold text-slate-800">{row.thu}</span>
+                      {row.thu === todayLabel ? <span className="ml-2 rounded-full bg-[#1556d6]/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#1556d6]">Hôm nay</span> : null}
+                      {row.ghiChu ? <p className="mt-0.5 text-xs text-slate-500">{row.ghiChu}</p> : null}
+                    </div>
                   </div>
-                  <p className="text-xs text-slate-500 mt-0.5">{row.ghiChu}</p>
+                  <span className={`shrink-0 rounded-lg px-3 py-1.5 text-right text-xs font-bold sm:text-sm ${row.gio === 'Nghỉ phục vụ' ? 'bg-slate-200/70 text-slate-500' : 'bg-white text-[#0a3975] shadow-xs ring-1 ring-slate-200/80'}`}>
+                    {row.gio}
+                  </span>
                 </div>
               ))}
             </div>
@@ -338,20 +372,30 @@ function StatTile({
   label,
   value,
   sub,
+  tone,
 }: {
   icon: React.ComponentType<{ className?: string }>;
   label: string;
   value: string;
   sub: string;
+  tone: 'blue' | 'cyan' | 'amber' | 'green';
 }) {
+  const tones = {
+    blue: 'bg-blue-50 text-blue-700 ring-blue-100',
+    cyan: 'bg-cyan-50 text-cyan-700 ring-cyan-100',
+    amber: 'bg-amber-50 text-amber-700 ring-amber-100',
+    green: 'bg-emerald-50 text-emerald-700 ring-emerald-100',
+  };
   return (
-    <div className="bg-white border-y border-slate-200 p-5 shadow-xs space-y-2">
-      <div className="w-9 h-9 rounded-lg bg-[#0054A6]/10 text-[#0054A6] flex items-center justify-center">
-        <Icon className="w-4 h-4" />
+    <div className="group flex items-center gap-4 px-4 py-4 transition-colors hover:bg-slate-50/80 sm:px-5">
+      <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ring-1 transition-transform group-hover:scale-105 ${tones[tone]}`}>
+        <Icon className="h-5 w-5" />
       </div>
-      <p className="text-xs text-slate-500 font-medium">{label}</p>
-      <p className="text-2xl font-bold text-slate-900">{value}</p>
-      <p className="text-[11px] text-slate-400">{sub}</p>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-bold text-slate-800">{label}</p>
+        <p className="mt-0.5 text-xs text-slate-500">{sub}</p>
+      </div>
+      <p className="shrink-0 text-2xl font-extrabold tabular-nums tracking-tight text-[#0a3975] sm:text-3xl">{value}</p>
     </div>
   );
 }

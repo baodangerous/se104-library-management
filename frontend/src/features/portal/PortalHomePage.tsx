@@ -53,7 +53,7 @@ export function PortalHomePage({
       />
 
       {/* Block 2: 12 Ngành học UIT (compact tiles) */}
-      <section className="bg-white border-y border-slate-200">
+      <section className="portal-fade-up portal-delay-3 bg-white border-y border-slate-200">
       <div className="mx-auto w-full max-w-[1560px] px-4 py-6 sm:px-6 xl:px-9 2xl:px-12 space-y-6">
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -85,6 +85,7 @@ export function PortalHomePage({
               <button
                 key={`${major.MaNganh || major.TenNganh || 'major'}-${index}`}
                 type="button"
+                style={{ animationDelay: `${Math.min(index, 7) * 35}ms` }}
                 onClick={() =>
                   onHeroSearch({
                     q: '',
@@ -94,7 +95,7 @@ export function PortalHomePage({
                     tinhTrang: 'ALL',
                   })
                 }
-                className="text-left rounded-xl border border-slate-200 bg-white hover:border-[#1556d6]/50 hover:shadow-sm transition-all cursor-pointer group overflow-hidden flex flex-col"
+                className="portal-card-enter text-left rounded-xl border border-slate-200 bg-white hover:border-[#1556d6]/50 hover:shadow-sm hover:-translate-y-1 active:scale-[0.99] transition-all cursor-pointer group overflow-hidden flex flex-col"
               >
                 <div className="relative aspect-[35/24] w-full overflow-hidden bg-slate-100">
                   <img

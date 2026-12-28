@@ -5,6 +5,7 @@ import { ChatMessageItem } from './ChatMessageItem';
 import { QUICK_PROMPTS, type ChatAction, type ChatMessage } from './types';
 
 interface ChatWindowProps {
+  active: boolean;
   messages: ChatMessage[];
   thinking: boolean;
   onSend: (query: string) => void;
@@ -15,6 +16,7 @@ interface ChatWindowProps {
 }
 
 export function ChatWindow({
+  active,
   messages,
   thinking,
   onSend,
@@ -27,7 +29,7 @@ export function ChatWindow({
   const listRef = React.useRef<HTMLDivElement>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
 
-  React.useEffect(() => { inputRef.current?.focus(); }, []);
+  React.useEffect(() => { if (active) inputRef.current?.focus(); }, [active]);
 
   React.useEffect(() => {
     if (listRef.current) {
@@ -48,7 +50,7 @@ export function ChatWindow({
       role="dialog" data-libbot-chat=""
       aria-label="Trợ lý AI Thư viện UIT (UIT LibBot)"
       onKeyDown={(event) => { if (event.key === 'Escape') onClose(); }}
-      className="w-[calc(100vw-2rem)] sm:w-[400px] h-[560px] max-h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] rounded-2xl overflow-hidden flex flex-col border border-white/60 bg-white/92 backdrop-blur-xl shadow-2xl ring-1 ring-slate-900/10"
+      className="flex h-full w-full flex-col overflow-hidden bg-white"
     >
       {/* Glassmorphic UIT Blue Header */}
       <div className="px-4 py-3.5 bg-gradient-to-r from-[#003B73] to-[#0054A6] text-white flex items-center justify-between gap-3 shrink-0">

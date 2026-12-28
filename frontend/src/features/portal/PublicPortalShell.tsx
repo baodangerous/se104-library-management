@@ -107,13 +107,13 @@ export function PublicPortalShell({
           }}
         />
         <div
-          className="absolute top-1/3 -left-36 w-[420px] h-[420px] rounded-full opacity-40 blur-3xl"
+          className="portal-background-orb absolute top-1/3 -left-36 h-[420px] w-[420px] rounded-full opacity-40 blur-3xl"
           style={{
             background: 'radial-gradient(circle, rgba(14,165,233,0.14), transparent 70%)',
           }}
         />
         <div
-          className="absolute bottom-10 -right-32 w-[460px] h-[460px] rounded-full opacity-40 blur-3xl"
+          className="portal-background-orb absolute bottom-10 -right-32 h-[460px] w-[460px] rounded-full opacity-40 blur-3xl [animation-delay:-6s]"
           style={{
             background: 'radial-gradient(circle, rgba(99,102,241,0.12), transparent 70%)',
           }}
@@ -138,10 +138,10 @@ export function PublicPortalShell({
       />
 
       <main
-        key={portalDataVersion}
+        key={`${portalDataVersion}:${activeTab}`}
         className={activeTab === 'home' || activeTab === 'about'
-          ? 'relative z-10 flex-1 w-full'
-          : 'relative z-10 flex-1 max-w-[1560px] w-full mx-auto px-4 sm:px-6 xl:px-9 2xl:px-12 py-7'}
+          ? 'ui-page-enter relative z-10 flex-1 w-full'
+          : 'ui-page-enter relative z-10 flex-1 max-w-[1560px] w-full mx-auto px-4 sm:px-6 xl:px-9 2xl:px-12 py-7'}
       >
         {activeTab === 'home' ? (
           <PortalHomePage

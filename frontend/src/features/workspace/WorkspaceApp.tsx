@@ -351,7 +351,9 @@ export function WorkspaceApp({
         onBackToPortal={onBackToPortal}
         onLogout={onLogout}
       >
-        {renderPage()}
+        <div key={activePage} className="ui-page-enter">
+          {renderPage()}
+        </div>
       </AppShell>
 
       <BookDetailDrawer

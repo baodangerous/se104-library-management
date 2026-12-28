@@ -94,15 +94,21 @@ export function LiveLibraryHours({ variant = 'footer', schedule }: { variant?: '
 
   if (variant === 'card') {
     return (
-      <div className="p-3 rounded-xl bg-[#f3f8ff] border border-[#1556d6]/20 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <span className={cn('w-2.5 h-2.5 rounded-full shrink-0', status.isOpen ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500')} />
+      <div className="flex items-center justify-between gap-4 rounded-2xl border border-[#1556d6]/20 bg-gradient-to-r from-[#082d62] via-[#0a3975] to-[#1556d6] p-4 text-white shadow-sm sm:p-5">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 ring-1 ring-white/20">
+            <span className={cn('h-3 w-3 rounded-full', status.isOpen ? 'animate-pulse bg-emerald-300 shadow-[0_0_12px_rgba(110,231,183,0.9)]' : 'bg-amber-300')} />
+          </span>
           <div className="min-w-0">
-            <p className="text-xs font-bold text-[#0a1f4d]">{status.statusText} · <span className="text-[#1556d6]">{status.countdownText}</span></p>
-            <p className="text-[11px] text-slate-500">{status.dayLabel} (Giờ VN)</p>
+            <p className="text-sm font-bold sm:text-base">{status.statusText}</p>
+            <p className="mt-0.5 text-xs leading-relaxed text-blue-100">{status.countdownText}</p>
+            <p className="mt-1 text-[10px] font-medium uppercase tracking-wider text-white/65">{status.dayLabel} · giờ Việt Nam</p>
           </div>
         </div>
-        <span className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 font-mono text-xs font-bold text-[#0a1f4d] shrink-0">{status.timeStr}</span>
+        <div className="shrink-0 rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-center backdrop-blur-sm sm:px-4">
+          <span className="block text-[9px] font-semibold uppercase tracking-[0.14em] text-blue-100">Giờ hiện tại</span>
+          <span className="mt-0.5 block font-mono text-lg font-bold tabular-nums sm:text-xl">{status.timeStr}</span>
+        </div>
       </div>
     );
   }
