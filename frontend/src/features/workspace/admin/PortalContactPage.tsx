@@ -103,7 +103,10 @@ export function PortalContactPage() {
   function setSpecial(day: number, patch: Partial<SpecialHours>) {
     setSpecialHours((current) => ({
       ...current,
-      [day]: { enabled: false, closed: false, startTime: commonStart, endTime: commonEnd, ...current[day], ...patch },
+      [day]: {
+        ...(current[day] ?? { enabled: false, closed: false, startTime: commonStart, endTime: commonEnd }),
+        ...patch,
+      },
     }));
   }
 

@@ -229,7 +229,7 @@ function toLegacyCase<T>(value: T): T {
     roleId: 'MaVaiTro', courseId: 'MaMon', courseName: 'TenMon', semester: 'HocKy', resourceCount: 'SoTaiLieu', resources: 'TaiLieu',
     deliveryChannel: 'KenhGui', notificationType: 'LoaiTB', publishedAt: 'NgayDang', category: 'ChuyenMuc', imageUrl: 'HinhAnh', url: 'DuongDan', shortDescription: 'MoTaNgan',
     khoa: 'Khoa', bacDaoTao: 'BacDaoTao', mauSac: 'MauSac', icon: 'Icon', curriculum: 'ChuongTrinh', chuongTrinh: 'ChuongTrinh', moTaNgan: 'MoTaNgan',
-    receivedDate: 'NgayNhap', bookStatus: 'TinhTrang', branchScope: 'PhamViChiNhanh', stars: 'SoSao', quantity: 'SoLuong',
+    receivedDate: 'NgayNhap', bookStatus: 'TinhTrang', branchScope: 'PhamViChiNhanh', stars: 'SoSao',
     totalLoanCount: 'TongSoLuotMuon', totalBooks: 'TongSach', availableBooks: 'SachCoSan', loanedBooks: 'SachDangMuon', recordId: 'MaLichSu',
   };
   return Object.fromEntries(Object.entries(value).map(([key, entry]) => [aliases[key] || key, toLegacyCase(entry)])) as T;

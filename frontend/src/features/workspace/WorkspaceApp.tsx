@@ -75,11 +75,12 @@ export function WorkspaceApp({
     getWorkspacePage(user.VaiTro),
   );
   const [circulationMode, setCirculationMode] = React.useState<CirculationMode>(
-    () =>
-      parseHashRoute(window.location.hash).area === "workspace" &&
-      parseHashRoute(window.location.hash).circulationMode === "return"
+    () => {
+      const route = parseHashRoute(window.location.hash);
+      return route.area === "workspace" && route.circulationMode === "return"
         ? "return"
-        : "borrow",
+        : "borrow";
+    },
   );
   const [pendingCards, setPendingCards] = React.useState(0);
   const [pendingRenewals, setPendingRenewals] = React.useState(0);
