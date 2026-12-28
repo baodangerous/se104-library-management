@@ -65,7 +65,6 @@ export function CategoriesCard({
                       variant="ghost"
                       size="icon"
                       aria-label="Xóa thể loại"
-                      disabled={Number(cat.SoLuongSach) > 0}
                       onClick={() => onRequestDelete(cat)}
                     >
                       <Trash2 className="w-3.5 h-3.5 text-rose-600" />

@@ -11,6 +11,8 @@ export interface ReaderInput {
   NgayLapThe: string;
 }
 
+export type CreatedReader = DocGia & { emailSent?: boolean };
+
 export const readerService = {
   async list(search = '', loai = 'ALL'): Promise<DocGia[]> {
     const params = new URLSearchParams();
@@ -28,8 +30,8 @@ export const readerService = {
     return apiRequest<ThamSo>('/thamso');
   },
 
-  async create(payload: ReaderInput): Promise<DocGia> {
-    return apiRequest<DocGia>('/docgia', {
+  async create(payload: ReaderInput): Promise<CreatedReader> {
+    return apiRequest<CreatedReader>('/docgia', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
@@ -42,7 +44,7 @@ export const readerService = {
     });
   },
 
-  async renewCard(maDocGia: string): Promise<{ success: boolean }> {
+  async renewCard(maDocGia: string): Promise<{ success: boolean; expiresAt?: string }> {
     return apiRequest(`/ops/cards/${encodeURIComponent(maDocGia)}/renew`, { method: 'POST' });
   },
 

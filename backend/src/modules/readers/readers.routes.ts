@@ -1,5 +1,6 @@
 import { requirePermission } from "../../middleware/auth";
 import { issueUnlinkedCard } from "../../shared/issue-unlinked-card";
+import { inviteAccount } from "../auth/activation";
 import { createAsyncRouter } from "../../database/postgres";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
@@ -22,7 +23,7 @@ import {
   signToken,
   type AuthenticatedRequest,
 } from "../../middleware/auth";
-import { db, writeAuditLog } from "../../database/legacy-db";
+import { db, generateNextId, writeAuditLog } from "../../database/legacy-db";
 import { getThamSo, getBooksWithStatus, sendZodError } from "../../shared/route-utils";
 
 export const router = createAsyncRouter();
@@ -111,10 +112,6 @@ router.post(
     if (!parsed.success) return sendZodError(res, parsed.error);
 
     const data = parsed.data;
-    if (!data.MaTaiKhoan) {
-      res.status(400).json({ error: "Vui lòng chọn tài khoản đã đăng ký để lập thẻ độc giả." });
-      return;
-    }
     const ngayLapThe = data.NgayLapThe || todayIsoDate();
     const loaiExists = await db
       .prepare("SELECT 1 FROM LOAIDOCGIA WHERE MaLoaiDocGia = ?")
@@ -131,12 +128,46 @@ router.post(
       return;
     }
 
-    const linkedReader = await issueUnlinkedCard(data.MaTaiKhoan, data, ngayLapThe, check.ngayHetHan);
-    if (!linkedReader) {
-      res.status(409).json({ error: "Tài khoản không còn trong danh sách chờ lập thẻ." });
-      return;
+    let maDocGia: string;
+    let account: { MaTaiKhoan: number; HoTen: string; Email: string };
+    let emailSent: boolean | undefined;
+    if (data.MaTaiKhoan) {
+      const linkedReader = await issueUnlinkedCard(data.MaTaiKhoan, data, ngayLapThe, check.ngayHetHan);
+      if (!linkedReader) {
+        res.status(409).json({ error: "Tài khoản không còn trong danh sách chờ lập thẻ." });
+        return;
+      }
+      maDocGia = linkedReader.maDocGia;
+      account = linkedReader.account;
+    } else {
+      const passwordHash = await bcrypt.hash("123456789", 12);
+      const created = await db.transaction(async () => {
+        const exists = await db.prepare("SELECT 1 FROM TAIKHOAN WHERE LOWER(Email) = LOWER(?) OR LOWER(TenDangNhap) = LOWER(?)").get(data.Email, data.Email);
+        if (exists) return undefined;
+        const readerId = await generateNextId("DOCGIA", "MaDocGia", "DG");
+        await db.prepare(
+          `INSERT INTO DOCGIA (MaDocGia, HoTen, MaLoaiDocGia, NgaySinh, DiaChi, Email, NgayLapThe, NgayHetHan, TongNo)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)`,
+        ).run(readerId, data.HoTen, data.MaLoaiDocGia, data.NgaySinh, data.DiaChi, data.Email.toLowerCase(), ngayLapThe, check.ngayHetHan);
+        await db.prepare(
+          `INSERT INTO THETHUVIEN (MaThe, MaDocGia, NgayLap, NgayHetHan, TrangThai, LyDoKhoa)
+           VALUES (?, ?, ?, ?, 'Đang dùng', NULL)`,
+        ).run(`TV-${readerId}`, readerId, ngayLapThe, check.ngayHetHan);
+        const newAccount = await db.prepare(
+          `INSERT INTO TAIKHOAN (TenDangNhap, MatKhauHash, HoTen, Email, VaiTro, MaDocGia, TrangThai, NgayTao)
+           VALUES (?, ?, ?, ?, 'READER', ?, 'PENDING', ?) RETURNING MaTaiKhoan`,
+        ).get<{ MaTaiKhoan: number }>(data.Email.toLowerCase(), passwordHash, data.HoTen, data.Email.toLowerCase(), readerId, todayIsoDate());
+        if (!newAccount) throw new Error("Không thể tạo tài khoản độc giả.");
+        return { maDocGia: readerId, account: { MaTaiKhoan: newAccount.MaTaiKhoan, HoTen: data.HoTen, Email: data.Email.toLowerCase() } };
+      })();
+      if (!created) {
+        res.status(409).json({ error: "Email đã thuộc về một tài khoản trong hệ thống." });
+        return;
+      }
+      maDocGia = created.maDocGia;
+      account = created.account;
+      emailSent = await inviteAccount(account.MaTaiKhoan) === true;
     }
-    const { maDocGia, account } = linkedReader;
 
     await writeAuditLog({
       MaTaiKhoan: req.user!.MaTaiKhoan,
@@ -154,7 +185,7 @@ router.post(
          WHERE dg.MaDocGia = ?`,
       )
       .get(maDocGia);
-    res.status(201).json(created);
+    res.status(201).json({ ...created, ...(emailSent === undefined ? {} : { emailSent }) });
   },
 );
 

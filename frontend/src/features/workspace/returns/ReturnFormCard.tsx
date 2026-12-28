@@ -111,7 +111,6 @@ export function ReturnFormCard({
                         <div className="text-xs font-medium text-slate-900">{item.TenSach}</div>
                         <div className="text-[11px] text-slate-500 mt-0.5 flex flex-wrap gap-x-2 tabular-nums">
                           <span className="font-mono">{item.MaSach}</span>
-                          {item.MaBanSao && <span className="font-mono">Bản sao {item.MaBanSao}</span>}
                           <span>Mượn: {formatDateVn(item.NgayMuon)}</span>
                           <span>Hạn: {formatDateVn(item.HanTra)}</span>
                         </div>

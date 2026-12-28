@@ -12,4 +12,4 @@
 | YC 29–30, 34 | Điều chuyển chi nhánh 7 bước (QĐ29) & Lịch sử bản sao (QĐ30) | `PHIEUDIEUCHUYEN`, `LICHSUDIEUCHUYEN`, `LICHSUTRANGTHAIBANSAO` | `operationalRoutes.ts`, `TransfersPage` | Hoàn tất E2E |
 | YC 31 | Cấu hình quy định có lịch sử hiệu lực (QĐ31) | `THAMSO`, `LICHSUCAUHINH` | `adminRoutes.ts`, `operationalRoutes.ts`, `RegulationsPage` | Hoàn tất E2E |
 | YC 32 | Phân quyền chi tiết 3 vai trò + Ma trận quyền + Phạm vi chi nhánh + Nhật ký | `TAIKHOAN`, `QUYEN`, `VAITROQUYEN`, `PHAMVICHINHANH`, `NHATKYTHAOTAC` | `auth.ts`, `adminRoutes.ts`, `operationalRoutes.ts`, `AccountsPage`, `AuditLogPage` | Hoàn tất E2E |
-| Mở rộng | Kiểm kê & Thanh lý, Tài nguyên số DRM, Đánh giá sách, Chatbot AI, Bản đồ tri thức | `BIENBANKIEMKE`, `CHITIETKIEMKE`, `PHIEUTHANHLY`, `TAINGUYENSO`, `DANHGIA`, `SACH` | `InventoryDisposalPage`, `BookDetailDrawer`, `KnowledgeMapView`, `UitLibBotWidget` | Hoàn tất E2E |
+| Mở rộng | Kiểm kê & Thanh lý, Tài nguyên số DRM, Đánh giá sách, Chatbot AI | `BIENBANKIEMKE`, `CHITIETKIEMKE`, `PHIEUTHANHLY`, `TAINGUYENSO`, `DANHGIA`, `SACH` | `InventoryDisposalPage`, `BookDetailDrawer`, `UitLibBotWidget` | Hoàn tất E2E |

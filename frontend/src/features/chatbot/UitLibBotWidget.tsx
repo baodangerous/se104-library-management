@@ -7,13 +7,11 @@ import { useLibBot } from './useLibBot';
 
 interface UitLibBotWidgetProps {
   onInspectBook: (book: Sach) => void;
-  onOpenKnowledgeMap: (book: Sach) => void;
   onExecuteAction: (action: ChatAction) => void;
 }
 
 export function UitLibBotWidget({
   onInspectBook,
-  onOpenKnowledgeMap,
   onExecuteAction,
 }: UitLibBotWidgetProps) {
   const [open, setOpen] = React.useState(false);
@@ -65,11 +63,6 @@ export function UitLibBotWidget({
     onInspectBook(book);
   };
 
-  const handleOpenMap = (book: Sach) => {
-    setOpen(false);
-    onOpenKnowledgeMap(book);
-  };
-
   const handleAction = (action: ChatAction) => {
     setOpen(false);
     onExecuteAction(action);
@@ -85,7 +78,6 @@ export function UitLibBotWidget({
           onReset={resetChat}
           onClose={() => setOpen(false)}
           onInspectBook={handleInspect}
-          onOpenKnowledgeMap={handleOpenMap}
           onExecuteAction={handleAction}
         />
       ) : null}

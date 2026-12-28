@@ -1,6 +1,5 @@
 import { staffPermission } from "../../middleware/auth";
 import { mayGrant } from "@se104/library-shared/lib/permissions";
-import { lockTitles, syncReservations } from "../../shared/reservation-queue";
 import { createAsyncRouter, postgres, withPostgresTransaction } from "../../database/postgres";
 import { z } from "zod";
 import {
@@ -9,14 +8,13 @@ import {
 } from "@se104/library-shared/lib/businessRules";
 import {
   requireAuth,
+  requireRole,
   requirePermission,
   hasPermission,
   type AuthenticatedRequest,
 } from "../../middleware/auth";
 import { db, writeAuditLog } from "../../database/legacy-db";
-import { sendZodError } from "../../shared/route-utils";
-
-const CARD_RENEWAL_MONTHS = 6;
+import { getThamSo, sendZodError } from "../../shared/route-utils";
 
 export const operationalRouter = createAsyncRouter();
 
@@ -109,182 +107,6 @@ operationalRouter.post(
 );
 
 /* ===========================
- * 2. BẢN SAO VẬT LÝ & LỊCH SỬ
- * =========================== */
-operationalRouter.get("/ops/copies", requireAuth, requirePermission("CATALOG_VIEW", "COPY_MANAGE", "TRANSFER_CREATE", "TRANSFER_WAREHOUSE", "TRANSFER_APPROVE", "INVENTORY_COUNT", "INVENTORY_APPROVE", "DISPOSAL_PROPOSE", "DISPOSAL_APPROVE", "RETURN_PROCESS", "LOAN_CREATE"), async (req, res) => {
-  const maSach =
-    typeof req.query.maSach === "string" ? req.query.maSach.trim() : "";
-  const maCN = typeof req.query.maCN === "string" ? req.query.maCN.trim() : "";
-  const q =
-    typeof req.query.q === "string" ? req.query.q.trim().toLowerCase() : "";
-
-  let sql = `
-    SELECT b.*, s.TenSach, c.TenCN, k.ViTri AS ViTriKe
-    FROM BANSAO b
-    JOIN SACH s ON s.MaSach = b.MaSach
-    JOIN CHINHANH c ON c.MaCN = b.MaCN
-    LEFT JOIN KESACH k ON k.MaKe = b.MaKe
-    WHERE 1=1
-  `;
-  const params: unknown[] = [];
-  if (maSach) {
-    sql += " AND b.MaSach = ?";
-    params.push(maSach);
-  }
-  if (maCN && maCN !== "ALL") {
-    sql += " AND b.MaCN = ?";
-    params.push(maCN);
-  }
-  sql += " ORDER BY b.MaBanSao ASC LIMIT 300";
-  let rows = await db.prepare(sql).all(...params) as Array<Record<string, unknown>>;
-  if (q) {
-    rows = rows.filter(
-      (r) =>
-        String(r.MaBanSao).toLowerCase().includes(q) ||
-        String(r.MaSach).toLowerCase().includes(q) ||
-        String(r.TenSach).toLowerCase().includes(q),
-    );
-  }
-  res.json(rows);
-});
-
-operationalRouter.post(
-  "/ops/copies",
-  requireAuth,
-  requirePermission("COPY_MANAGE"),
-  async (req: AuthenticatedRequest, res) => {
-    const schema = z.object({
-      MaSach: z.string().trim().min(1),
-      MaCN: z.string().trim().min(1),
-      MaKe: z.string().trim().nullable().optional(),
-      SoLuong: z.coerce.number().int().min(1).max(20).default(1),
-    });
-    const parsed = schema.safeParse(req.body);
-    if (!parsed.success) return sendZodError(res, parsed.error);
-    const d = parsed.data;
-
-    const today = todayIsoDate();
-    const created: string[] = [];
-
-    const tx = db.transaction(async () => {
-      await lockTitles([d.MaSach]);
-      const copies = await postgres.query<{ MaBanSao: string }>(
-        "SELECT mabansao FROM bansao WHERE masach = $1", [d.MaSach]);
-      const prefix = `BS-${d.MaSach}-`;
-      const existing = copies.reduce((max, row) => {
-        const suffix = row.MaBanSao.startsWith(prefix) ? row.MaBanSao.slice(prefix.length) : "";
-        return /^\d+$/.test(suffix) ? Math.max(max, Number(suffix)) : max;
-      }, 0);
-      const ins = db.prepare(
-        `INSERT INTO BANSAO (MaBanSao, MaSach, MaCN, MaKe, TinhTrang, NgayNhap)
-         VALUES (?, ?, ?, ?, 'Sẵn sàng', ?)`,
-      );
-      const insHist = db.prepare(
-        `INSERT INTO LICHSUTRANGTHAIBANSAO (MaBanSao, TrangThaiCu, TrangThaiMoi, ChiNhanhCu, ChiNhanhMoi, ThoiGian, NguoiThucHien, LyDo)
-         VALUES (?, NULL, 'Sẵn sàng', NULL, ?, ?, ?, 'Nhập thêm bản sao mới')`,
-      );
-      for (let i = 1; i <= d.SoLuong; i++) {
-        const code = `BS-${d.MaSach}-${String(existing + i).padStart(2, "0")}`;
-        await ins.run(code, d.MaSach, d.MaCN, d.MaKe || null, today);
-        await insHist.run(
-          code,
-          d.MaCN,
-          new Date().toISOString(),
-          req.user!.TenDangNhap,
-        );
-        created.push(code);
-      }
-      await syncReservations(d.MaSach);
-    });
-    await tx.immediate();
-
-    await writeAuditLog({
-      MaTaiKhoan: req.user!.MaTaiKhoan,
-      TenDangNhap: req.user!.TenDangNhap,
-      VaiTro: req.user!.VaiTro,
-      HanhDong: "THEM_BAN_SAO",
-      BangTacDong: "BANSAO",
-      ChiTiet: `Tạo ${created.length} bản sao (${created.join(", ")}) cho sách ${d.MaSach} tại ${d.MaCN}.`,
-    });
-
-    res.status(201).json({ created });
-  },
-);
-
-operationalRouter.patch(
-  "/ops/copies/:maBanSao",
-  requireAuth,
-  requirePermission("COPY_MANAGE", "RETURN_PROCESS"),
-  async (req: AuthenticatedRequest, res) => {
-    const schema = z.object({
-      TinhTrang: z.enum([
-        "Sẵn sàng",
-        "Đang mượn",
-        "Đang sửa",
-        "Chờ thanh lý",
-        "Đã thanh lý",
-        "Thất lạc",
-      ]),
-      MaKe: z.string().trim().nullable().optional(),
-      LyDo: z.string().trim().optional(),
-    });
-    const parsed = schema.safeParse(req.body);
-    if (!parsed.success) return sendZodError(res, parsed.error);
-
-    const existing = await db
-      .prepare("SELECT * FROM BANSAO WHERE MaBanSao = ?")
-      .get(req.params.maBanSao) as
-      | {
-          MaBanSao: string;
-          MaSach: string;
-          MaCN: string;
-          TinhTrang: string;
-          MaKe: string | null;
-        }
-      | undefined;
-    if (!existing) {
-      res.status(404).json({ error: "Không tìm thấy bản sao." });
-      return;
-    }
-
-    const d = parsed.data;
-    const changed = await withPostgresTransaction(async tx => {
-      const { MaSach } = existing;
-      await lockTitles([MaSach]);
-      const row = await tx.one<{ TinhTrang: string; MaKe: string | null }>(
-        "SELECT tinhtrang, make FROM bansao WHERE mabansao = $1 FOR UPDATE", [existing.MaBanSao]);
-      if (!row || (row.TinhTrang !== d.TinhTrang && [row.TinhTrang, d.TinhTrang].includes("Đang mượn"))) return false;
-      await tx.execute("UPDATE bansao SET tinhtrang = $1, make = $2 WHERE mabansao = $3",
-        [d.TinhTrang, d.MaKe !== undefined ? d.MaKe : row.MaKe, existing.MaBanSao]);
-      await tx.execute(
-        `INSERT INTO lichsutrangthaibansao (mabansao, trangthaicu, trangthaimoi, chinhanhcu, chinhanhmoi, thoigian, nguoithuchien, lydo)
-         VALUES ($1,$2,$3,$4,$4,$5,$6,$7)`,
-        [existing.MaBanSao, row.TinhTrang, d.TinhTrang, existing.MaCN, new Date().toISOString(),
-          req.user!.TenDangNhap, d.LyDo || "Cập nhật trạng thái bản sao"]);
-      await syncReservations(MaSach);
-      return true;
-    });
-    if (!changed) return res.status(409).json({ code: "COPY_ON_LOAN", message: "Vui lòng dùng phiếu mượn hoặc phiếu trả để đổi trạng thái đang mượn." });
-
-    res.json({ ok: true });
-  },
-);
-
-operationalRouter.get(
-  "/ops/copies/:maBanSao/history",
-  requireAuth,
-  requirePermission("COPY_MANAGE", "INVENTORY_COUNT", "INVENTORY_APPROVE"),
-  async (req, res) => {
-    const rows = await db
-      .prepare(
-        `SELECT * FROM LICHSUTRANGTHAIBANSAO WHERE MaBanSao = ? ORDER BY MaLichSu DESC`,
-      )
-      .all(req.params.maBanSao);
-    res.json(rows);
-  },
-);
-
-/* ===========================
  * 3. VÒNG ĐỜI THẺ THƯ VIỆN
  * =========================== */
 operationalRouter.get(
@@ -342,7 +164,7 @@ operationalRouter.get("/ops/card-requests", requireAuth, staffPermission("READER
             d.hoten AS "applicantName", d.ngayhethan AS "currentExpiry", r.card_id AS "physicalCard",
             to_char(r.submitted_at AT TIME ZONE 'Asia/Ho_Chi_Minh','DD/MM/YYYY HH24:MI') AS "sentTime"
      FROM card_requests r JOIN docgia d ON d.madocgia = r.reader_id
-     WHERE r.rejection IS NULL AND (r.kind = 'LOST' OR $1 = 'ADMIN') ORDER BY r.submitted_at`, [user.VaiTro]));
+     WHERE r.rejection IS NULL AND (r.kind = 'LOST' OR $1 IN ('ADMIN', 'LIBRARIAN')) ORDER BY r.submitted_at`, [user.VaiTro]));
 });
 
 for (const action of ["renew", "report-lost"] as const) {
@@ -351,15 +173,29 @@ for (const action of ["renew", "report-lost"] as const) {
     const readerId = req.params.maDocGia;
     if (user.VaiTro === "READER" && user.MaDocGia !== readerId) return res.sendStatus(403);
     const lost = action === "report-lost";
+    let renewedUntil: string | undefined;
     const error = await withPostgresTransaction(async tx => {
-      const card = await tx.one<{ physicalCard: string; debt: number }>(
-        `SELECT c.mathe AS "physicalCard", d.tongno AS debt FROM docgia d JOIN thethuvien c USING (madocgia)
+      const card = await tx.one<{ physicalCard: string; debt: number; currentExpiry: string }>(
+        `SELECT c.mathe AS "physicalCard", d.tongno AS debt, d.ngayhethan AS "currentExpiry" FROM docgia d JOIN thethuvien c USING (madocgia)
          WHERE d.madocgia = $1 AND c.trangthai = 'Đang dùng' FOR UPDATE OF d,c`, [readerId]);
       if (!card) return "Không có thẻ đang dùng. Vui lòng liên hệ quầy thư viện.";
       if (lost && req.body?.physicalCard !== card.physicalCard) return "Mã thẻ đã thay đổi. Vui lòng tải lại trang.";
       if (!lost) {
+        if (user.VaiTro === "READER" && card.currentExpiry >= todayIsoDate()) {
+          return "Bạn chỉ có thể yêu cầu gia hạn khi thẻ đã hết hạn.";
+        }
         const block = await renewalBlock(readerId, card.debt);
         if (block) return block;
+        if (user.VaiTro !== "READER") {
+          const months = (await getThamSo()).ThoiHanThe;
+          const expiry = addMonthsIso(card.currentExpiry > todayIsoDate() ? card.currentExpiry : todayIsoDate(), months);
+          renewedUntil = expiry;
+          await tx.execute("UPDATE docgia SET ngayhethan = $1 WHERE madocgia = $2", [expiry, readerId]);
+          await tx.execute("UPDATE thethuvien SET ngayhethan = $1 WHERE mathe = $2", [expiry, card.physicalCard]);
+          await tx.execute("DELETE FROM card_requests WHERE reader_id = $1 AND kind = 'RENEW'", [readerId]);
+          await cardAudit(user, "GIA_HAN_THE_THU_CONG", `${card.physicalCard} đến ${expiry}`);
+          return null;
+        }
       }
       // A loss report supersedes any renewal of that physical card.
       const inserted = await tx.one(
@@ -376,7 +212,7 @@ for (const action of ["renew", "report-lost"] as const) {
       return null;
     });
     if (error) return res.status(409).json({ code: "CARD_UNAVAILABLE", message: error });
-    res.status(202).json({ success: true });
+    res.status(renewedUntil ? 200 : 202).json({ success: true, ...(renewedUntil ? { expiresAt: renewedUntil } : {}) });
   });
 }
 
@@ -397,7 +233,6 @@ operationalRouter.post("/ops/card-requests/:id/decision", requireAuth, requirePe
          WHERE r.id = $1 AND r.rejection IS NULL FOR UPDATE OF d,c,r`, [id]);
       if (!row) return "Yêu cầu đã được xử lý hoặc không còn tồn tại.";
       if (row.cardAction === "RENEW") {
-        if (user.VaiTro !== "ADMIN") return "Chỉ quản trị viên được duyệt gia hạn.";
         if (!approveCard) {
           await tx.execute("UPDATE card_requests SET rejection = $2 WHERE id = $1", [id, denialNote]);
           await cardAudit(user, "TU_CHOI_GIA_HAN", row.physicalCard);
@@ -407,7 +242,7 @@ operationalRouter.post("/ops/card-requests/:id/decision", requireAuth, requirePe
         const block = await renewalBlock(row.readerCode, row.debt);
         if (block) return block;
         const today = todayIsoDate();
-        const expiry = addMonthsIso(row.currentExpiry > today ? row.currentExpiry : today, CARD_RENEWAL_MONTHS);
+        const expiry = addMonthsIso(row.currentExpiry > today ? row.currentExpiry : today, (await getThamSo()).ThoiHanThe);
         await tx.execute("UPDATE docgia SET ngayhethan = $1 WHERE madocgia = $2", [expiry, row.readerCode]);
         await tx.execute("UPDATE thethuvien SET ngayhethan = $1 WHERE mathe = $2", [expiry, row.physicalCard]);
         await cardAudit(user, "GIA_HAN_THE", `${row.physicalCard} đến ${expiry}`);
@@ -482,6 +317,93 @@ operationalRouter.get(
     const branchScopes = await db.prepare("SELECT * FROM PHAMVICHINHANH").all();
     const branches = await db.prepare("SELECT * FROM CHINHANH ORDER BY MaCN").all();
     res.json({ permissions, rolePermissions: rolePermissions.filter((row: any) => mayGrant(row.MaVaiTro, row.MaQuyen)), branchScopes, branches });
+  },
+);
+
+const createPermissionSchema = z.object({
+  MaQuyen: z.string().trim().toUpperCase().regex(/^CUSTOM_[A-Z0-9_]{1,56}$/, "Mã quyền mới phải bắt đầu bằng CUSTOM_ và chỉ gồm chữ in hoa, số, dấu gạch dưới."),
+  TenQuyen: z.string().trim().min(2).max(120),
+  NhomChucNang: z.string().trim().min(2).max(80),
+});
+
+const updatePermissionSchema = z.object({
+  TenQuyen: z.string().trim().min(2).max(120),
+  NhomChucNang: z.string().trim().min(2).max(80),
+});
+
+operationalRouter.post(
+  "/ops/permissions",
+  requireAuth,
+  requireRole("ADMIN"),
+  async (req: AuthenticatedRequest, res) => {
+    const parsed = createPermissionSchema.safeParse(req.body);
+    if (!parsed.success) return sendZodError(res, parsed.error);
+    const data = parsed.data;
+    if (await postgres.one("SELECT 1 FROM quyen WHERE maquyen = $1", [data.MaQuyen])) {
+      return res.status(409).json({ code: "PERMISSION_EXISTS", message: "Mã quyền này đã tồn tại." });
+    }
+    await db.prepare("INSERT INTO QUYEN (MaQuyen, TenQuyen, NhomChucNang) VALUES (?, ?, ?)")
+      .run(data.MaQuyen, data.TenQuyen, data.NhomChucNang);
+    await writeAuditLog({
+      MaTaiKhoan: req.user!.MaTaiKhoan,
+      TenDangNhap: req.user!.TenDangNhap,
+      VaiTro: req.user!.VaiTro,
+      HanhDong: "TAO_DANH_MUC_QUYEN",
+      BangTacDong: "QUYEN",
+      ChiTiet: `Tạo quyền ${data.MaQuyen} (${data.TenQuyen}) thuộc nhóm ${data.NhomChucNang}.`,
+    });
+    res.status(201).json(data);
+  },
+);
+
+operationalRouter.put(
+  "/ops/permissions/:id",
+  requireAuth,
+  requireRole("ADMIN"),
+  async (req: AuthenticatedRequest, res) => {
+    const parsed = updatePermissionSchema.safeParse(req.body);
+    if (!parsed.success) return sendZodError(res, parsed.error);
+    const id = String(req.params.id).trim().toUpperCase();
+    const current = await db.prepare("SELECT * FROM QUYEN WHERE MaQuyen = ?").get(id) as { MaQuyen: string; TenQuyen: string; NhomChucNang: string } | undefined;
+    if (!current) return res.status(404).json({ message: "Không tìm thấy quyền." });
+    await db.prepare("UPDATE QUYEN SET TenQuyen = ?, NhomChucNang = ? WHERE MaQuyen = ?")
+      .run(parsed.data.TenQuyen, parsed.data.NhomChucNang, id);
+    await writeAuditLog({
+      MaTaiKhoan: req.user!.MaTaiKhoan,
+      TenDangNhap: req.user!.TenDangNhap,
+      VaiTro: req.user!.VaiTro,
+      HanhDong: "CAP_NHAT_DANH_MUC_QUYEN",
+      BangTacDong: "QUYEN",
+      ChiTiet: `Cập nhật quyền ${id}: ${current.TenQuyen} / ${current.NhomChucNang} thành ${parsed.data.TenQuyen} / ${parsed.data.NhomChucNang}.`,
+    });
+    res.json({ MaQuyen: id, ...parsed.data });
+  },
+);
+
+operationalRouter.delete(
+  "/ops/permissions/:id",
+  requireAuth,
+  requireRole("ADMIN"),
+  async (req: AuthenticatedRequest, res) => {
+    const id = String(req.params.id).trim().toUpperCase();
+    if (!id.startsWith("CUSTOM_")) {
+      return res.status(409).json({ code: "SYSTEM_PERMISSION_PROTECTED", message: "Không thể xóa quyền hệ thống đang được backend sử dụng." });
+    }
+    const current = await db.prepare("SELECT TenQuyen FROM QUYEN WHERE MaQuyen = ?").get(id) as { TenQuyen: string } | undefined;
+    if (!current) return res.status(404).json({ message: "Không tìm thấy quyền." });
+    await withPostgresTransaction(async (tx) => {
+      await tx.query("DELETE FROM vaitroquyen WHERE mavaitro <> 'ADMIN' AND maquyen = $1", [id]);
+      await tx.query("DELETE FROM quyen WHERE maquyen = $1", [id]);
+    });
+    await writeAuditLog({
+      MaTaiKhoan: req.user!.MaTaiKhoan,
+      TenDangNhap: req.user!.TenDangNhap,
+      VaiTro: req.user!.VaiTro,
+      HanhDong: "XOA_DANH_MUC_QUYEN",
+      BangTacDong: "QUYEN",
+      ChiTiet: `Xóa quyền ${id} (${current.TenQuyen}) và các phân quyền vai trò liên quan.`,
+    });
+    res.json({ ok: true });
   },
 );
 
@@ -828,439 +750,6 @@ operationalRouter.post(
 );
 
 /* ===========================
- * 7. ĐIỀU CHUYỂN TÀI LIỆU (7 BƯỚC - QĐ29)
- * =========================== */
-operationalRouter.get("/ops/transfers", requireAuth, requirePermission("TRANSFER_CREATE", "TRANSFER_APPROVE", "TRANSFER_WAREHOUSE"), async (_req, res) => {
-  const rows = await db
-    .prepare(
-      `SELECT p.*, s.TenSach, g.TenCN AS TenChiNhanhGui, n.TenCN AS TenChiNhanhNhan
-       FROM PHIEUDIEUCHUYEN p
-       JOIN BANSAO b ON b.MaBanSao = p.MaBanSao
-       JOIN SACH s ON s.MaSach = b.MaSach
-       JOIN CHINHANH g ON g.MaCN = p.ChiNhanhGui
-       JOIN CHINHANH n ON n.MaCN = p.ChiNhanhNhan
-       ORDER BY p.NgayLap DESC, p.SoPhieuDC DESC`,
-    )
-    .all() as Array<Record<string, unknown>>;
-
-  const withHistory = rows.map(async (r) => ({
-    ...r,
-    LichSu: await db
-      .prepare(
-        "SELECT * FROM LICHSUDIEUCHUYEN WHERE SoPhieuDC = ? ORDER BY MaLichSu ASC",
-      )
-      .all(r.SoPhieuDC),
-  }));
-  res.json(withHistory);
-});
-
-operationalRouter.post(
-  "/ops/transfers",
-  requireAuth,
-  requirePermission("TRANSFER_CREATE"),
-  async (req: AuthenticatedRequest, res) => {
-    const schema = z.object({
-      MaBanSao: z.string().trim().min(1),
-      ChiNhanhNhan: z.string().trim().min(1),
-    });
-    const parsed = schema.safeParse(req.body);
-    if (!parsed.success) return sendZodError(res, parsed.error);
-    const d = parsed.data;
-
-    const copy = await db
-      .prepare("SELECT * FROM BANSAO WHERE MaBanSao = ?")
-      .get(d.MaBanSao) as
-      | { MaBanSao: string; MaCN: string; TinhTrang: string }
-      | undefined;
-    if (!copy) {
-      res.status(404).json({ error: "Không tìm thấy bản sao." });
-      return;
-    }
-    if (copy.MaCN === d.ChiNhanhNhan) {
-      res
-        .status(400)
-        .json({
-          error: "Chi nhánh nhận phải khác chi nhánh hiện tại của bản sao.",
-        });
-      return;
-    }
-    if (copy.TinhTrang !== "Sẵn sàng") {
-      res
-        .status(400)
-        .json({
-          error: `Bản sao đang ở trạng thái "${copy.TinhTrang}", không thể điều chuyển.`,
-        });
-      return;
-    }
-
-    const id = await nextPrefixedId("PHIEUDIEUCHUYEN", "SoPhieuDC", "DC2026-");
-    const today = todayIsoDate();
-
-    const tx = db.transaction(async () => {
-      await db.prepare(
-        `INSERT INTO PHIEUDIEUCHUYEN (SoPhieuDC, MaBanSao, ChiNhanhGui, ChiNhanhNhan, TrangThai, NgayLap, NguoiLap)
-         VALUES (?, ?, ?, ?, 'Chờ duyệt', ?, ?)`,
-      ).run(
-        id,
-        copy.MaBanSao,
-        copy.MaCN,
-        d.ChiNhanhNhan,
-        today,
-        req.user!.TenDangNhap,
-      );
-      await db.prepare(
-        `INSERT INTO LICHSUDIEUCHUYEN (SoPhieuDC, TrangThaiCu, TrangThaiMoi, ThoiGian, NguoiThucHien)
-         VALUES (?, NULL, 'Chờ duyệt', ?, ?)`,
-      ).run(id, new Date().toISOString(), req.user!.TenDangNhap);
-    });
-    await tx.immediate();
-
-    res.status(201).json({ SoPhieuDC: id });
-  },
-);
-
-operationalRouter.post(
-  "/ops/transfers/:soPhieu/transition",
-  requireAuth,
-  async (req: AuthenticatedRequest, res) => {
-    const schema = z.object({
-      nextStatus: z.enum([
-        "Đã duyệt",
-        "Từ chối",
-        "Đang vận chuyển",
-        "Đã xuất kho",
-        "Đã nhập kho",
-        "Hoàn tất",
-        "Thất lạc",
-      ]),
-    });
-    const parsed = schema.safeParse(req.body);
-    if (!parsed.success) return sendZodError(res, parsed.error);
-
-    const approval = ["Đã duyệt", "Từ chối"].includes(parsed.data.nextStatus);
-    if (!await hasPermission(req.user!.VaiTro, approval ? "TRANSFER_APPROVE" : "TRANSFER_WAREHOUSE")) {
-      return res.status(403).json({ code: "PERMISSION_DENIED", message: "Bạn chưa được cấp quyền thực hiện bước điều chuyển này." });
-    }
-
-    const transfer = await db
-      .prepare("SELECT * FROM PHIEUDIEUCHUYEN WHERE SoPhieuDC = ?")
-      .get(req.params.soPhieu) as
-      | {
-          SoPhieuDC: string;
-          MaBanSao: string;
-          ChiNhanhGui: string;
-          ChiNhanhNhan: string;
-          TrangThai: string;
-        }
-      | undefined;
-    if (!transfer) {
-      res.status(404).json({ error: "Không tìm thấy phiếu điều chuyển." });
-      return;
-    }
-
-    const { nextStatus } = parsed.data;
-    const VALID_TRANSITIONS: Record<string, string[]> = {
-      Nháp: ["Chờ duyệt"],
-      "Chờ duyệt": ["Đã duyệt", "Từ chối"],
-      "Đã duyệt": ["Đang vận chuyển", "Đã xuất kho"],
-      "Đang vận chuyển": ["Đã xuất kho"],
-      "Đã xuất kho": ["Đã nhập kho", "Thất lạc"],
-      "Đã nhập kho": ["Hoàn tất"],
-    };
-    const allowedNext = VALID_TRANSITIONS[transfer.TrangThai] || [];
-    if (!allowedNext.includes(nextStatus)) {
-      res.status(400).json({
-        error: `Không thể chuyển trạng thái điều chuyển từ "${transfer.TrangThai}" sang "${nextStatus}".`,
-      });
-      return;
-    }
-
-
-    const today = todayIsoDate();
-    const tx = db.transaction(async () => {
-      if (nextStatus === "Đã duyệt") {
-        await db.prepare(
-          "UPDATE PHIEUDIEUCHUYEN SET TrangThai = ?, NgayDuyet = ?, NguoiDuyet = ? WHERE SoPhieuDC = ?",
-        ).run(nextStatus, today, req.user!.TenDangNhap, transfer.SoPhieuDC);
-      } else if (nextStatus === "Đã xuất kho") {
-        await db.prepare(
-          "UPDATE PHIEUDIEUCHUYEN SET TrangThai = ?, NgayXuatKho = ? WHERE SoPhieuDC = ?",
-        ).run(nextStatus, today, transfer.SoPhieuDC);
-      } else if (nextStatus === "Đã nhập kho" || nextStatus === "Hoàn tất") {
-        // QĐ29: ONLY update BANSAO.MaCN when received at destination branch!
-        await db.prepare(
-          "UPDATE PHIEUDIEUCHUYEN SET TrangThai = ?, NgayNhapKho = ? WHERE SoPhieuDC = ?",
-        ).run(nextStatus, today, transfer.SoPhieuDC);
-        await db.prepare("UPDATE BANSAO SET MaCN = ? WHERE MaBanSao = ?").run(
-          transfer.ChiNhanhNhan,
-          transfer.MaBanSao,
-        );
-        await db.prepare(
-          `INSERT INTO LICHSUTRANGTHAIBANSAO (MaBanSao, TrangThaiCu, TrangThaiMoi, ChiNhanhCu, ChiNhanhMoi, ThoiGian, NguoiThucHien, LyDo)
-           VALUES (?, 'Sẵn sàng', 'Sẵn sàng', ?, ?, ?, ?, ?)`,
-        ).run(
-          transfer.MaBanSao,
-          transfer.ChiNhanhGui,
-          transfer.ChiNhanhNhan,
-          new Date().toISOString(),
-          req.user!.TenDangNhap,
-          `Hoàn tất nhập kho điều chuyển ${transfer.SoPhieuDC}`,
-        );
-      } else if (nextStatus === "Thất lạc") {
-        await db.prepare(
-          "UPDATE PHIEUDIEUCHUYEN SET TrangThai = ? WHERE SoPhieuDC = ?",
-        ).run(nextStatus, transfer.SoPhieuDC);
-        await db.prepare(
-          "UPDATE BANSAO SET TinhTrang = 'Thất lạc' WHERE MaBanSao = ?",
-        ).run(transfer.MaBanSao);
-      } else {
-        await db.prepare(
-          "UPDATE PHIEUDIEUCHUYEN SET TrangThai = ? WHERE SoPhieuDC = ?",
-        ).run(nextStatus, transfer.SoPhieuDC);
-      }
-
-      await db.prepare(
-        `INSERT INTO LICHSUDIEUCHUYEN (SoPhieuDC, TrangThaiCu, TrangThaiMoi, ThoiGian, NguoiThucHien)
-         VALUES (?, ?, ?, ?, ?)`,
-      ).run(
-        transfer.SoPhieuDC,
-        transfer.TrangThai,
-        nextStatus,
-        new Date().toISOString(),
-        req.user!.TenDangNhap,
-      );
-    });
-    await tx.immediate();
-
-    res.json({ SoPhieuDC: transfer.SoPhieuDC, TrangThai: nextStatus });
-  },
-);
-
-/* ===========================
- * 8. KIỂM KÊ, THANH LÝ & BỒI THƯỜNG
- * =========================== */
-operationalRouter.get("/ops/inventory", requireAuth, requirePermission("INVENTORY_COUNT", "INVENTORY_APPROVE", "DISPOSAL_PROPOSE", "DISPOSAL_APPROVE"), async (_req, res) => {
-  const sessions = await db
-    .prepare(
-      `SELECT b.*, c.TenCN FROM BIENBANKIEMKE b JOIN CHINHANH c ON c.MaCN = b.MaCN ORDER BY b.NgayKiemKe DESC`,
-    )
-    .all() as Array<Record<string, unknown>>;
-  const withItems = sessions.map(async (s) => ({
-    ...s,
-    ChiTiet: await db
-      .prepare(
-        `SELECT ct.*, sa.TenSach, (ct.SoLuongThucTe - ct.SoLuongHeThong) AS ChenhLech
-         FROM CHITIETKIEMKE ct JOIN SACH sa ON sa.MaSach = ct.MaSach WHERE ct.MaBBKK = ?`,
-      )
-      .all(s.MaBBKK),
-  }));
-  const disposals = await db
-    .prepare(
-      `SELECT p.*, s.TenSach FROM PHIEUTHANHLY p
-       JOIN BANSAO b ON b.MaBanSao = p.MaBanSao
-       JOIN SACH s ON s.MaSach = b.MaSach
-       ORDER BY p.NgayLap DESC`,
-    )
-    .all();
-  const compensations = await db
-    .prepare(
-      `SELECT bt.*, dg.HoTen AS HoTenDocGia, s.TenSach FROM PHIEUBOITHUONG bt
-       JOIN DOCGIA dg ON dg.MaDocGia = bt.MaDocGia
-       JOIN BANSAO b ON b.MaBanSao = bt.MaBanSao
-       JOIN SACH s ON s.MaSach = b.MaSach
-       ORDER BY bt.NgayLap DESC`,
-    )
-    .all();
-  res.json({ sessions: withItems, disposals, compensations });
-});
-
-operationalRouter.post(
-  "/ops/inventory",
-  requireAuth,
-  requirePermission("INVENTORY_COUNT"),
-  async (req: AuthenticatedRequest, res) => {
-    const schema = z.object({
-      MaCN: z.string().trim().min(1),
-      ChiTiet: z
-        .array(
-          z.object({
-            MaSach: z.string().trim().min(1),
-            SoLuongThucTe: z.coerce.number().int().min(0),
-          }),
-        )
-        .min(1),
-    });
-    const parsed = schema.safeParse(req.body);
-    if (!parsed.success) return sendZodError(res, parsed.error);
-    const d = parsed.data;
-
-    const id = await nextPrefixedId("BIENBANKIEMKE", "MaBBKK", "KK2026-");
-    const tx = db.transaction(async () => {
-      await db.prepare(
-        `INSERT INTO BIENBANKIEMKE (MaBBKK, MaCN, NgayKiemKe, NguoiThucHien, TrangThai)
-         VALUES (?, ?, ?, ?, 'Chờ duyệt')`,
-      ).run(id, d.MaCN, todayIsoDate(), req.user!.TenDangNhap);
-
-      const countStmt = db.prepare(
-        "SELECT COUNT(*) AS cnt FROM BANSAO WHERE MaSach = ? AND MaCN = ? AND TinhTrang != 'Đã thanh lý'",
-      );
-      const insLine = db.prepare(
-        "INSERT INTO CHITIETKIEMKE (MaBBKK, MaSach, SoLuongHeThong, SoLuongThucTe) VALUES (?, ?, ?, ?)",
-      );
-      for (const item of d.ChiTiet) {
-        const sysCount = ((await countStmt.get(item.MaSach, d.MaCN)) as { cnt: number })
-          .cnt;
-        await insLine.run(id, item.MaSach, sysCount, item.SoLuongThucTe);
-      }
-    });
-    await tx.immediate();
-    res.status(201).json({ MaBBKK: id });
-  },
-);
-
-operationalRouter.post(
-  "/ops/inventory/:maBBKK/approve",
-  requireAuth,
-  requirePermission("INVENTORY_APPROVE"),
-  async (req: AuthenticatedRequest, res) => {
-    await db.prepare(
-      "UPDATE BIENBANKIEMKE SET TrangThai = 'Đã duyệt điều chỉnh' WHERE MaBBKK = ?",
-    ).run(req.params.maBBKK);
-    await writeAuditLog({
-      MaTaiKhoan: req.user!.MaTaiKhoan,
-      TenDangNhap: req.user!.TenDangNhap,
-      VaiTro: req.user!.VaiTro,
-      HanhDong: "DUYET_KIEM_KE",
-      BangTacDong: "BIENBANKIEMKE",
-      ChiTiet: `Phê duyệt điều chỉnh tồn kho biên bản ${req.params.maBBKK}.`,
-    });
-    res.json({ ok: true });
-  },
-);
-
-operationalRouter.post(
-  "/ops/disposals",
-  requireAuth,
-  requirePermission("DISPOSAL_PROPOSE"),
-  async (req: AuthenticatedRequest, res) => {
-    const schema = z.object({
-      MaBanSao: z.string().trim().min(1),
-      LyDo: z.string().trim().min(3),
-    });
-    const parsed = schema.safeParse(req.body);
-    if (!parsed.success) return sendZodError(res, parsed.error);
-    const d = parsed.data;
-    const id = await nextPrefixedId("PHIEUTHANHLY", "SoPhieuTL", "TL2026-");
-    await db.prepare(
-      `INSERT INTO PHIEUTHANHLY (SoPhieuTL, MaBanSao, LyDo, NgayLap, TrangThai, NguoiDeXuat)
-       VALUES (?, ?, ?, ?, 'Chờ duyệt', ?)`,
-    ).run(id, d.MaBanSao, d.LyDo, todayIsoDate(), req.user!.TenDangNhap);
-    res.status(201).json({ SoPhieuTL: id });
-  },
-);
-
-operationalRouter.post(
-  "/ops/disposals/:soPhieu/decision",
-  requireAuth,
-  requirePermission("DISPOSAL_APPROVE"),
-  async (req: AuthenticatedRequest, res) => {
-    const schema = z.object({ QuyetDinh: z.enum(["Đã duyệt", "Từ chối"]) });
-    const parsed = schema.safeParse(req.body);
-    if (!parsed.success) return sendZodError(res, parsed.error);
-
-    const row = await db
-      .prepare("SELECT * FROM PHIEUTHANHLY WHERE SoPhieuTL = ?")
-      .get(req.params.soPhieu) as
-      | { SoPhieuTL: string; MaBanSao: string }
-      | undefined;
-    if (!row) {
-      res.status(404).json({ error: "Không tìm thấy phiếu thanh lý." });
-      return;
-    }
-
-    const today = todayIsoDate();
-    const tx = db.transaction(async () => {
-      await db.prepare(
-        "UPDATE PHIEUTHANHLY SET TrangThai = ?, NgayThanhLy = ?, NguoiDuyet = ? WHERE SoPhieuTL = ?",
-      ).run(parsed.data.QuyetDinh, today, req.user!.TenDangNhap, row.SoPhieuTL);
-      if (parsed.data.QuyetDinh === "Đã duyệt") {
-        await db.prepare(
-          "UPDATE BANSAO SET TinhTrang = 'Đã thanh lý' WHERE MaBanSao = ?",
-        ).run(row.MaBanSao);
-      }
-    });
-    await tx.immediate();
-    res.json({ ok: true });
-  },
-);
-
-operationalRouter.post(
-  "/ops/compensations",
-  requireAuth,
-  requirePermission("FINANCE_COLLECT"),
-  async (req: AuthenticatedRequest, res) => {
-    const schema = z.object({
-      MaDocGia: z.string().trim().min(1),
-      MaBanSao: z.string().trim().min(1),
-      LoaiSuCo: z.enum(["Mất", "Hư hỏng"]),
-    });
-    const parsed = schema.safeParse(req.body);
-    if (!parsed.success) return sendZodError(res, parsed.error);
-    const d = parsed.data;
-
-    const copy = await db
-      .prepare(
-        `SELECT b.MaBanSao, b.TinhTrang, s.TriGia FROM BANSAO b JOIN SACH s ON s.MaSach = b.MaSach WHERE b.MaBanSao = ?`,
-      )
-      .get(d.MaBanSao) as
-      | { MaBanSao: string; TinhTrang: string; TriGia: number }
-      | undefined;
-    if (!copy) {
-      res.status(404).json({ error: "Không tìm thấy bản sao." });
-      return;
-    }
-    if (["Chờ thanh lý", "Đã thanh lý", "Thất lạc"].includes(copy.TinhTrang)) {
-      res
-        .status(400)
-        .json({
-          error: `Bản sao ${copy.MaBanSao} đang ở trạng thái "${copy.TinhTrang}", không thể lập bồi thường lặp lại.`,
-        });
-      return;
-    }
-
-    const feeRate = 0.2;
-    const phiXuLy = Math.round(copy.TriGia * feeRate);
-    const tongBoiThuong = copy.TriGia + phiXuLy;
-    const id = await nextPrefixedId("PHIEUBOITHUONG", "SoPhieuBT", "BT2026-");
-
-    const tx = db.transaction(async () => {
-      await db.prepare(
-        `INSERT INTO PHIEUBOITHUONG (SoPhieuBT, MaDocGia, MaBanSao, LoaiSuCo, TriGiaTaiLieu, PhiXuLy, TongBoiThuong, NgayLap, TrangThai)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Chưa thu')`,
-      ).run(
-        id,
-        d.MaDocGia,
-        d.MaBanSao,
-        d.LoaiSuCo,
-        copy.TriGia,
-        phiXuLy,
-        tongBoiThuong,
-        todayIsoDate(),
-      );
-      await db.prepare(
-        "UPDATE DOCGIA SET TongNo = TongNo + ? WHERE MaDocGia = ?",
-      ).run(tongBoiThuong, d.MaDocGia);
-      await db.prepare(
-        "UPDATE BANSAO SET TinhTrang = 'Chờ thanh lý' WHERE MaBanSao = ?",
-      ).run(d.MaBanSao);
-    });
-    await tx.immediate();
-
-    res.status(201).json({ SoPhieuBT: id, TongBoiThuong: tongBoiThuong });
-  },
-);
-
-/* ===========================
  * 9. ĐỐI SOÁT TÀI CHÍNH, ĐIỀU CHỈNH & THANH TOÁN TRỰC TUYẾN
  * =========================== */
 operationalRouter.get(
@@ -1321,7 +810,7 @@ operationalRouter.post(
   requirePermission("FINANCE_RECONCILE"),
   async (req: AuthenticatedRequest, res) => {
     const schema = z.object({
-      LoaiChungTu: z.enum(["PhieuPhat", "PhieuBoiThuong", "GiaoDichThanhToan"]),
+      LoaiChungTu: z.enum(["PhieuPhat", "GiaoDichThanhToan"]),
       MaChungTuGoc: z.string().trim().min(2),
       SoTienDieuChinh: z.coerce.number(),
       LyDo: z.string().trim().min(4),
@@ -1591,14 +1080,6 @@ operationalRouter.get("/ops/books/:maSach/extras", async (req, res) => {
     await db
       .prepare("SELECT * FROM TAINGUYENSO WHERE MaSach = ?")
       .get(req.params.maSach) ?? null;
-  const copies = await db
-    .prepare(
-      `SELECT b.*, c.TenCN, k.ViTri AS ViTriKe FROM BANSAO b
-       JOIN CHINHANH c ON c.MaCN = b.MaCN
-       LEFT JOIN KESACH k ON k.MaKe = b.MaKe
-       WHERE b.MaSach = ? ORDER BY b.MaBanSao`,
-    )
-    .all(req.params.maSach);
   const courses = await db
     .prepare(
       `SELECT m.MaMon, m.TenMon, m.MaNganh, m.HocKy, sm.BatBuoc
@@ -1606,7 +1087,7 @@ operationalRouter.get("/ops/books/:maSach/extras", async (req, res) => {
        WHERE sm.MaSach = ? ORDER BY sm.BatBuoc DESC, m.MaMon ASC`,
     )
     .all(req.params.maSach);
-  res.json({ reviews, digital, copies, courses });
+  res.json({ reviews, digital, courses });
 });
 
 operationalRouter.post(

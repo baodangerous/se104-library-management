@@ -1,4 +1,4 @@
-﻿import * as React from "react";
+import * as React from "react";
 import {
   BookmarkPlus,
   BookOpen,
@@ -10,7 +10,6 @@ import {
   Globe,
   GraduationCap,
   MapPin,
-  Network,
   Quote,
   Star,
   User,
@@ -23,7 +22,6 @@ import { operationalService } from "../../services/operationalService";
 import { reservationService } from "../../services/reservationService";
 import type {
   AuthUser,
-  BanSao,
   DanhGiaSach,
   Sach,
   TaiNguyenSo,
@@ -33,7 +31,6 @@ interface BookDetailDrawerProps {
   book: Sach | null;
   user?: AuthUser | null;
   onClose: () => void;
-  onOpenKnowledgeMap: (book: Sach) => void;
   onRequireLogin?: () => void;
 }
 
@@ -41,11 +38,9 @@ export function BookDetailDrawer({
   book,
   user,
   onClose,
-  onOpenKnowledgeMap,
   onRequireLogin,
 }: BookDetailDrawerProps) {
   const [reserving, setReserving] = React.useState(false);
-  const [copies, setCopies] = React.useState<BanSao[]>([]);
   const [digital, setDigital] = React.useState<TaiNguyenSo | null>(null);
   const [reviews, setReviews] = React.useState<DanhGiaSach[]>([]);
   const [courses, setCourses] = React.useState<
@@ -82,7 +77,6 @@ export function BookDetailDrawer({
     operationalService
       .getBookExtras(book.MaSach)
       .then((res) => {
-        setCopies(res.copies);
         setDigital(res.digital);
         setReviews(res.reviews);
         setCourses(res.courses || []);
@@ -252,12 +246,12 @@ export function BookDetailDrawer({
               ...(book.ChuDe
                 ? [{ icon: Quote, label: "Chủ đề", value: book.ChuDe }]
                 : []),
-              ...(book.TongSoBanSao != null
+              ...(book.SoLuong != null
                 ? [
                     {
                       icon: BookmarkPlus,
-                      label: "Bản sao sẵn sàng",
-                      value: `${book.SoBanSaoSanSang ?? 0} / ${book.TongSoBanSao} bản`,
+                      label: "Số lượng còn",
+                      value: `${book.SoLuong ?? 0} quyển`,
                     },
                   ]
                 : []),
@@ -463,38 +457,6 @@ export function BookDetailDrawer({
             )}
           </div>
 
-          {copies.length > 0 && (
-            <div className="space-y-1.5 pt-2 border-t border-slate-100">
-              <p className="text-xs font-semibold text-slate-700">
-                Bản sao vật lý ({copies.length})
-              </p>
-              <div className="space-y-1">
-                {copies.map((c) => (
-                  <div
-                    key={c.MaBanSao}
-                    className="flex items-center justify-between text-xs px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-100"
-                  >
-                    <div>
-                      <span className="font-mono font-semibold text-slate-800">
-                        {c.MaBanSao}
-                      </span>
-                      <span className="text-slate-500 ml-2">{c.MaCN}</span>
-                    </div>
-                    <span
-                      className={
-                        c.TinhTrang === "Sẵn sàng"
-                          ? "text-emerald-600 font-semibold"
-                          : "text-amber-600 font-semibold"
-                      }
-                    >
-                      {c.TinhTrang}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
           <div className="space-y-2 pt-2 border-t border-slate-100">
             <p className="text-xs font-semibold text-slate-700">
               Đánh giá độc giả ({reviews.length})
@@ -581,14 +543,6 @@ export function BookDetailDrawer({
           >
             <BookmarkPlus className="w-4 h-4" />
             {!user ? "Đăng nhập để đặt sách" : !user.MaDocGia || user.hasActiveCard === false ? "Cần thẻ còn hiệu lực" : reserving ? "Đang đặt..." : "Đặt trước sách"}
-          </Button>
-          <Button
-            variant="outline"
-            className="gap-1.5"
-            onClick={() => onOpenKnowledgeMap(book)}
-          >
-            <Network className="w-4 h-4" />
-            Bản đồ
           </Button>
           <Button variant="ghost" onClick={onClose}>
             Đóng

@@ -1,4 +1,4 @@
-﻿import * as React from 'react';
+import * as React from 'react';
 import { Minus, Plus } from 'lucide-react';
 import { FieldLabel, TextInput } from '../../../components/ui/input';
 import type { Sach } from '../../../types/library';
@@ -59,7 +59,7 @@ export function LoanBookSelector({
         ) : (
           availableBooks.map((book) => {
             const selectedCount = selectedBookIds.filter((id) => id === book.MaSach).length;
-            const availableCount = book.SoBanSaoSanSang ?? 1;
+            const availableCount = book.SoLuong ?? 1;
             return (
               <div
                 key={book.MaSach}

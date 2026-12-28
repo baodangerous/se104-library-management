@@ -1,4 +1,4 @@
-﻿import * as React from 'react';
+﻿import * as React from "react";
 import {
   Armchair,
   BookOpen,
@@ -11,11 +11,11 @@ import {
   Trash2,
   Users,
   VolumeX,
-} from 'lucide-react';
-import { cn } from '../../lib/utils';
-import { portalService } from '../../services/portalService';
-import type { PortalTabId } from '../../types/portal';
-import { GuideFloorViewer } from './GuideFloorViewer';
+} from "lucide-react";
+import { cn } from "../../lib/utils";
+import { portalService } from "../../services/portalService";
+import type { PortalTabId } from "../../types/portal";
+import { GuideFloorViewer } from "./GuideFloorViewer";
 
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   Laptop,
@@ -34,9 +34,9 @@ export function LibraryGuideSection({
   onNavigateTab: (tab: PortalTabId) => void;
 }) {
   const guide = React.useMemo(() => portalService.getGuide(), []);
-  const [floorId, setFloorId] = React.useState<'ground' | 'floor2'>('floor2');
+  const [floorId, setFloorId] = React.useState<"ground" | "floor2">("floor2");
   const activeFloor = guide.tang.find((t) => t.id === floorId) || guide.tang[0];
-  const [activePhoto, setActivePhoto] = React.useState('');
+  const [activePhoto, setActivePhoto] = React.useState("");
 
   React.useEffect(() => {
     if (activeFloor) setActivePhoto(activeFloor.anhChinh);
@@ -59,7 +59,8 @@ export function LibraryGuideSection({
                 Hướng dẫn sử dụng &amp; Khám phá Không gian Thư viện UIT
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Chọn tầng để xem khu vực học tập thực tế, đặt phòng nhóm và quy tắc sử dụng
+                Chọn tầng để xem khu vực học tập thực tế, đặt phòng nhóm và quy
+                tắc sử dụng
               </p>
             </div>
           </div>
@@ -73,10 +74,10 @@ export function LibraryGuideSection({
                   type="button"
                   onClick={() => setFloorId(t.id)}
                   className={cn(
-                    'px-4 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer',
+                    "px-4 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer",
                     selected
-                      ? 'bg-gradient-to-r from-[#3a86ff] to-[#1556d6] text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? "bg-gradient-to-r from-[#3a86ff] to-[#1556d6] text-white shadow-xs"
+                      : "text-slate-600 hover:text-slate-900",
                   )}
                 >
                   {t.tenTang}
@@ -109,12 +110,16 @@ export function LibraryGuideSection({
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
-                        <h3 className="text-xs font-bold text-slate-900">{zone.tenKhuVuc}</h3>
+                        <h3 className="text-xs font-bold text-slate-900">
+                          {zone.tenKhuVuc}
+                        </h3>
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
                           {zone.badge}
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-600 mt-0.5">{zone.moTaNgan}</p>
+                      <p className="text-[11px] text-slate-600 mt-0.5">
+                        {zone.moTaNgan}
+                      </p>
                     </div>
                   </div>
                 );
@@ -124,7 +129,7 @@ export function LibraryGuideSection({
             {/* Group Study Room Quick Links */}
             <div className="grid grid-cols-2 gap-2">
               {guide.lienKetDatPhong.map((item) =>
-                item.loai === 'internal' ? (
+                item.loai === "internal" ? (
                   <button
                     key={item.id}
                     type="button"
@@ -132,10 +137,14 @@ export function LibraryGuideSection({
                     className="p-2.5 rounded-xl bg-gradient-to-r from-[#3a86ff] to-[#1556d6] text-white text-left hover:brightness-110 transition-all cursor-pointer shadow-xs"
                   >
                     <div className="flex items-center justify-between gap-1">
-                      <span className="text-xs font-bold truncate">{item.tieuDe}</span>
+                      <span className="text-xs font-bold truncate">
+                        {item.tieuDe}
+                      </span>
                       <CalendarCheck className="w-3.5 h-3.5 shrink-0" />
                     </div>
-                    <p className="text-[10px] text-sky-100 mt-0.5 truncate">{item.moTa}</p>
+                    <p className="text-[10px] text-sky-100 mt-0.5 truncate">
+                      {item.moTa}
+                    </p>
                   </button>
                 ) : (
                   <a
@@ -146,12 +155,16 @@ export function LibraryGuideSection({
                     className="p-2.5 rounded-xl border border-slate-200 bg-white hover:border-[#1556d6]/50 text-left transition-all group"
                   >
                     <div className="flex items-center justify-between gap-1 text-slate-900 group-hover:text-[#0054A6]">
-                      <span className="text-xs font-bold truncate">{item.tieuDe}</span>
+                      <span className="text-xs font-bold truncate">
+                        {item.tieuDe}
+                      </span>
                       <ExternalLink className="w-3 h-3 shrink-0 text-slate-400" />
                     </div>
-                    <p className="text-[10px] text-slate-500 mt-0.5 truncate">{item.moTa}</p>
+                    <p className="text-[10px] text-slate-500 mt-0.5 truncate">
+                      {item.moTa}
+                    </p>
                   </a>
-                )
+                ),
               )}
             </div>
           </div>
@@ -170,8 +183,12 @@ export function LibraryGuideSection({
                   <Icon className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-xs font-bold text-slate-900 truncate">{rule.tieuDe}</p>
-                  <p className="text-[11px] text-slate-500 truncate">{rule.nhan}</p>
+                  <p className="text-xs font-bold text-slate-900 truncate">
+                    {rule.tieuDe}
+                  </p>
+                  <p className="text-[11px] text-slate-500 truncate">
+                    {rule.nhan}
+                  </p>
                 </div>
               </div>
             );
@@ -181,4 +198,3 @@ export function LibraryGuideSection({
     </section>
   );
 }
-

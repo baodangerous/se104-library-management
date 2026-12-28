@@ -15,7 +15,7 @@ export async function lockTitles(ids: string[]) {
 
 export async function syncReservations(bookId: string, newId?: string) {
   const stock = await postgres.one<{ available: number }>(
-    `SELECT COUNT(*)::int AS available FROM bansao WHERE masach = $1 AND tinhtrang = 'Sẵn sàng'`, [bookId]);
+    `SELECT COALESCE(soluong, 0)::int AS available FROM soluongsach WHERE masach = $1`, [bookId]);
   const available = stock?.available ?? 0;
   const queue = await postgres.query<Reservation>(
     `SELECT r.madattruoc, r.madocgia, d.hoten AS hotendocgia, r.trangthai

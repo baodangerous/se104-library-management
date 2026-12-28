@@ -1,4 +1,4 @@
-﻿import { portalService } from "./portalService";
+import { portalService } from "./portalService";
 import type { Sach, TacGia, ThamSo, TheLoai } from "../types/library";
 import type { NgonNguSach, NguonTaiLieu } from "../types/portal";
 import { apiRequest, getAuthToken } from "./apiClient";
@@ -21,7 +21,7 @@ export interface BookInput {
   bookShelfId?: string;
   MoTa?: string;
   AnhBia?: string;
-  SoLuongBanSao?: number;
+  SoLuong?: number;
 }
 
 export interface BookSearchFilters {

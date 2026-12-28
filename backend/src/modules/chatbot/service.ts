@@ -22,7 +22,7 @@ const servicesAction = { label: 'Mở dịch vụ thư viện', targetTab: 'serv
 
 function howTo(query: string): string {
   const n = normalize(query);
-  if (/gia han the/.test(n)) return 'Vào **Thẻ & Lịch sử mượn** → **Yêu cầu gia hạn thẻ 6 tháng**. Cả thẻ còn hạn và đã hết hạn đều cần quản trị viên duyệt. Hãy trả sách quá hạn và thanh toán nợ phạt trước khi gửi.';
+  if (/gia han the/.test(n)) return 'Vào **Thẻ & Lịch sử mượn** → **Yêu cầu gia hạn thẻ** sau khi thẻ hết hạn. Thủ thư hoặc quản trị viên sẽ xử lý theo thời hạn trong quy định. Hãy trả sách quá hạn và thanh toán nợ phạt trước khi gửi.';
   if (/(dang ky|dang ki|lam|xin cap)( the| cap the)/.test(n)) return 'Nếu chưa có tài khoản, hãy **Đăng ký độc giả** và xác nhận email. Sau đó **Đăng nhập** → **Thẻ & Lịch sử mượn** → nhập ngày sinh và địa chỉ liên hệ → **Đăng ký thẻ độc giả**. Thư viện sẽ duyệt hồ sơ và gửi kết quả qua email. Bạn có thể chọn **Kiểm tra trạng thái** tại đây và sửa hồ sơ nếu bị từ chối.';
   if (/gia han/.test(n)) return 'Để gia hạn sách, đăng nhập tài khoản độc giả → mở **Thẻ & Lịch sử mượn** → tìm sách chưa trả → chọn **Gia hạn** nếu nút được bật. Hệ thống sẽ kiểm tra hạn thẻ, hạn trả và số lần gia hạn. Mình chỉ hướng dẫn, chưa thực hiện gia hạn cho bạn.';
   if (/dat truoc/.test(n)) return 'Đăng nhập tài khoản độc giả, tìm sách và mở **Chi tiết** để xem tùy chọn đặt trước. Bạn cũng có thể xem các yêu cầu của mình trong khu vực độc giả. Mình chưa tạo yêu cầu đặt trước; hãy kiểm tra và xác nhận trên màn hình chức năng.';

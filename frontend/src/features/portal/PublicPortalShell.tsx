@@ -13,11 +13,11 @@ import { CommandPaletteModal } from './CommandPaletteModal';
 import { ContactFeedbackModal } from './ContactFeedbackModal';
 import { usePortalHashSync } from './usePortalRouting';
 import type { HeroSearchQuery } from './HeroSearchSection';
-import { KnowledgeMapView } from './KnowledgeMapView';
 import { MajorsCatalogPage } from './MajorsCatalogPage';
 import { PortalFooter } from './PortalFooter';
 import { PortalHeader } from './PortalHeader';
 import { PortalHomePage } from './PortalHomePage';
+import { PortalNewsPage } from './PortalNewsPage';
 import { ServicesPage } from './ServicesPage';
 
 const DEFAULT_CATALOG_FILTERS: CatalogFilterState = {
@@ -55,8 +55,6 @@ export function PublicPortalShell({
   const [catalogFilters, setCatalogFilters] = React.useState<CatalogFilterState>(
     DEFAULT_CATALOG_FILTERS
   );
-  const [mapFocusMajor, setMapFocusMajor] = React.useState<string>('ALL');
-  const [mapFocusBookId, setMapFocusBookId] = React.useState<string | null>(null);
   const [selectedBook, setSelectedBook] = React.useState<Sach | null>(null);
   const [feedbackOpen, setFeedbackOpen] = React.useState(false);
   const [paletteOpen, setPaletteOpen] = React.useState(false);
@@ -86,36 +84,13 @@ export function PublicPortalShell({
     handleSelectTab('catalog');
   };
 
-  const handleExploreMajorInMap = (maNganh: string) => {
-    setMapFocusMajor(maNganh);
-    setMapFocusBookId(null);
-    setHashRoute('knowledge-map');
-  };
-
-  const handleOpenBookInMap = (book: Sach) => {
-    setSelectedBook(null);
-    setMapFocusMajor('ALL');
-    setMapFocusBookId(book.MaSach);
-    setHashRoute('knowledge-map');
-  };
-
   const handleSelectTab = (tab: PortalTabId) => {
-    if (tab === 'knowledge-map') {
-      setMapFocusMajor('ALL');
-      setMapFocusBookId(null);
-    }
     setActiveTab(tab);
     setHashRoute(tab === 'home' ? '' : tab);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleChatAction = (action: ChatAction) => {
-    if (action.targetTab === 'knowledge-map' && action.majorFilter) {
-      handleExploreMajorInMap(action.majorFilter);
-      return;
-    }
-    handleSelectTab(action.targetTab);
-  };
+  const handleChatAction = (action: ChatAction) => handleSelectTab(action.targetTab);
 
   return (
     <div className="relative min-h-screen flex flex-col bg-[#f4f7fc] text-slate-900">
@@ -162,7 +137,12 @@ export function PublicPortalShell({
         onLogout={onLogout}
       />
 
-      <main key={portalDataVersion} className="relative z-10 flex-1 max-w-[1560px] w-full mx-auto px-4 sm:px-6 xl:px-9 2xl:px-12 py-7">
+      <main
+        key={portalDataVersion}
+        className={activeTab === 'home' || activeTab === 'about'
+          ? 'relative z-10 flex-1 w-full'
+          : 'relative z-10 flex-1 max-w-[1560px] w-full mx-auto px-4 sm:px-6 xl:px-9 2xl:px-12 py-7'}
+      >
         {activeTab === 'home' ? (
           <PortalHomePage
             books={books}
@@ -183,22 +163,15 @@ export function PublicPortalShell({
             onSelectBook={openBookWithHash}
           />
         ) : null}
+        {activeTab === 'news' ? <PortalNewsPage /> : null}
         {activeTab === 'majors' ? (
           <MajorsCatalogPage
             books={books}
             onSelectBook={openBookWithHash}
-            onExploreMajorInMap={handleExploreMajorInMap}
-          />
-        ) : null}
-        {activeTab === 'knowledge-map' ? (
-          <KnowledgeMapView
-            initialMajor={mapFocusMajor}
-            initialBookId={mapFocusBookId}
-            onOpenBookDetail={openBookWithHash}
           />
         ) : null}
         {activeTab === 'services' ? <ServicesPage user={user} /> : null}
-        {activeTab === 'about' ? <AboutPage books={books} /> : null}
+        {activeTab === 'about' ? <AboutPage books={books} showNews={false} /> : null}
       </main>
 
       <PortalFooter onSelectTab={handleSelectTab} />
@@ -207,7 +180,6 @@ export function PublicPortalShell({
         book={selectedBook}
         user={user}
         onClose={() => openBookWithHash(null)}
-        onOpenKnowledgeMap={handleOpenBookInMap}
         onRequireLogin={() => {
           if (selectedBook) setHashRoute('login?book=' + encodeURIComponent(selectedBook.MaSach));
         }}
@@ -229,7 +201,6 @@ export function PublicPortalShell({
 
       <UitLibBotWidget
         onInspectBook={openBookWithHash}
-        onOpenKnowledgeMap={handleOpenBookInMap}
         onExecuteAction={handleChatAction}
       />
     </div>

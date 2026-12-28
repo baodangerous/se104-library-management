@@ -10,7 +10,7 @@ interface FaqItem {
   answer: string;
 }
 
-export function PortalFaqSection() {
+export function PortalFaqSection({ showDigitalResources = true }: { showDigitalResources?: boolean }) {
   const policy = useLibraryPolicy();
   const items: FaqItem[] = [
     {
@@ -27,11 +27,11 @@ export function PortalFaqSection() {
     },
     {
       id: 'fine', category: 'Trả trễ', question: 'Tiền phạt trả trễ được tính thế nào?',
-      answer: 'Mỗi quyển trả trễ bị tính ' + policy.fine + ' cho mỗi ngày quá hạn. Bạn có thể xem hạn trả và công nợ trong mục “Thẻ & Lịch sử mượn”.',
+      answer: 'Mỗi quyển trả trễ bị tính ' + policy.fine + ' cho mỗi ngày quá hạn. Bạn có thể xem hạn trả và công nợ trong mục “Mượn trả sách”.',
     },
     {
       id: 'reserve', category: 'Đặt trước', question: 'Tôi có thể giữ chỗ một cuốn sách bằng cách nào?',
-      answer: 'Tìm sách trong mục “Tra cứu”, mở chi tiết và đăng nhập nếu cần. Khi có thẻ còn hiệu lực, chọn “Đặt trước sách”. Xem trạng thái hoặc hủy yêu cầu trong “Thẻ & Lịch sử mượn”.',
+      answer: 'Tìm sách trong mục “Tra cứu”, mở chi tiết và đăng nhập nếu cần. Khi có thẻ còn hiệu lực, chọn “Đặt trước sách”. Xem trạng thái hoặc hủy yêu cầu trong “Mượn trả sách”.',
     },
     {
       id: 'renew', category: 'Thẻ độc giả', question: 'Tôi có thể gia hạn thẻ đã hết hạn không?',
@@ -39,7 +39,7 @@ export function PortalFaqSection() {
     },
     {
       id: 'lost', category: 'Thẻ độc giả', question: 'Tôi cần làm gì khi mất thẻ vật lý?',
-      answer: 'Trong “Thẻ & Lịch sử mượn”, chọn “Báo mất thẻ vật lý”. Khi bạn xác nhận, thẻ và mã QR sẽ bị khóa ngay. Mang giấy tờ tùy thân đến quầy để xác minh và nhận thẻ mới.',
+      answer: 'Trong mục “Thẻ độc giả”, chọn “Báo mất thẻ vật lý”. Khi bạn xác nhận, thẻ và mã QR sẽ bị khóa ngay. Mang giấy tờ tùy thân đến quầy để xác minh và nhận thẻ mới.',
     },
     {
       id: 'room', category: 'Phòng học nhóm', question: 'Làm sao để đặt phòng học nhóm?',
@@ -51,9 +51,9 @@ export function PortalFaqSection() {
     },
     {
       id: 'resources', category: 'Học liệu số', question: 'Tôi tìm kho số và nguồn học liệu mở ở đâu?',
-      answer: 'Vào “Dịch vụ” → “Chính sách thẻ & Mượn sách”, tìm phần “Tài nguyên và dịch vụ bên ngoài”. Một số cổng liên kết có thể yêu cầu tài khoản riêng.',
+      answer: 'Mở “Giới thiệu” trên cổng thông tin để xem các nguồn học liệu và cơ sở dữ liệu liên kết. Một số cổng có thể yêu cầu tài khoản riêng.',
     },
-  ];
+  ].filter((item) => showDigitalResources || item.id !== 'resources');
   const [openIds, setOpenIds] = React.useState<Set<string>>(() => new Set());
 
   const toggleItem = (id: string) => {

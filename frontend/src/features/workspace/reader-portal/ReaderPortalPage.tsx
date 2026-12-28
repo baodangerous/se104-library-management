@@ -1,5 +1,5 @@
 ﻿import * as React from 'react';
-import { Bell, BookCopy, CheckCheck, CreditCard, DoorOpen, GraduationCap, IdCard, KeyRound, Network, QrCode, ShieldAlert, Sparkles } from 'lucide-react';
+import { BookCopy, CreditCard, DoorOpen, GraduationCap, IdCard, QrCode, ShieldAlert, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '../../../components/ui/button';
 import { Card, CardBody } from '../../../components/ui/card';
@@ -7,36 +7,26 @@ import { QRCodeSVG } from 'qrcode.react';
 import { ConfirmDialog, ModalDialog } from '../../../components/ui/dialog';
 import { FieldLabel, SelectInput, TextInput } from '../../../components/ui/input';
 import { adminService, type ReaderProfileData } from '../../../services/adminService';
-import { circulationService } from '../../../services/circulationService';
 import { operationalService, type CardState } from '../../../services/operationalService';
-import { reservationService } from '../../../services/reservationService';
 import { diffDaysIso, formatDateVn, todayIsoDate } from '../../../services/rules/dateUtils';
 import type { Sach } from '../../../types/library';
-import type { DatTruoc } from '../../../types/portal';
 import { FeaturedBooksCarousel } from '../../portal/FeaturedBooksCarousel';
-import { ChangePasswordModal } from '../ChangePasswordModal';
 import type { NavPageId } from '../layout/navConfig';
 import { ReaderCardSummary } from './ReaderCardSummary';
-import { ReaderHistoryTables } from './ReaderHistoryTables';
-import { ReaderReservationsCard } from './ReaderReservationsCard';
 
 export function ReaderPortalPage({
   onCardStatus,
-  canRenew = true,
   books = [],
   onSelectBook,
   onNavigate,
 }: {
   onCardStatus: (id: string, active: boolean) => void;
-  canRenew?: boolean;
   books?: Sach[];
   onSelectBook?: (book: Sach) => void;
   onNavigate: (page: NavPageId) => void;
 }) {
   const [data, setData] = React.useState<ReaderProfileData | null>(null);
-  const [reservations, setReservations] = React.useState<DatTruoc[]>([]);
   const [loading, setLoading] = React.useState(true);
-  const [changePwOpen, setChangePwOpen] = React.useState(false);
   const [payOpen, setPayOpen] = React.useState(false);
   const [payChannel, setPayChannel] = React.useState<'VNPay' | 'Momo' | 'ZaloPay'>('VNPay');
   const [payAmount, setPayAmount] = React.useState('');
@@ -45,24 +35,16 @@ export function ReaderPortalPage({
   const [reportOpen, setReportOpen] = React.useState(false);
   const [sending, setSending] = React.useState(false);
   const [qrOpen, setQrOpen] = React.useState(false);
-  const [notifications, setNotifications] = React.useState<{
-    unreadCount: number;
-    items: Array<{ MaTB: number; LoaiTB: string; TieuDe: string; NoiDung: string; ThoiGianGui: string; DaDoc: number }>;
-  }>({ unreadCount: 0, items: [] });
 
   const loadProfile = React.useCallback(() => {
     setLoading(true);
     Promise.all([
       adminService.getReaderProfile(),
-      reservationService.list(),
       operationalService.cardState(),
-      operationalService.getNotifications().catch(() => ({ unreadCount: 0, items: [] })),
     ])
-      .then(([profile, resList, state, notifs]) => {
+      .then(([profile, state]) => {
         setCard(state);
         setData(profile);
-        setReservations(resList);
-        setNotifications(notifs);
       })
       .catch((err) =>
         toast.error(err instanceof Error ? err.message : 'Lỗi tải hồ sơ độc giả')
@@ -84,7 +66,7 @@ export function ReaderPortalPage({
       } else {
         await operationalService.renewCard(data.docGia.MaDocGia);
         setCard({ ...card, cardAction: 'RENEW', denialNote: undefined });
-        toast.success('Đã gửi yêu cầu gia hạn đến quản trị viên.');
+        toast.success('Đã gửi yêu cầu gia hạn đến thủ thư hoặc quản trị viên.');
       }
       loadProfile();
     } catch (error) {
@@ -94,31 +76,9 @@ export function ReaderPortalPage({
     }
   }
 
-  async function handleCancelReservation(maDatTruoc: string) {
-    try {
-      await reservationService.cancel(maDatTruoc);
-      toast.success(`Đã hủy phiếu đặt trước ${maDatTruoc}.`);
-      loadProfile();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Không thể hủy đặt trước.');
-    }
-  }
-
   React.useEffect(() => {
     loadProfile();
   }, [loadProfile]);
-
-  async function handleRenewLoan(maChiTietMuon: number) {
-    try {
-      const res = await circulationService.renewLoanItem(maChiTietMuon);
-      toast.success(
-        `Gia hạn sách thành công đến ${formatDateVn(res.HanTraMoi)} (lần ${res.SoLanGiaHan}/2).`
-      );
-      loadProfile();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Không thể gia hạn sách.');
-    }
-  }
 
   const featuredBooks = React.useMemo(
     () =>
@@ -190,14 +150,6 @@ export function ReaderPortalPage({
               >
                 {lost ? 'Đã báo mất' : !card.currentCard ? 'Thẻ bị khóa' : isExpired ? 'Thẻ hết hạn' : 'Đang hoạt động'} · HSD {formatDateVn(data.docGia.NgayHetHan)}
               </span>
-              <button
-                type="button"
-                onClick={() => setChangePwOpen(true)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white/95 font-medium transition-colors cursor-pointer"
-              >
-                <KeyRound className="w-3 h-3 text-[#4de1ff]" />
-                Đổi mật khẩu
-              </button>
             </div>
             <h2 className="text-xl sm:text-2xl font-bold tracking-tight">
               Xin chào, <span className="text-[#4de1ff]">{data.docGia.HoTen}</span>
@@ -222,23 +174,15 @@ export function ReaderPortalPage({
               className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white font-semibold text-xs backdrop-blur-xs transition-colors cursor-pointer"
             >
               <DoorOpen className="w-4 h-4 shrink-0 text-[#4de1ff]" />
-              <span>Đặt phòng &amp; Yêu cầu</span>
+              <span>Đặt phòng học nhóm</span>
             </button>
             <button
               type="button"
-              onClick={() => onNavigate('reader-majors')}
+              onClick={() => onNavigate('books')}
               className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-white/12 hover:bg-white/22 border border-white/20 text-white font-medium text-xs backdrop-blur-xs transition-colors cursor-pointer"
             >
               <GraduationCap className="w-4 h-4 shrink-0 text-[#4de1ff]" />
-              <span>Tài liệu theo ngành</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('knowledge-map')}
-              className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-white/12 hover:bg-white/22 border border-white/20 text-white font-medium text-xs backdrop-blur-xs transition-colors cursor-pointer"
-            >
-              <Network className="w-4 h-4 shrink-0 text-[#4de1ff]" />
-              <span>Bản đồ tri thức</span>
+              <span>Giáo trình theo ngành</span>
             </button>
           </div>
         </div>
@@ -272,20 +216,21 @@ export function ReaderPortalPage({
           onClick={() => setQrOpen(true)} className="gap-1.5">
           <QrCode className="w-4 h-4" /> Thẻ QR điện tử
         </Button>
-        <Button variant="outline" size="sm" disabled={sending || !card.currentCard || pendingRenewal}
+        <Button variant="outline" size="sm" disabled={sending || !card.currentCard || pendingRenewal || !isExpired}
           onClick={() => void submitCardAction(false)} className="gap-1.5">
-          <IdCard className="w-4 h-4" /> {pendingRenewal ? 'Gia hạn đang chờ duyệt' : 'Yêu cầu gia hạn thẻ 6 tháng'}
+          <IdCard className="w-4 h-4" /> {pendingRenewal ? 'Gia hạn đang chờ duyệt' : `Yêu cầu gia hạn thẻ ${data.thamSo.ThoiHanThe} tháng`}
         </Button>
         <Button variant="outline" size="sm" disabled={sending || !card.currentCard}
           onClick={() => setReportOpen(true)} className="gap-1.5 text-rose-600 border-rose-200 hover:bg-rose-50">
           <ShieldAlert className="w-4 h-4" /> Báo mất thẻ vật lý
         </Button>
       </div>
+      {!isExpired && !pendingRenewal && <p className="text-xs text-slate-500">Bạn có thể gửi yêu cầu gia hạn sau khi thẻ hết hạn.</p>}
       {(lost || pendingRenewal || card.denialNote) && (
         <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
           <p>{lost ? 'Thẻ cũ đã bị khóa. Mang giấy tờ tùy thân đến quầy thư viện để xác minh và nhận thẻ mới.'
             : card.denialNote ? 'Yêu cầu gia hạn bị từ chối. ' + card.denialNote
-            : 'Đang chờ quản trị viên duyệt gia hạn 6 tháng. Hạn sử dụng hiện tại vẫn giữ nguyên.'}</p>
+            : `Đang chờ thủ thư hoặc quản trị viên duyệt gia hạn ${data.thamSo.ThoiHanThe} tháng. Hạn sử dụng hiện tại vẫn giữ nguyên.`}</p>
           <Button variant="outline" size="sm" onClick={() => window.location.reload()}>Cập nhật trạng thái</Button>
         </div>
       )}
@@ -307,76 +252,6 @@ export function ReaderPortalPage({
           />
         </div>
       ) : null}
-
-      <ReaderHistoryTables
-        lichSuMuon={data.lichSuMuon}
-        phieuThuPhat={data.phieuThuPhat}
-        today={today}
-        isCardExpired={isExpired}
-        onRenewLoan={canRenew && card.currentCard && !isExpired ? handleRenewLoan : undefined}
-      />
-
-      <ReaderReservationsCard
-        reservations={reservations}
-        onCancel={handleCancelReservation}
-      />
-
-      {notifications.items.length > 0 && (
-        <Card>
-          <CardBody className="p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Bell className="w-4 h-4 text-[#0054A6]" />
-                <h3 className="text-sm font-bold text-slate-900">
-                  Thông báo của bạn ({notifications.unreadCount} chưa đọc)
-                </h3>
-              </div>
-              {notifications.unreadCount > 0 && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={async () => {
-                    await operationalService.markAllNotificationsRead();
-                    loadProfile();
-                  }}
-                  className="text-xs gap-1"
-                >
-                  <CheckCheck className="w-3.5 h-3.5" /> Đánh dấu đã đọc hết
-                </Button>
-              )}
-            </div>
-            <div className="space-y-2">
-              {notifications.items.slice(0, 6).map((n) => (
-                <div
-                  key={n.MaTB}
-                  className={`p-3 rounded-xl border text-xs flex items-start justify-between gap-3 ${
-                    n.DaDoc
-                      ? 'bg-slate-50/70 border-slate-200 text-slate-600'
-                      : 'bg-[#EFF6FF] border-[#0054A6]/25 text-slate-900'
-                  }`}
-                >
-                  <div>
-                    <p className="font-semibold">{n.TieuDe}</p>
-                    <p className="mt-0.5 text-slate-600">{n.NoiDung}</p>
-                  </div>
-                  {!n.DaDoc && (
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await operationalService.markNotificationRead(n.MaTB);
-                        loadProfile();
-                      }}
-                      className="text-[11px] font-semibold text-[#0054A6] hover:underline shrink-0 cursor-pointer"
-                    >
-                      Đã đọc
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-          </CardBody>
-        </Card>
-      )}
 
       <ModalDialog open={qrOpen} onOpenChange={setQrOpen} title="Thẻ thư viện điện tử UIT">
         {data.docGia && (
@@ -401,12 +276,6 @@ export function ReaderPortalPage({
           </div>
         )}
       </ModalDialog>
-
-      <ChangePasswordModal
-        open={changePwOpen}
-        username={data.docGia.Email || data.docGia.MaDocGia}
-        onOpenChange={setChangePwOpen}
-      />
 
       <ModalDialog open={payOpen} onOpenChange={(open) => !paying && setPayOpen(open)} title="Thanh toán tiền phạt trực tuyến" description="Giao dịch mô phỏng cho bản demo. Hệ thống ghi nhận giảm nợ ngay trong thư viện và lưu biên lai đối soát.">
         <form

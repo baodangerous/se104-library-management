@@ -114,6 +114,15 @@ export default function App() {
     return () => window.removeEventListener("session-invalid", invalidate);
   }, []);
 
+  React.useEffect(() => {
+    const updateProfile = (event: Event) => {
+      const detail = (event as CustomEvent<{ HoTen?: string }>).detail;
+      if (detail?.HoTen) setUser(current => current ? { ...current, HoTen: detail.HoTen! } : current);
+    };
+    window.addEventListener('account-profile-updated', updateProfile);
+    return () => window.removeEventListener('account-profile-updated', updateProfile);
+  }, []);
+
   function confirmLogout() {
     setLogoutConfirmOpen(false);
     handleLogout();

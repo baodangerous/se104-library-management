@@ -1,11 +1,10 @@
-﻿import { BookOpen, Eye, MapPin, Network } from "lucide-react";
+﻿import { BookOpen, Eye, MapPin } from "lucide-react";
 import { cn } from "../../lib/utils";
 import type { Sach } from "../../types/library";
 
 interface ChatBookCardProps {
   book: Sach;
   onInspectBook: (book: Sach) => void;
-  onOpenKnowledgeMap: (book: Sach) => void;
 }
 
 const COVER_THEMES = [
@@ -23,7 +22,6 @@ function getCoverGradient(maSach: string): string {
 export function ChatBookCard({
   book,
   onInspectBook,
-  onOpenKnowledgeMap,
 }: ChatBookCardProps) {
   const isAvailable = book.TinhTrang === "Có sẵn";
 
@@ -79,14 +77,6 @@ export function ChatBookCard({
           >
             <Eye className="w-3 h-3" />
             Chi tiết
-          </button>
-          <button
-            type="button"
-            onClick={() => onOpenKnowledgeMap(book)}
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 text-slate-700 hover:border-[#0054A6]/50 hover:text-[#0054A6] text-[11px] font-medium transition-colors cursor-pointer"
-          >
-            <Network className="w-3 h-3" />
-            Bản đồ
           </button>
         </div>
       </div>

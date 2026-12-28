@@ -1,7 +1,7 @@
-﻿import * as React from 'react';
-import { BookOpen, GraduationCap, Search } from 'lucide-react';
-import { Button } from '../../components/ui/button';
-import type { TheLoai } from '../../types/library';
+﻿import * as React from "react";
+import { BookOpen, GraduationCap, Search } from "lucide-react";
+import { Button } from "../../components/ui/button";
+import type { TheLoai } from "../../types/library";
 
 export interface HeroSearchQuery {
   q: string;
@@ -17,13 +17,12 @@ interface HeroSearchSectionProps {
   totalBooks: number;
   availableBooks: number;
   onSearch: (query: HeroSearchQuery) => void;
-  onOpenKnowledgeMap?: () => void;
 }
 
 const QUICK_CHIPS: Array<{ label: string; patch: Partial<HeroSearchQuery> }> = [
-  { label: 'Giáo trình', patch: { nguon: 'Giáo trình UIT' } },
-  { label: 'Luận văn', patch: { nguon: 'Luận văn UIT' } },
-  { label: 'Sách ngoại văn', patch: { ngonNgu: 'Tiếng Anh' } },
+  { label: "Giáo trình", patch: { nguon: "Giáo trình" } },
+  { label: "Luận văn", patch: { nguon: "Luận văn" } },
+  { label: "Sách ngoại văn", patch: { ngonNgu: "Tiếng Anh" } },
 ];
 
 export function HeroSearchSection({
@@ -32,26 +31,26 @@ export function HeroSearchSection({
   onSearch,
 }: HeroSearchSectionProps) {
   const inputRef = React.useRef<HTMLInputElement>(null);
-  const [q, setQ] = React.useState('');
+  const [q, setQ] = React.useState("");
 
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         inputRef.current?.focus();
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
   const runSearch = (override?: Partial<HeroSearchQuery>) => {
     onSearch({
       q,
-      maTheLoai: 'ALL',
-      maNganh: 'ALL',
-      ngonNgu: 'ALL',
-      tinhTrang: 'ALL',
+      maTheLoai: "ALL",
+      maNganh: "ALL",
+      ngonNgu: "ALL",
+      tinhTrang: "ALL",
       ...override,
     });
   };
@@ -63,9 +62,10 @@ export function HeroSearchSection({
 
   return (
     <section
-      className="relative overflow-hidden rounded-2xl border border-[#1556d6]/30 shadow-lg"
+      className="relative overflow-hidden border-y border-[#1556d6]/30 shadow-lg"
       style={{
-        background: 'linear-gradient(135deg, #030a24 0%, #0a2b86 58%, #1556d6 100%)',
+        background:
+          "linear-gradient(135deg, #071b43 0%, #0a3975 58%, #1556d6 100%)",
       }}
     >
       {/* Tech grid & floating ambient orbs */}
@@ -74,8 +74,8 @@ export function HeroSearchSection({
         className="pointer-events-none absolute inset-0 opacity-[0.07]"
         style={{
           backgroundImage:
-            'linear-gradient(to right, #ffffff 1px, transparent 1px), linear-gradient(to bottom, #ffffff 1px, transparent 1px)',
-          backgroundSize: '32px 32px',
+            "linear-gradient(to right, #ffffff 1px, transparent 1px), linear-gradient(to bottom, #ffffff 1px, transparent 1px)",
+          backgroundSize: "32px 32px",
         }}
       />
       <div className="pointer-events-none absolute -top-24 -right-24 w-80 h-80 rounded-full bg-[#4de1ff]/15 blur-3xl animate-pulse" />
@@ -87,7 +87,8 @@ export function HeroSearchSection({
             Tìm học liệu <span className="text-[#4de1ff]">Thư viện UIT</span>
           </h1>
           <p className="text-sm sm:text-base font-normal text-[#c3d6fa]">
-            Tra cứu nhanh giáo trình, sách ngoại văn và luận văn theo 12 ngành đào tạo.
+            Tra cứu nhanh giáo trình, sách ngoại văn và luận văn theo 12 ngành
+            đào tạo.
           </p>
         </div>
 
@@ -103,11 +104,15 @@ export function HeroSearchSection({
               type="text"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Nhập tên sách, tác giả hoặc mã tài liệu (hỗ trợ không dấu)..."
+              placeholder="Nhập tên sách, tác giả..."
               className="w-full h-11 pl-10 pr-4 rounded-lg bg-slate-50 text-sm font-normal text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1556d6]/25"
             />
           </div>
-          <Button type="submit" variant="primary" className="h-11 px-6 shrink-0 gap-2 font-bold">
+          <Button
+            type="submit"
+            variant="primary"
+            className="h-11 px-6 shrink-0 gap-2 font-bold"
+          >
             <Search className="w-4 h-4" />
             Tra cứu ngay
           </Button>
@@ -129,7 +134,8 @@ export function HeroSearchSection({
           <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#030a24]/45 border border-white/15 text-xs font-normal text-[#c3d6fa]">
             <BookOpen className="w-3.5 h-3.5 text-[#4de1ff]" />
             <span>
-              <strong className="font-bold text-white">{availableBooks}</strong>/{totalBooks} sách sẵn sàng
+              <strong className="font-bold text-white">{availableBooks}</strong>
+              /{totalBooks} sách sẵn sàng
             </span>
           </span>
           <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#030a24]/45 border border-white/15 text-xs font-normal text-[#c3d6fa]">
@@ -141,4 +147,3 @@ export function HeroSearchSection({
     </section>
   );
 }
-

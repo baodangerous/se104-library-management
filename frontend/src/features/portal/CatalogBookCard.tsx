@@ -1,4 +1,4 @@
-﻿import * as React from "react";
+import * as React from "react";
 import { Building2, MapPin } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { BookCoverFrame } from "./BookCoverFrame";
@@ -97,8 +97,8 @@ export function CatalogBookCard({ book, onSelect }: CatalogBookCardProps) {
               {book.MaKeSach || "Kho mở"}
             </span>
             <span className="shrink-0 font-medium text-slate-500">
-              {book.TongSoBanSao != null
-                ? `${book.SoBanSaoSanSang ?? 0}/${book.TongSoBanSao} bản sẵn`
+              {book.SoLuong != null
+                ? `Còn ${book.SoLuong} quyển`
                 : book.TinhTrang}
             </span>
           </div>

@@ -128,7 +128,6 @@ const knownMessages = new Map<string, string>([
   ["Không tìm thấy bản sao.", "The book copy was not found."],
   ["Không tìm thấy kế hoạch mua sắm.", "The acquisition plan was not found."],
   ["Không tìm thấy đơn đặt mua.", "The purchase order was not found."],
-  ["Không tìm thấy phiếu điều chuyển.", "The transfer record was not found."],
   ["Không tìm thấy phiếu thanh lý.", "The disposal record was not found."],
   ["Không tìm thấy tài liệu.", "The resource was not found."],
   ["Không tìm thấy bài đăng.", "The post was not found."],
@@ -246,7 +245,7 @@ const fieldAliases: Record<string, string> = {
   overdueLoanCount: "SoSachQuaHan",
   categoryName: "TenTheLoai",
   bookCount: "SoLuongSach",
-  copyCount: "SoLuongBanSao",
+  quantity: "SoLuong",
   authorId: "MaTacGia",
   createdAt: "NgayTao",
   cardCreatedAt: "NgayLapThe",
@@ -361,7 +360,6 @@ const fieldAliases: Record<string, string> = {
   fileFormat: "DinhDangFile",
   concurrentLoanLimit: "SoLuotMuonDongThoi",
   drmDurationDays: "ThoiHanDRM_Ngay",
-  quantity: "SoLuong",
   enabled: "enabled",
   nextStatus: "nextStatus",
   requestId: "MaYeuCau",
@@ -487,8 +485,7 @@ const fieldAliases: Record<string, string> = {
   TacGia: "author",
   TrangThaiDon: "orderState",
   MoTaNgan: "shortDescription",
-  SoBanSaoSanSang: "availableCopyCount",
-  TongSoBanSao: "totalCopyCount",
+  SoLuong: "quantity",
 };
 
 const englishFieldAliases: Record<string, string> = Object.fromEntries(

@@ -1,4 +1,4 @@
-﻿import { ArrowRight, BookOpen, GraduationCap, Network } from 'lucide-react';
+﻿import { ArrowRight, BookOpen, GraduationCap } from 'lucide-react';
 import { portalService } from '../../services/portalService';
 import type { Sach, TheLoai } from '../../types/library';
 import type { PortalTabId } from '../../types/portal';
@@ -29,7 +29,8 @@ export function PortalHomePage({
   const carouselBooks = featuredBooks.length >= 4 ? featuredBooks : books.slice(0, 8);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-0">
+      <div className="space-y-4 bg-[#f4f7fc] pb-4">
       <HeroSearchSection
         categories={categories}
         totalBooks={books.length}
@@ -42,6 +43,7 @@ export function PortalHomePage({
         onSelect={onSelectBook}
         onViewAll={() => onNavigateTab('catalog')}
       />
+      </div>
 
       {/* Block 1: Sách mới */}
       <FeaturedBooksCarousel
@@ -51,7 +53,8 @@ export function PortalHomePage({
       />
 
       {/* Block 2: 12 Ngành học UIT (compact tiles) */}
-      <section className="bg-white border border-slate-200 rounded-2xl p-6 space-y-6">
+      <section className="bg-white border-y border-slate-200">
+      <div className="mx-auto w-full max-w-[1560px] px-4 py-6 sm:px-6 xl:px-9 2xl:px-12 space-y-6">
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-[#0a2b86] text-white flex items-center justify-center shrink-0">
@@ -116,74 +119,7 @@ export function PortalHomePage({
             );
           })}
         </div>
-      </section>
-
-      {/* Block 3: Bản đồ Tri thức */}
-      <section className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-        <div className="lg:col-span-7 space-y-4">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#dcebff] text-[#0a2b86] text-xs font-bold">
-            <Network className="w-3.5 h-3.5 text-[#1556d6]" />
-            Khám phá trực quan
-          </span>
-          <h2 className="text-xl sm:text-2xl font-bold text-[#0a1f4d]">
-            Bản đồ Tri thức Học liệu UIT
-          </h2>
-          <p className="text-sm font-normal text-slate-600 leading-relaxed">
-            Quan sát mạng lưới liên kết giữa 12 ngành đào tạo, thể loại tài liệu, giáo trình và tác giả
-            để tìm nhanh học liệu liên quan.
-          </p>
-          <button
-            type="button"
-            onClick={() => onNavigateTab('knowledge-map')}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0a2b86] hover:bg-[#1556d6] text-white text-sm font-bold transition-colors cursor-pointer"
-          >
-            Mở Bản đồ Tri thức
-            <ArrowRight className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Clean visual graph preview */}
-        <div className="lg:col-span-5 rounded-xl border border-slate-200 bg-gradient-to-br from-[#030a24] to-[#0a2b86] p-6 text-white space-y-4">
-          <div className="flex items-center justify-between text-xs text-[#c3d6fa]">
-            <span className="font-bold text-white">Xem trước mạng tri thức</span>
-            <button
-              type="button"
-              onClick={() => onNavigateTab('knowledge-map')}
-              className="px-2.5 py-0.5 rounded-full bg-[#4de1ff]/15 text-[#4de1ff] font-bold hover:bg-[#4de1ff]/25 transition-colors cursor-pointer"
-            >
-              Tương tác
-            </button>
-          </div>
-          <div className="grid grid-cols-3 gap-3 items-center text-center">
-            <button
-              type="button"
-              onClick={() => onNavigateTab('majors')}
-              className="p-3 rounded-xl bg-white/10 border border-white/15 space-y-1 hover:bg-white/20 hover:border-white/30 transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#4de1ff]/60"
-            >
-              <GraduationCap className="w-5 h-5 text-[#f2b84a] mx-auto" />
-              <p className="text-xs font-bold text-white">12 Ngành</p>
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigateTab('knowledge-map')}
-              className="p-3 rounded-xl bg-[#1556d6] border border-[#4de1ff]/40 space-y-1 hover:bg-[#1b63ee] hover:border-[#4de1ff]/70 transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#4de1ff]/60"
-            >
-              <Network className="w-5 h-5 text-[#4de1ff] mx-auto" />
-              <p className="text-xs font-bold text-white">Liên kết</p>
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigateTab('catalog')}
-              className="p-3 rounded-xl bg-white/10 border border-white/15 space-y-1 hover:bg-white/20 hover:border-white/30 transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#4de1ff]/60"
-            >
-              <BookOpen className="w-5 h-5 text-[#4de1ff] mx-auto" />
-              <p className="text-xs font-bold text-white">{books.length} Sách</p>
-            </button>
-          </div>
-          <p className="text-[11px] font-normal text-[#c3d6fa] text-center">
-            Nhấp vào từng mục để mở Ngành học, Bản đồ tri thức hoặc Kho sách.
-          </p>
-        </div>
+      </div>
       </section>
 
       <PortalFaqSection />

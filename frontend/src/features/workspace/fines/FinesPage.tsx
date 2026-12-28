@@ -31,7 +31,7 @@ export function FinesPage({ userRole }: { userRole?: UserRole }) {
     adjustments: PhieuDieuChinh[];
   } | null>(null);
   const [openAdj, setOpenAdj] = React.useState(false);
-  const [adjType, setAdjType] = React.useState<'PhieuPhat' | 'PhieuBoiThuong' | 'GiaoDichThanhToan'>('PhieuPhat');
+  const [adjType, setAdjType] = React.useState<'PhieuPhat' | 'GiaoDichThanhToan'>('PhieuPhat');
   const [adjRef, setAdjRef] = React.useState('');
   const [adjAmount, setAdjAmount] = React.useState('0');
   const [adjReason, setAdjReason] = React.useState('');
@@ -209,7 +209,6 @@ export function FinesPage({ userRole }: { userRole?: UserRole }) {
               <FieldLabel required>Loại chứng từ gốc</FieldLabel>
               <SelectInput value={adjType} onChange={(e) => setAdjType(e.target.value as typeof adjType)}>
                 <option value="PhieuPhat">Phiếu thu/phạt</option>
-                <option value="PhieuBoiThuong">Phiếu bồi thường</option>
                 <option value="GiaoDichThanhToan">Giao dịch online</option>
               </SelectInput>
             </div>

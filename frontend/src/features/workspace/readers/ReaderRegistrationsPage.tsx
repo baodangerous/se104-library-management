@@ -1,49 +1,55 @@
 import * as React from 'react';
-import { Check, RefreshCw, UserRoundCheck, UserRoundX } from 'lucide-react';
+import { Check, Plus, RefreshCw, UserRoundCheck, UserRoundX } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '../../../components/ui/button';
 import { Card, CardBody, CardHeader } from '../../../components/ui/card';
 import { ModalDialog } from '../../../components/ui/dialog';
 import { SelectInput, TextInput } from '../../../components/ui/input';
 import { WorkspacePageHeader } from '../../../components/ui/workspace-header';
-import { authService, type ReaderRegistrationRequest, type UnlinkedReaderAccount } from '../../../services/authService';
+import { authService, type PendingAccountApproval, type ReaderRegistrationRequest, type UnlinkedReaderAccount } from '../../../services/authService';
 import { operationalService, type CardQueueItem } from '../../../services/operationalService';
 import { readerService } from '../../../services/readerService';
 import { formatDateVn } from '../../../services/rules/dateUtils';
 import type { LoaiDocGia } from '../../../types/library';
 
-export function ReaderRegistrationsPage({ onCountChange }: { onCountChange: (count: number) => void }) {
+export function ReaderRegistrationsPage({ onCountChange, embedded = false }: { onCountChange: (count: number) => void; embedded?: boolean }) {
   const [unlinkedAccounts, setUnlinkedAccounts] = React.useState<UnlinkedReaderAccount[]>([]);
   const [accountDetails, setAccountDetails] = React.useState<Record<number, { readerTypeId: string; birthDate: string; address: string }>>({});
   const [queue, setQueue] = React.useState<CardQueueItem[]>([]);
   const [decision, setDecision] = React.useState<{ item: CardQueueItem; approve: boolean } | null>(null);
   const [note, setNote] = React.useState('');
   const [requests, setRequests] = React.useState<ReaderRegistrationRequest[]>([]);
+  const [pendingAccounts, setPendingAccounts] = React.useState<PendingAccountApproval[]>([]);
   const [readerTypes, setReaderTypes] = React.useState<LoaiDocGia[]>([]);
   const [selectedTypes, setSelectedTypes] = React.useState<Record<string, string>>({});
   const [loading, setLoading] = React.useState(true);
   const [busyEmail, setBusyEmail] = React.useState('');
   const [reason, setReason] = React.useState('');
   const [rejecting, setRejecting] = React.useState<ReaderRegistrationRequest | null>(null);
+  const [createAccountOpen, setCreateAccountOpen] = React.useState(false);
+  const [newAccount, setNewAccount] = React.useState({ HoTen: '', Email: '' });
 
   const load = React.useCallback(async () => {
     setLoading(true);
     try {
-      const [pending, types, items, accounts] = await Promise.all([
+      const [pending, pendingAccountRows, types, items, accounts] = await Promise.all([
         authService.listReaderRegistrations(),
+        authService.listPendingAccountApprovals(),
         readerService.listTypes(),
         operationalService.cardQueue(),
         authService.listUnlinkedReaderAccounts(),
       ]);
       setRequests(pending);
+      setPendingAccounts(pendingAccountRows);
       setUnlinkedAccounts(accounts);
       setAccountDetails((current) => Object.fromEntries(accounts.map((account) => [
         account.MaTaiKhoan,
         current[account.MaTaiKhoan] || { readerTypeId: types[0]?.MaLoaiDocGia || '', birthDate: '', address: '' },
       ])));
 
-      setQueue(items);
-      onCountChange(pending.length + items.length);
+      const cardReissues = items.filter(item => item.cardAction === 'LOST');
+      setQueue(cardReissues);
+      onCountChange(pending.length + pendingAccountRows.length + cardReissues.length);
       setReaderTypes(types);
       setSelectedTypes((current) => Object.fromEntries(
         pending.map((request) => [request.Email, current[request.Email] || types[0]?.MaLoaiDocGia || '']),
@@ -55,7 +61,6 @@ export function ReaderRegistrationsPage({ onCountChange }: { onCountChange: (cou
     }
   }, [onCountChange]);
 
-  React.useEffect(() => { void load(); }, [load]);
   React.useEffect(() => {
     if (busyEmail || loading || rejecting || decision) return;
     let active = true;
@@ -64,10 +69,10 @@ export function ReaderRegistrationsPage({ onCountChange }: { onCountChange: (cou
       try {
         const count = await authService.pendingCardCount();
         if (!active) return;
-        if (count !== requests.length + queue.length) return void await load();
+        if (count !== requests.length + pendingAccounts.length + queue.length) return void await load();
         // A loss report can replace a renewal without changing the total.
         if (queue.length) {
-          const items = await operationalService.cardQueue();
+          const items = (await operationalService.cardQueue()).filter(item => item.cardAction === 'LOST');
           if (active && items.some((item, i) => item.queueId !== queue[i]?.queueId)) await load();
         }
       } catch {
@@ -83,7 +88,7 @@ export function ReaderRegistrationsPage({ onCountChange }: { onCountChange: (cou
       document.removeEventListener('visibilitychange', checkQueue);
       window.removeEventListener('focus', checkQueue);
     };
-  }, [busyEmail, loading, rejecting, decision, requests.length, queue, load]);
+  }, [busyEmail, loading, rejecting, decision, requests.length, pendingAccounts.length, queue, load]);
 
   async function decide() {
     if (!decision) return;
@@ -115,6 +120,51 @@ export function ReaderRegistrationsPage({ onCountChange }: { onCountChange: (cou
       await load();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Không thể duyệt liên kết thẻ.');
+    } finally {
+      setBusyEmail('');
+    }
+  }
+
+  async function approvePendingAccount(account: PendingAccountApproval) {
+    setBusyEmail(account.Email);
+    try {
+      const result = await authService.approvePendingAccount(account.MaTaiKhoan);
+      toast.success(result.emailSent
+        ? `Đã duyệt tài khoản ${account.Email} và gửi email thông báo.`
+        : `Đã duyệt tài khoản ${account.Email}; email thông báo chưa gửi được.`);
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Không thể duyệt tài khoản.');
+    } finally {
+      setBusyEmail('');
+    }
+  }
+
+  async function createReaderAccount(event: React.FormEvent) {
+    event.preventDefault();
+    setBusyEmail('new-reader-account');
+    try {
+      const result = await authService.createReaderAccount({ HoTen: newAccount.HoTen.trim(), Email: newAccount.Email.trim() });
+      toast.success(result.emailSent
+        ? 'Đã tạo tài khoản chờ xác nhận và gửi email. Mật khẩu ban đầu: 123456789.'
+        : 'Đã tạo tài khoản chờ xác nhận, nhưng email chưa gửi được. Hãy thử gửi lại sau.');
+      setNewAccount({ HoTen: '', Email: '' });
+      setCreateAccountOpen(false);
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Không thể tạo tài khoản độc giả.');
+    } finally {
+      setBusyEmail('');
+    }
+  }
+
+  async function resendReaderInvite(account: PendingAccountApproval) {
+    setBusyEmail(account.Email);
+    try {
+      const result = await authService.resendReaderAccountActivation(account.MaTaiKhoan);
+      toast.success(result.emailSent ? `Đã gửi lại email xác nhận đến ${account.Email}.` : 'Gửi email chưa thành công.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Không thể gửi lại email.');
     } finally {
       setBusyEmail('');
     }
@@ -160,15 +210,51 @@ export function ReaderRegistrationsPage({ onCountChange }: { onCountChange: (cou
 
   return (
     <div className="space-y-6">
-      <WorkspacePageHeader
+      {!embedded && <WorkspacePageHeader
         eyebrow="Hồ sơ độc giả"
         title="Duyệt thẻ độc giả"
         description="Duyệt để cấp thẻ cho tài khoản hiện có. Nếu từ chối, hãy nêu rõ lý do để độc giả sửa và gửi lại."
-        actions={<Button variant="outline" size="sm" onClick={() => void load()} disabled={loading} className="gap-1.5"><RefreshCw className="h-4 w-4" /> Làm mới</Button>}
-      />
+        actions={<div className="flex gap-2"><Button size="sm" onClick={() => setCreateAccountOpen(true)} className="gap-1.5"><Plus className="h-4 w-4" /> Tạo tài khoản độc giả</Button><Button variant="outline" size="sm" onClick={() => void load()} disabled={loading} className="gap-1.5"><RefreshCw className="h-4 w-4" /> Làm mới</Button></div>}
+      />}
+      {embedded && <div className="flex justify-end">
+        <div className="flex gap-2"><Button size="sm" onClick={() => setCreateAccountOpen(true)} className="gap-1.5"><Plus className="h-4 w-4" /> Tạo tài khoản độc giả</Button><Button variant="outline" size="sm" onClick={() => void load()} disabled={loading} className="gap-1.5"><RefreshCw className="h-4 w-4" /> Làm mới danh sách chờ</Button></div>
+      </div>}
+      <Card>
+        <CardHeader title={`Tài khoản chờ xác nhận hoặc duyệt (${pendingAccounts.length})`} description="Tài khoản tự đăng ký cần thủ thư/admin duyệt; tài khoản do nhân viên tạo cần người dùng xác nhận email trước khi đăng nhập." />
+        <CardBody className="p-0">
+          {loading ? <div className="p-8 text-center text-sm text-slate-500">Đang tải tài khoản...</div> : pendingAccounts.length === 0 ? (
+              <div className="p-8 text-center text-sm text-slate-500">Không có tài khoản nào đang chờ xác nhận hoặc duyệt.</div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[620px] text-left text-sm">
+                <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-500">
+                  <tr><th className="px-4 py-3">Người dùng</th><th className="px-4 py-3">Trạng thái</th><th className="px-4 py-3">Ngày tạo</th><th className="px-4 py-3 text-right">Thao tác</th></tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {pendingAccounts.map((account) => <tr key={account.MaTaiKhoan}>
+                    <td className="px-4 py-3"><div className="font-medium text-slate-900">{account.HoTen}</div><div className="text-xs text-slate-500">{account.Email}</div></td>
+                    <td className="px-4 py-3"><span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700">{account.TrangThai === 'PENDING' ? 'Chờ xác nhận email' : 'Chờ duyệt'}</span></td>
+                    <td className="px-4 py-3 text-slate-600">{formatDateVn(account.NgayTao)}</td>
+                    <td className="px-4 py-3 text-right">{account.TrangThai === 'PENDING'
+                      ? <Button size="sm" variant="outline" onClick={() => void resendReaderInvite(account)} disabled={Boolean(busyEmail)} className="gap-1"><RefreshCw className="h-4 w-4" /> Gửi lại email</Button>
+                      : <Button size="sm" onClick={() => void approvePendingAccount(account)} disabled={Boolean(busyEmail)} className="gap-1"><Check className="h-4 w-4" /> Duyệt tài khoản</Button>}</td>
+                  </tr>)}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardBody>
+      </Card>
+      <ModalDialog open={createAccountOpen} onOpenChange={(open) => { if (!busyEmail) setCreateAccountOpen(open); }} title="Tạo tài khoản độc giả" description="Hệ thống gửi email xác nhận đến độc giả. Mật khẩu ban đầu là 123456789; sau khi xác nhận, độc giả có thể đăng nhập và được đưa vào danh sách lập thẻ.">
+        <form className="space-y-4" onSubmit={createReaderAccount}>
+          <label className="block text-sm font-medium">Họ và tên<TextInput className="mt-1" required minLength={2} value={newAccount.HoTen} onChange={(event) => setNewAccount((current) => ({ ...current, HoTen: event.target.value }))} /></label>
+          <label className="block text-sm font-medium">Email<TextInput className="mt-1" type="email" required value={newAccount.Email} onChange={(event) => setNewAccount((current) => ({ ...current, Email: event.target.value }))} /></label>
+          <div className="flex justify-end"><Button type="submit" disabled={Boolean(busyEmail)}>{busyEmail === 'new-reader-account' ? 'Đang tạo...' : 'Tạo và gửi email'}</Button></div>
+        </form>
+      </ModalDialog>
       {queue.length > 0 && (
         <Card>
-          <CardHeader title={`Gia hạn và cấp lại (${queue.length})`} description="Xác minh giấy tờ tại quầy trước khi cấp lại thẻ bị mất." />
+          <CardHeader title={`Cấp lại thẻ báo mất (${queue.length})`} description="Xác minh giấy tờ tại quầy trước khi cấp lại thẻ bị mất. Yêu cầu gia hạn nằm ở mục riêng trên navigation." />
           <CardBody className="divide-y divide-slate-100">
             {queue.map(item => (
               <div key={item.queueId} className="flex flex-wrap items-center justify-between gap-3 py-4 text-sm">
@@ -177,10 +263,8 @@ export function ReaderRegistrationsPage({ onCountChange }: { onCountChange: (cou
                   <p className="text-slate-600">{item.physicalCard} · Hạn {formatDateVn(item.currentExpiry)} · Gửi lúc {item.sentTime}</p>
                 </div>
                 <div className="flex gap-2">
-                  {item.cardAction === 'RENEW' && <Button variant="outline" size="sm" disabled={!!busyEmail}
-                    onClick={() => { setNote(''); setDecision({ item, approve: false }); }}>Từ chối gia hạn</Button>}
                   <Button size="sm" disabled={!!busyEmail} onClick={() => { setNote(''); setDecision({ item, approve: true }); }}>
-                    {item.cardAction === 'LOST' ? 'Cấp lại thẻ bị mất' : 'Duyệt gia hạn'}
+                    Cấp lại thẻ bị mất
                   </Button>
                 </div>
               </div>

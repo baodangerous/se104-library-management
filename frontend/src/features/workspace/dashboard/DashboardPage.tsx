@@ -2,15 +2,12 @@ import { usePermissions, canOpen } from '../permissions';
 ﻿import * as React from 'react';
 import {
   BookCopy,
-  BookDown,
-  BookUp,
   DatabaseBackup,
   DoorOpen,
   History,
   Newspaper,
   RefreshCw,
   ShieldCheck,
-  SlidersHorizontal,
   UserCog,
   Users,
 } from 'lucide-react';
@@ -53,14 +50,11 @@ const ROLE_BANNERS: Record<Exclude<UserRole, 'READER'>, RoleBannerConfig> = {
       'Phục vụ mượn trả nhanh chóng, cấp/gia hạn thẻ độc giả, tiếp nhận sách mới và xử lý đặt phòng họp A2.01 / A2.02.',
     gradient: 'linear-gradient(135deg, #030a24 0%, #0a2b86 58%, #1556d6 100%)',
     actions: [
-      { target: 'loans', label: 'Cho mượn sách', primary: true, Icon: BookUp },
-      { target: 'returns', label: 'Nhận trả sách', Icon: BookDown },
+      { target: 'circulation', label: 'Mượn / Trả sách', primary: true, Icon: BookCopy },
       { target: 'service-requests', label: 'Yêu cầu & Đặt phòng', Icon: DoorOpen },
       { target: 'readers', label: 'Lập thẻ độc giả', Icon: Users },
       { target: 'books', label: 'Tiếp nhận sách mới / Tra cứu sách', primary: true, Icon: BookCopy },
       { target: 'acquisitions', label: 'Tiếp nhận đặt mua', Icon: Newspaper },
-      { target: 'transfers', label: 'Điều chuyển chi nhánh', Icon: SlidersHorizontal },
-      { target: 'inventory', label: 'Kiểm kê & Thanh lý', Icon: History },
     ],
   },
 };

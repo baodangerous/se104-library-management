@@ -147,14 +147,9 @@ router.post(
           const bookMap = new Map(allBooks.map((b) => [b.MaSach, b]));
           const requestedBooks: {
             MaSach: string;
-            MaBanSao: string;
-            MaCN: string;
             TenSach: string;
             TinhTrang: "Có sẵn";
           }[] = [];
-          const findReadyCopy = db.prepare(
-            "SELECT MaBanSao, MaCN FROM BANSAO WHERE MaSach = ? AND TinhTrang = 'Sẵn sàng' ORDER BY MaBanSao LIMIT ? FOR UPDATE SKIP LOCKED",
-          );
 
           const quantities = new Map<string, number>();
           for (const id of MaSachList) quantities.set(id, (quantities.get(id) ?? 0) + 1);
@@ -171,18 +166,18 @@ router.post(
             if (ownHold) {
               await db.prepare("UPDATE DATTRUOC SET TrangThai = 'Hoàn tất' WHERE MaDatTruoc = ?").run(ownHold.MaDatTruoc);
             }
-            const copies = await findReadyCopy.all<{ MaBanSao: string; MaCN: string }>(maSach, quantity);
-            if (copies.length < quantity) {
-              throw new Error(`Sách "${found.TenSach}" chỉ còn ${copies.length} bản sao sẵn sàng.`);
-            }
-            for (const copy of copies) {
+            for (let index = 0; index < quantity; index += 1) {
               requestedBooks.push({
                 MaSach: found.MaSach,
-                MaBanSao: copy.MaBanSao,
-                MaCN: copy.MaCN,
                 TenSach: found.TenSach,
                 TinhTrang: "Có sẵn",
               });
+            }
+            const stockUpdate = await db.prepare(
+              "UPDATE SOLUONGSACH SET SoLuong = SoLuong - ? WHERE MaSach = ? AND SoLuong >= ?",
+            ).run(quantity, maSach, quantity);
+            if (stockUpdate.changes === 0) {
+              throw Object.assign(new Error(`Sách "${found.TenSach}" không còn đủ số lượng.`), { code: "NOT_AVAILABLE" });
             }
           }
 
@@ -220,24 +215,8 @@ router.post(
           const insertDetail = db.prepare(
             "INSERT INTO CHITIETPHIEUMUON (MaPhieuMuon, MaSach, MaBanSao, HanTra) VALUES (?, ?, ?, ?)",
           );
-          const markCopyBorrowed = db.prepare(
-            "UPDATE BANSAO SET TinhTrang = 'Đang mượn' WHERE MaBanSao = ?",
-          );
-          const logCopyHist = db.prepare(
-            `INSERT INTO LICHSUTRANGTHAIBANSAO (MaBanSao, TrangThaiCu, TrangThaiMoi, ChiNhanhCu, ChiNhanhMoi, ThoiGian, NguoiThucHien, LyDo)
-           VALUES (?, 'Sẵn sàng', 'Đang mượn', ?, ?, ?, ?, ?)`,
-          );
           for (const book of requestedBooks) {
-            await insertDetail.run(maPhieuMuon, book.MaSach, book.MaBanSao, check.hanTra);
-            await markCopyBorrowed.run(book.MaBanSao);
-            await logCopyHist.run(
-              book.MaBanSao,
-              book.MaCN,
-              book.MaCN,
-              new Date().toISOString(),
-              req.user!.TenDangNhap,
-              `Cho mượn theo phiếu ${maPhieuMuon}`,
-            );
+            await insertDetail.run(maPhieuMuon, book.MaSach, null, check.hanTra);
           }
 
           await writeAuditLog({
@@ -285,7 +264,6 @@ router.get(
           ct.MaChiTietMuon,
           ct.MaPhieuMuon,
           ct.MaSach,
-          ct.MaBanSao,
           s.TenSach,
           tl.TenTheLoai,
           pm.NgayMuon,
@@ -385,7 +363,6 @@ router.post(
           const itemsToReturn: {
             MaChiTietMuon: number;
             MaSach: string;
-            MaBanSao: string | null;
             TenSach: string;
             NgayMuon: string;
             HanTra: string;
@@ -398,7 +375,7 @@ router.post(
           for (const maCTM of uniqueIds) {
             const row = await db
               .prepare(
-                `SELECT ct.MaChiTietMuon, ct.MaSach, ct.MaBanSao, s.TenSach, pm.MaDocGia, pm.NgayMuon, ct.HanTra,
+                `SELECT ct.MaChiTietMuon, ct.MaSach, s.TenSach, pm.MaDocGia, pm.NgayMuon, ct.HanTra,
                       tr.MaChiTietTra
                FROM CHITIETPHIEUMUON ct
                JOIN PHIEUMUON pm ON pm.MaPhieuMuon = ct.MaPhieuMuon
@@ -433,7 +410,6 @@ router.post(
             itemsToReturn.push({
               MaChiTietMuon: row.MaChiTietMuon,
               MaSach: row.MaSach,
-              MaBanSao: row.MaBanSao ?? null,
               TenSach: row.TenSach,
               NgayMuon: row.NgayMuon,
               HanTra: row.HanTra,
@@ -450,38 +426,12 @@ router.post(
           const insertCTPT = db.prepare(
             "INSERT INTO CHITIETPHIEUTRA (MaPhieuTra, MaChiTietMuon, TienPhat) VALUES (?, ?, ?)",
           );
-          const findBorrowedCopy = db.prepare(
-            "SELECT MaBanSao, MaCN FROM BANSAO WHERE MaSach = ? AND TinhTrang = 'Đang mượn' LIMIT 1",
-          );
-          const findBorrowedCopyById = db.prepare(
-            "SELECT MaBanSao, MaCN FROM BANSAO WHERE MaBanSao = ? AND TinhTrang = 'Đang mượn'",
-          );
-          const markCopyReady = db.prepare(
-            "UPDATE BANSAO SET TinhTrang = 'Sẵn sàng' WHERE MaBanSao = ?",
-          );
-          const logReturnCopyHist = db.prepare(
-            `INSERT INTO LICHSUTRANGTHAIBANSAO (MaBanSao, TrangThaiCu, TrangThaiMoi, ChiNhanhCu, ChiNhanhMoi, ThoiGian, NguoiThucHien, LyDo)
-           VALUES (?, 'Đang mượn', 'Sẵn sàng', ?, ?, ?, ?, ?)`,
-          );
           await lockTitles(itemsToReturn.map(item => item.MaSach));
           for (const item of itemsToReturn) {
             await insertCTPT.run(maPhieuTra, item.MaChiTietMuon, item.TienPhat);
-            const borrowedCopy = (item.MaBanSao
-              ? await findBorrowedCopyById.get(item.MaBanSao)
-              : await findBorrowedCopy.get(item.MaSach)) as
-              | { MaBanSao: string; MaCN: string }
-              | undefined;
-            if (borrowedCopy) {
-              await markCopyReady.run(borrowedCopy.MaBanSao);
-              await logReturnCopyHist.run(
-                borrowedCopy.MaBanSao,
-                borrowedCopy.MaCN,
-                borrowedCopy.MaCN,
-                new Date().toISOString(),
-                req.user!.TenDangNhap,
-                `Nhận trả theo phiếu ${maPhieuTra}`,
-              );
-            }
+            await db.prepare(
+              "UPDATE SOLUONGSACH SET SoLuong = SoLuong + 1 WHERE MaSach = ?",
+            ).run(item.MaSach);
           }
 
           const heldReservations: Array<{ MaSach: string; HoTenDocGia: string }> = [];

@@ -32,6 +32,21 @@ export interface UnlinkedReaderAccount {
   NgayTao: string;
 }
 
+export interface PendingAccountApproval {
+  MaTaiKhoan: number;
+  Email: string;
+  HoTen: string;
+  NgayTao: string;
+  TrangThai: 'PENDING' | 'PENDING_APPROVAL';
+}
+
+export interface PersonalProfile {
+  HoTen: string;
+  Email: string;
+  DiaChi: string | null;
+  MaDocGia: string | null;
+}
+
 function saveStoredSession(session: StoredSession | null, remember = false): void {
   try {
     if (typeof window === 'undefined') return;
@@ -109,6 +124,23 @@ export const authService = {
     return res.user;
   },
 
+  async getPersonalProfile(): Promise<PersonalProfile> {
+    return apiRequest('/auth/profile', { cache: 'no-store' });
+  },
+
+  async updatePersonalProfile(payload: { HoTen: string; DiaChi?: string }): Promise<{ success: boolean; HoTen: string }> {
+    const result = await apiRequest<{ success: boolean; HoTen: string }>('/auth/profile', {
+      method: 'PUT', body: JSON.stringify(payload),
+    });
+    const saved = readStoredSession();
+    if (saved) {
+      const remember = typeof window !== 'undefined' && window.localStorage.getItem(SESSION_KEY) !== null;
+      saveStoredSession({ ...saved, user: { ...saved.user, HoTen: result.HoTen } }, remember);
+    }
+    window.dispatchEvent(new CustomEvent('account-profile-updated', { detail: { HoTen: result.HoTen } }));
+    return result;
+  },
+
   async loginWithGoogle(credential: string, remember = false): Promise<AuthUser> {
     const res = await apiRequest<{ token: string; user: AuthUser }>('/auth/google', {
       method: 'POST',
@@ -147,6 +179,22 @@ export const authService = {
     return apiRequest<ReaderRegistrationRequest[]>('/auth/reader-registrations');
   },
 
+  async listPendingAccountApprovals(): Promise<PendingAccountApproval[]> {
+    return apiRequest<PendingAccountApproval[]>('/auth/account-approvals');
+  },
+
+  async createReaderAccount(payload: { HoTen: string; Email: string }): Promise<{ emailSent: boolean }> {
+    return apiRequest('/auth/reader-accounts', { method: 'POST', body: JSON.stringify(payload) });
+  },
+
+  async resendReaderAccountActivation(accountId: number): Promise<{ emailSent: boolean }> {
+    return apiRequest(`/auth/reader-accounts/${accountId}/resend-activation`, { method: 'POST' });
+  },
+
+  async approvePendingAccount(accountId: number): Promise<{ success: boolean; emailSent: boolean; message: string }> {
+    return apiRequest(`/auth/account-approvals/${accountId}/approve`, { method: 'POST' });
+  },
+
   async approveReaderRegistration(email: string, readerTypeId: string): Promise<{ success: boolean; MaDocGia: string; emailSent: boolean; message: string }> {
     return apiRequest(`/auth/reader-registrations/${encodeURIComponent(email)}/approve`, {
       method: 'POST',
@@ -176,9 +224,9 @@ export const authService = {
     return apiRequest('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) });
   },
 
-  async activate(token: string, newPassword: string, confirmPassword: string) {
+  async activate(token: string) {
     return apiRequest('/auth/activate', {
-      method: 'POST', body: JSON.stringify({ token, newPassword, confirmPassword }),
+      method: 'POST', body: JSON.stringify({ token }),
     });
   },
 

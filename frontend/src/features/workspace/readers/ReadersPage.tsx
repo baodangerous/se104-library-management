@@ -1,5 +1,5 @@
 ﻿import * as React from 'react';
-import { Plus, Search } from 'lucide-react';
+import { ClipboardCheck, Plus, Search, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '../../../components/ui/button';
 import { SurfaceCard, SurfaceCardHeader } from '../../../components/ui/card';
@@ -8,12 +8,12 @@ import { ConfirmDialog } from '../../../components/ui/dialog';
 import type { DocGia } from '../../../types/library';
 import { buildReaderColumns } from './readerColumns';
 import { ReaderFormModal } from './ReaderFormModal';
+import { ReaderRegistrationsPage } from './ReaderRegistrationsPage';
 import { useReaders } from './useReaders';
 
-export function ReadersPage() {
+export function ReadersPage({ onPendingCountChange }: { onPendingCountChange: (count: number) => void }) {
   const {
     readers,
-    unlinkedAccounts,
     loaiList,
     thamSo,
     loading,
@@ -30,6 +30,12 @@ export function ReadersPage() {
   const [editing, setEditing] = React.useState<DocGia | null>(null);
   const [deleteTarget, setDeleteTarget] = React.useState<DocGia | null>(null);
   const [deleting, setDeleting] = React.useState(false);
+  const [activeSection, setActiveSection] = React.useState<'directory' | 'pending'>('directory');
+  const [pendingCount, setPendingCount] = React.useState(0);
+  const handlePendingCountChange = React.useCallback((count: number) => {
+    setPendingCount(count);
+    onPendingCountChange(count);
+  }, [onPendingCountChange]);
 
   const columns = React.useMemo(
     () =>
@@ -66,15 +72,15 @@ export function ReadersPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-xl font-bold text-slate-900 tracking-tight">
-            Lập thẻ độc giả
+            Quản lý độc giả
           </h2>
           <p className="text-sm text-slate-500 mt-0.5">
             {thamSo
-              ? `Chọn tài khoản đã đăng ký để cấp thẻ · Độ tuổi ${thamSo.TuoiToiThieu}–${thamSo.TuoiToiDa} · Thời hạn ${thamSo.ThoiHanThe} tháng.`
-              : 'Chọn tài khoản đã đăng ký để lập và liên kết thẻ độc giả UIT.'}
+              ? `Quản lý hồ sơ và lập thẻ độc giả · Độ tuổi ${thamSo.TuoiToiThieu}–${thamSo.TuoiToiDa} · Thời hạn ${thamSo.ThoiHanThe} tháng.`
+              : 'Quản lý hồ sơ và lập thẻ độc giả.'}
           </p>
         </div>
-        <Button
+        {activeSection === 'directory' && <Button
           onClick={() => {
             setEditing(null);
             setModalOpen(true);
@@ -82,9 +88,38 @@ export function ReadersPage() {
         >
           <Plus className="w-4 h-4" />
           Lập thẻ độc giả
-        </Button>
+        </Button>}
       </div>
 
+      <div className="border-b border-slate-200">
+        <div role="tablist" aria-label="Khu vực quản lý độc giả" className="flex gap-2 overflow-x-auto">
+          <button
+            type="button"
+            role="tab"
+            id="readers-tab-directory"
+            aria-selected={activeSection === 'directory'}
+            aria-controls="readers-panel-directory"
+            onClick={() => setActiveSection('directory')}
+            className={`inline-flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-4 text-sm font-semibold transition-colors ${activeSection === 'directory' ? 'border-[#0054A6] text-[#0054A6]' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
+          >
+            <Users className="h-4 w-4" /> Danh sách độc giả
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="readers-tab-pending"
+            aria-selected={activeSection === 'pending'}
+            aria-controls="readers-panel-pending"
+            onClick={() => setActiveSection('pending')}
+            className={`inline-flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-4 text-sm font-semibold transition-colors ${activeSection === 'pending' ? 'border-[#0054A6] text-[#0054A6]' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
+          >
+            <ClipboardCheck className="h-4 w-4" /> Chờ duyệt
+            {pendingCount > 0 && <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">{pendingCount}</span>}
+          </button>
+        </div>
+      </div>
+
+      <section role="tabpanel" id="readers-panel-directory" aria-labelledby="readers-tab-directory" hidden={activeSection !== 'directory'} className="space-y-6">
       <SurfaceCard>
         <SurfaceCardHeader
           title={`Danh sách độc giả (${readers.length})`}
@@ -127,12 +162,16 @@ export function ReadersPage() {
           emptyDescription="Thử thay đổi từ khóa tìm kiếm hoặc nhấn Lập thẻ độc giả để thêm mới."
         />
       </SurfaceCard>
+      </section>
+
+      <section role="tabpanel" id="readers-panel-pending" aria-labelledby="readers-tab-pending" hidden={activeSection !== 'pending'}>
+        <ReaderRegistrationsPage onCountChange={handlePendingCountChange} embedded />
+      </section>
 
       <ReaderFormModal
         open={modalOpen}
         onOpenChange={setModalOpen}
         editing={editing}
-        unlinkedAccounts={unlinkedAccounts}
         loaiList={loaiList}
         thamSo={thamSo}
         onSave={saveReader}

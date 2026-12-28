@@ -64,8 +64,7 @@ export interface Sach {
   TacGiaList: string[];
   TacGiaIds?: number[];
   TinhTrang: 'Có sẵn' | 'Đang mượn';
-  SoBanSaoSanSang?: number;
-  TongSoBanSao?: number;
+  SoLuong?: number;
   NguoiDangMuon?: string | null;
   HanTraHienTai?: string | null;
   MaNganh?: string;
@@ -163,7 +162,7 @@ export interface TaiKhoan {
   Email?: string | null;
   VaiTro: UserRole;
   MaDocGia: string | null;
-  TrangThai: 'ACTIVE' | 'LOCKED' | 'PENDING';
+  TrangThai: 'ACTIVE' | 'LOCKED' | 'PENDING' | 'PENDING_APPROVAL';
   NgayTao: string;
 }
 
@@ -190,38 +189,6 @@ export interface KeSach {
   MaCN: string;
   TenCN?: string;
   ViTri: string;
-}
-
-export type BanSaoStatus =
-  | 'Sẵn sàng'
-  | 'Đang mượn'
-  | 'Đang sửa'
-  | 'Chờ thanh lý'
-  | 'Đã thanh lý'
-  | 'Thất lạc';
-
-export interface BanSao {
-  MaBanSao: string;
-  MaSach: string;
-  TenSach?: string;
-  MaCN: string;
-  TenCN?: string;
-  MaKe: string | null;
-  ViTriKe?: string;
-  TinhTrang: BanSaoStatus;
-  NgayNhap: string;
-}
-
-export interface LichSuTrangThaiBanSao {
-  MaLichSu: number;
-  MaBanSao: string;
-  TrangThaiCu: string | null;
-  TrangThaiMoi: string;
-  ChiNhanhCu: string | null;
-  ChiNhanhMoi: string | null;
-  ThoiGian: string;
-  NguoiThucHien: string | null;
-  LyDo: string | null;
 }
 
 export interface TheThuVien {
@@ -309,83 +276,6 @@ export interface PhieuTiepNhan {
   NguoiTiepNhan: string | null;
 }
 
-export type TransferStatus =
-  | 'Nháp'
-  | 'Chờ duyệt'
-  | 'Đã duyệt'
-  | 'Đang vận chuyển'
-  | 'Đã xuất kho'
-  | 'Đã nhập kho'
-  | 'Hoàn tất'
-  | 'Thất lạc'
-  | 'Từ chối';
-
-export interface PhieuDieuChuyen {
-  SoPhieuDC: string;
-  MaBanSao: string;
-  TenSach?: string;
-  ChiNhanhGui: string;
-  TenChiNhanhGui?: string;
-  ChiNhanhNhan: string;
-  TenChiNhanhNhan?: string;
-  TrangThai: TransferStatus;
-  NgayLap: string;
-  NgayDuyet: string | null;
-  NgayXuatKho: string | null;
-  NgayNhapKho: string | null;
-  NguoiLap: string | null;
-  NguoiDuyet: string | null;
-  LichSu?: Array<{
-    MaLichSu: number;
-    TrangThaiCu: string | null;
-    TrangThaiMoi: string;
-    ThoiGian: string;
-    NguoiThucHien: string | null;
-  }>;
-}
-
-export interface BienBanKiemKe {
-  MaBBKK: string;
-  MaCN: string;
-  TenCN?: string;
-  NgayKiemKe: string;
-  NguoiThucHien: string | null;
-  TrangThai: 'Chờ duyệt' | 'Đã duyệt điều chỉnh';
-  ChiTiet: Array<{
-    MaSach: string;
-    TenSach?: string;
-    SoLuongHeThong: number;
-    SoLuongThucTe: number;
-    ChenhLech: number;
-  }>;
-}
-
-export interface PhieuThanhLy {
-  SoPhieuTL: string;
-  MaBanSao: string;
-  TenSach?: string;
-  LyDo: string;
-  NgayLap: string;
-  NgayThanhLy: string | null;
-  TrangThai: 'Chờ duyệt' | 'Đã duyệt' | 'Từ chối';
-  NguoiDeXuat: string | null;
-  NguoiDuyet: string | null;
-}
-
-export interface PhieuBoiThuong {
-  SoPhieuBT: string;
-  MaDocGia: string;
-  HoTenDocGia?: string;
-  MaBanSao: string;
-  TenSach?: string;
-  LoaiSuCo: 'Mất' | 'Hư hỏng';
-  TriGiaTaiLieu: number;
-  PhiXuLy: number;
-  TongBoiThuong: number;
-  NgayLap: string;
-  TrangThai: 'Chưa thu' | 'Đã thu';
-}
-
 export interface GiaoDichThanhToan {
   MaGD: string;
   MaDocGia: string;
@@ -398,7 +288,7 @@ export interface GiaoDichThanhToan {
 
 export interface PhieuDieuChinh {
   MaPhieuDieuChinh: string;
-  LoaiChungTu: 'PhieuPhat' | 'PhieuBoiThuong' | 'GiaoDichThanhToan';
+  LoaiChungTu: 'PhieuPhat' | 'GiaoDichThanhToan';
   MaChungTuGoc: string;
   SoTienDieuChinh: number;
   LyDo: string;

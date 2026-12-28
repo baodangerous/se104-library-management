@@ -57,9 +57,10 @@ export const adminService = {
     });
   },
 
-  async deleteCategory(maTheLoai: string): Promise<{ success: boolean }> {
+  async deleteCategory(maTheLoai: string, maTheLoaiThayThe?: string): Promise<{ success: boolean; booksMoved?: number }> {
     return apiRequest<{ success: boolean }>(`/theloai/${encodeURIComponent(maTheLoai)}`, {
       method: 'DELETE',
+      body: JSON.stringify(maTheLoaiThayThe ? { MaTheLoaiThayThe: maTheLoaiThayThe } : {}),
     });
   },
 

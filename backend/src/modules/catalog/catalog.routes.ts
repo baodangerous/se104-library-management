@@ -515,7 +515,7 @@ const bookBodySchema = z.object({
     .array(z.string().trim().min(1))
     .min(1, "Vui lòng nhập ít nhất 1 tác giả."),
   AnhBia: z.string().url().nullable().optional(),
-  SoLuongBanSao: z.coerce.number().int().min(1).max(500).optional(),
+  SoLuong: z.coerce.number().int().min(1).max(500).optional(),
 });
 
 async function rememberBookOptions(book: Record<string, unknown>): Promise<void> {
@@ -614,18 +614,8 @@ router.post(
       );
       await upsertBookAuthors(maSach, data.TacGiaList);
       await rememberBookOptions({ ...meta, NhaXuatBan: data.NhaXuatBan });
-      const copyCount = Math.min(500, Math.max(1, Number(meta.SoLuongBanSao) || 1));
-      for (let index = 1; index <= copyCount; index += 1) {
-        const copyCode = `BS-${maSach}-${String(index).padStart(3, '0')}`;
-        await db.prepare(
-          `INSERT INTO BANSAO (MaBanSao, MaSach, MaCN, MaKe, TinhTrang, NgayNhap)
-           VALUES (?, ?, 'CN01', 'KE01-A1', 'Sẵn sàng', ?)`,
-        ).run(copyCode, maSach, ngayNhap);
-        await db.prepare(
-          `INSERT INTO LICHSUTRANGTHAIBANSAO (MaBanSao, TrangThaiCu, TrangThaiMoi, ChiNhanhCu, ChiNhanhMoi, ThoiGian, NguoiThucHien, LyDo)
-           VALUES (?, NULL, 'Sẵn sàng', NULL, 'CN01', ?, ?, 'Biên mục sách mới')`,
-        ).run(copyCode, new Date().toISOString(), req.user!.TenDangNhap);
-      }
+      const quantity = Math.min(500, Math.max(0, Number(meta.SoLuong) || 0));
+      await db.prepare("INSERT INTO SOLUONGSACH (MaSach, SoLuong) VALUES (?, ?)").run(maSach, quantity);
     });
     await tx();
 
@@ -701,6 +691,12 @@ router.put(
         meta.AnhBia ?? null,
         id,
       );
+      if (meta.SoLuong !== undefined) {
+        const quantity = Math.min(500, Math.max(0, Number(meta.SoLuong) || 0));
+        await db.prepare(
+          "INSERT INTO SOLUONGSACH (MaSach, SoLuong) VALUES (?, ?) ON CONFLICT (MaSach) DO UPDATE SET SoLuong = excluded.SoLuong",
+        ).run(id, quantity);
+      }
       upsertBookAuthors(id, data.TacGiaList);
       await rememberBookOptions({ ...meta, NhaXuatBan: data.NhaXuatBan });
     });

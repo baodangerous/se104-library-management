@@ -31,7 +31,7 @@ export function migrateOperationalTables(
     )
     .get() as { sql: string } | undefined;
 
-  if (tkTable && (!tkTable.sql.includes("'ADMIN'") || !tkTable.sql.includes("'READER'"))) {
+  if (tkTable && (!tkTable.sql.includes("'ADMIN'") || !tkTable.sql.includes("'READER'") || !tkTable.sql.includes("'PENDING'") || !tkTable.sql.includes("'PENDING_APPROVAL'"))) {
     db.pragma("foreign_keys = OFF");
     db.exec(`
       CREATE TABLE TAIKHOAN_NEW (
@@ -41,7 +41,7 @@ export function migrateOperationalTables(
         HoTen TEXT NOT NULL,
         VaiTro TEXT NOT NULL CHECK (VaiTro IN ('ADMIN', 'LIBRARIAN', 'READER')),
         MaDocGia TEXT,
-        TrangThai TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (TrangThai IN ('ACTIVE', 'LOCKED')),
+        TrangThai TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (TrangThai IN ('ACTIVE', 'LOCKED', 'PENDING', 'PENDING_APPROVAL')),
         NgayTao TEXT NOT NULL,
         MaCN TEXT DEFAULT 'CN01',
         FOREIGN KEY (MaDocGia) REFERENCES DOCGIA(MaDocGia) ON DELETE SET NULL
@@ -532,22 +532,7 @@ export function migrateOperationalTables(
         "Bổ sung tài liệu",
       ],
       ["ACQ_RECEIVE", "Tiếp nhận hàng theo đơn đặt mua", "Bổ sung tài liệu"],
-      ["TRANSFER_CREATE", "Lập yêu cầu điều chuyển chi nhánh", "Điều chuyển"],
-      ["TRANSFER_APPROVE", "Phê duyệt phiếu điều chuyển", "Điều chuyển"],
-      ["TRANSFER_WAREHOUSE", "Xác nhận xuất kho / nhập kho", "Điều chuyển"],
-      ["INVENTORY_COUNT", "Thực hiện kiểm kê chi nhánh", "Kiểm kê & Thanh lý"],
-      [
-        "INVENTORY_APPROVE",
-        "Duyệt điều chỉnh tồn kho sau kiểm kê",
-        "Kiểm kê & Thanh lý",
-      ],
-      [
-        "DISPOSAL_PROPOSE",
-        "Đề xuất thanh lý bản sao hỏng/mất",
-        "Kiểm kê & Thanh lý",
-      ],
-      ["DISPOSAL_APPROVE", "Phê duyệt thanh lý tài liệu", "Kiểm kê & Thanh lý"],
-      ["FINANCE_COLLECT", "Thu tiền phạt & bồi thường", "Tài chính"],
+      ["FINANCE_COLLECT", "Thu tiền phạt", "Tài chính"],
       ["FINANCE_RECONCILE", "Đối soát thu - chi theo kỳ", "Tài chính"],
       [
         "FINANCE_ADJUST_APPROVE",
@@ -571,6 +556,11 @@ export function migrateOperationalTables(
       insPerm.run(id, name, group);
     }
 
+    for (const obsoletePermission of ["TRANSFER_CREATE", "TRANSFER_APPROVE", "TRANSFER_WAREHOUSE", "INVENTORY_COUNT", "INVENTORY_APPROVE", "DISPOSAL_PROPOSE", "DISPOSAL_APPROVE"]) {
+      db.prepare("DELETE FROM VAITROQUYEN WHERE MaQuyen = ?").run(obsoletePermission);
+      db.prepare("DELETE FROM QUYEN WHERE MaQuyen = ?").run(obsoletePermission);
+    }
+
     const rolePermCount = (
       db.prepare("SELECT COUNT(*) as cnt FROM VAITROQUYEN").get() as {
         cnt: number;
@@ -587,10 +577,6 @@ export function migrateOperationalTables(
           "READER_MANAGE",
           "LOAN_CREATE",
           "RETURN_PROCESS",
-          "TRANSFER_CREATE",
-          "TRANSFER_WAREHOUSE",
-          "INVENTORY_COUNT",
-          "DISPOSAL_PROPOSE",
           "FINANCE_COLLECT",
         ],
         ADMIN: permissions
@@ -722,30 +708,6 @@ export function migrateOperationalTables(
          VALUES ('DM2026-001', 'Designing Data-Intensive Applications (2nd Ed)', 10, 850000),
                 ('DM2026-001', 'Giáo trình Kiến trúc Máy tính & Hợp ngữ UIT', 20, 200000)`,
       ).run();
-    }
-
-    // Seed Transfers
-    const trfCount = (
-      db.prepare("SELECT COUNT(*) as cnt FROM PHIEUDIEUCHUYEN").get() as {
-        cnt: number;
-      }
-    ).cnt;
-    if (trfCount === 0) {
-      const sampleCopy = db
-        .prepare(
-          "SELECT MaBanSao FROM BANSAO WHERE MaCN = 'CN01' AND TinhTrang = 'Sẵn sàng' LIMIT 1",
-        )
-        .get() as { MaBanSao: string } | undefined;
-      if (sampleCopy) {
-        db.prepare(
-          `INSERT INTO PHIEUDIEUCHUYEN (SoPhieuDC, MaBanSao, ChiNhanhGui, ChiNhanhNhan, TrangThai, NgayLap, NguoiLap)
-           VALUES ('DC2026-001', ?, 'CN01', 'CN02', 'Chờ duyệt', ?, 'thuthu@uit.edu.vn')`,
-        ).run(sampleCopy.MaBanSao, addDaysIso(today, -1));
-        db.prepare(
-          `INSERT INTO LICHSUDIEUCHUYEN (SoPhieuDC, TrangThaiCu, TrangThaiMoi, ThoiGian, NguoiThucHien)
-           VALUES ('DC2026-001', NULL, 'Chờ duyệt', ?, 'thuthu@uit.edu.vn')`,
-        ).run(new Date().toISOString());
-      }
     }
 
     // Seed Digital Resources & Book Reviews for flagship books

@@ -1,4 +1,4 @@
-﻿import type { LichDatPhong, PhongHop, YeuCauTaiLieu } from '../types/portal';
+import type { LichDatPhong, PhongHop } from '../types/portal';
 import { apiRequest, getAuthToken } from './apiClient';
 
 export interface RoomBookingInput {
@@ -9,15 +9,6 @@ export interface RoomBookingInput {
   NgayDat: string;
   KhungGio: string;
   MucDich: string;
-}
-
-export interface BookRequestInput {
-  TenTaiLieu: string;
-  TacGia: string;
-  MaNganh: string;
-  NguoiGui: string;
-  Email: string;
-  LyDo: string;
 }
 
 export const serviceRequestService = {
@@ -58,25 +49,5 @@ export const serviceRequestService = {
     });
   },
 
-  async listBookRequests(): Promise<YeuCauTaiLieu[]> {
-    return apiRequest<YeuCauTaiLieu[]>('/yeucausach');
-  },
-
-  async createBookRequest(payload: BookRequestInput): Promise<YeuCauTaiLieu> {
-    return apiRequest<YeuCauTaiLieu>('/public/yeucausach', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-  },
-
-  async updateBookRequestStatus(
-    maYeuCau: string,
-    trangThai: YeuCauTaiLieu['TrangThai']
-  ): Promise<{ success: boolean; TrangThai: YeuCauTaiLieu['TrangThai'] }> {
-    return apiRequest(`/yeucausach/${encodeURIComponent(maYeuCau)}/status`, {
-      method: 'PATCH',
-      body: JSON.stringify({ TrangThai: trangThai }),
-    });
-  },
 };
 

@@ -1,16 +1,41 @@
-﻿import { Building2, ExternalLink, Printer, UserCheck, Users, Wifi } from 'lucide-react';
+﻿import {
+  Building2,
+  ExternalLink,
+  Printer,
+  UserCheck,
+  Users,
+  Wifi,
+} from "lucide-react";
 
 const UIT_STAFF = [
-  'Hồ Thị Minh Phượng',
-  'Nguyễn Thị Lan Sa',
-  'Lê Hoàng Lâm',
-  'Phan Trường Nhất',
+  "Hồ Thị Minh Phượng",
+  "Nguyễn Thị Lan Sa",
+  "Lê Hoàng Lâm",
+  "Phan Trường Nhất",
 ];
 
 const YEARLY_RESOURCES = [
-  { nam: '2024', tua: '2.426', banIn: '17.017', sachTua: '2.126', luanVan: '300' },
-  { nam: '2025', tua: '2.885', banIn: '19.107', sachTua: '2.519', luanVan: '366' },
-  { nam: '2026', tua: '2.999', banIn: '19.487', sachTua: '2.579', luanVan: '420' },
+  {
+    nam: "2024",
+    tua: "2.426",
+    banIn: "17.017",
+    sachTua: "2.126",
+    luanVan: "300",
+  },
+  {
+    nam: "2025",
+    tua: "2.885",
+    banIn: "19.107",
+    sachTua: "2.519",
+    luanVan: "366",
+  },
+  {
+    nam: "2026",
+    tua: "2.999",
+    banIn: "19.487",
+    sachTua: "2.579",
+    luanVan: "420",
+  },
 ];
 
 export function AboutOrgAndStats() {
@@ -50,10 +75,26 @@ export function AboutOrgAndStats() {
         </div>
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <MiniStat label="Diện tích phục vụ" value="1.266 m²" sub="Tầng trệt & khu đọc tầng trên" />
-          <MiniStat label="Tài nguyên bản in (2026)" value="19.487 bản" sub="2.999 tựa · 420 luận án/luận văn" />
-          <MiniStat label="Bạn đọc còn hạn (2026)" value="12.232" sub="11.269 SV · 609 HVCH · 354 GV/VC" />
-          <MiniStat label="Lượt ra vào Thư viện" value="700–1.000" sub="lượt/ngày · 11.525 lượt mượn (2025)" />
+          <MiniStat
+            label="Diện tích phục vụ"
+            value="1.266 m²"
+            sub="Tầng trệt & khu đọc tầng trên"
+          />
+          <MiniStat
+            label="Tài nguyên bản in (2026)"
+            value="19.487 bản"
+            sub="2.999 tựa · 420 luận án/luận văn"
+          />
+          <MiniStat
+            label="Bạn đọc còn hạn (2026)"
+            value="12.232"
+            sub="11.269 SV · 609 HVCH · 354 GV/VC"
+          />
+          <MiniStat
+            label="Lượt ra vào Thư viện"
+            value="700–1.000"
+            sub="lượt/ngày · 11.525 lượt mượn (2025)"
+          />
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
@@ -72,8 +113,12 @@ export function AboutOrgAndStats() {
               <tbody className="divide-y divide-slate-100">
                 {YEARLY_RESOURCES.map((row) => (
                   <tr key={row.nam} className="hover:bg-slate-50/80">
-                    <td className="px-3 py-2 font-bold text-[#0a2b86]">{row.nam}</td>
-                    <td className="px-3 py-2 font-medium text-slate-800">{row.tua}</td>
+                    <td className="px-3 py-2 font-bold text-[#0a2b86]">
+                      {row.nam}
+                    </td>
+                    <td className="px-3 py-2 font-medium text-slate-800">
+                      {row.tua}
+                    </td>
                     <td className="px-3 py-2 text-slate-700">{row.banIn}</td>
                     <td className="px-3 py-2 text-slate-700">{row.sachTua}</td>
                     <td className="px-3 py-2 text-slate-700">{row.luanVan}</td>
@@ -85,17 +130,25 @@ export function AboutOrgAndStats() {
 
           {/* Facilities & Shared VNU-HCM */}
           <div className="lg:col-span-5 space-y-2.5 text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-4">
-            <p className="font-bold text-slate-900">Cơ sở vật chất &amp; Học liệu liên kết</p>
+            <p className="font-bold text-slate-900">
+              Cơ sở vật chất &amp; Học liệu liên kết
+            </p>
             <p className="flex items-start gap-2">
               <Printer className="w-4 h-4 text-[#1556d6] shrink-0 mt-0.5" />
-              <span>02 máy đa chức năng (photocopy, scan, in), 01 máy in, 01 máy scan.</span>
+              <span>
+                02 máy đa chức năng (photocopy, scan, in), 01 máy in, 01 máy
+                scan.
+              </span>
             </p>
             <p className="flex items-start gap-2">
               <Wifi className="w-4 h-4 text-[#1556d6] shrink-0 mt-0.5" />
-              <span>02 khu vực phục vụ có máy lạnh; 05 điểm phát WiFi tốc độ cao.</span>
+              <span>
+                02 khu vực phục vụ có máy lạnh; 05 điểm phát WiFi tốc độ cao.
+              </span>
             </p>
             <p className="pt-1 border-t border-slate-200 text-[11px] text-slate-500">
-              Liên thông Hệ thống Thư viện ĐHQG-HCM: 30.000 tựa / 114.979 bản học liệu dùng chung.
+              Liên thông Hệ thống Thư viện ĐHQG-HCM: 30.000 tựa / 114.979 bản
+              học liệu dùng chung.
             </p>
           </div>
         </div>
@@ -129,7 +182,8 @@ export function AboutOrgAndStats() {
             </p>
             <p className="text-sm font-bold text-[#0a2b86]">Lê Văn Ngọc</p>
             <p className="text-slate-600 leading-relaxed">
-              Phó trưởng phòng, Phòng Đảm bảo chất lượng, Thư viện và Pháp chế – Phụ trách Thư viện và quản lý tài nguyên học thuật.
+              Phó trưởng phòng, Phòng Đảm bảo chất lượng, Thư viện và Pháp chế –
+              Phụ trách Thư viện và quản lý tài nguyên học thuật.
             </p>
           </div>
 
@@ -150,7 +204,15 @@ export function AboutOrgAndStats() {
   );
 }
 
-function MiniStat({ label, value, sub }: { label: string; value: string; sub: string }) {
+function MiniStat({
+  label,
+  value,
+  sub,
+}: {
+  label: string;
+  value: string;
+  sub: string;
+}) {
   return (
     <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1">
       <p className="text-[11px] font-medium text-slate-500">{label}</p>
@@ -159,5 +221,3 @@ function MiniStat({ label, value, sub }: { label: string; value: string; sub: st
     </div>
   );
 }
-
-

@@ -1,4 +1,4 @@
-﻿import * as React from 'react';
+import * as React from 'react';
 import { BookUp } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '../../../components/ui/button';
@@ -98,11 +98,11 @@ export function LoanFormCard({ readers, loans, books, thamSo, onCreateLoan }: Lo
       return;
     }
     const currentCount = selectedBookIds.filter((id) => id === match.MaSach).length;
-    if (currentCount < (match.SoBanSaoSanSang ?? 1)) {
+    if (currentCount < (match.SoLuong ?? 1)) {
       setSelectedBookIds((prev) => [...prev, match.MaSach]);
       toast.success(`Đã thêm ${match.MaSach} – ${match.TenSach}`);
     } else {
-      toast.error(`Đã chọn hết ${match.SoBanSaoSanSang ?? 1} bản sao đang sẵn sàng.`);
+      toast.error(`Đã chọn hết ${match.SoLuong ?? 1} quyển đang còn.`);
     }
     setScanCode('');
     scanInputRef.current?.focus();

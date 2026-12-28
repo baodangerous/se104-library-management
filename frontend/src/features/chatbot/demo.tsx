@@ -32,7 +32,6 @@ function ChatbotDemo() {
         </section> : null}
       </div>
       <UitLibBotWidget onInspectBook={setBook}
-        onOpenKnowledgeMap={(selected) => setDestination(`Bản đồ tri thức: ${selected.MaSach}`)}
         onExecuteAction={(action) => setDestination(action.targetTab)} />
     </main>
   );

@@ -1,13 +1,11 @@
 ﻿import * as React from 'react';
 import { toast } from 'sonner';
 import { readerService, type ReaderInput } from '../../../services/readerService';
-import { authService, type UnlinkedReaderAccount } from '../../../services/authService';
 import { formatDateVn } from '../../../services/rules/dateUtils';
 import type { DocGia, LoaiDocGia, ThamSo } from '../../../types/library';
 
 export function useReaders() {
   const [readers, setReaders] = React.useState<DocGia[]>([]);
-  const [unlinkedAccounts, setUnlinkedAccounts] = React.useState<UnlinkedReaderAccount[]>([]);
   const [loaiList, setLoaiList] = React.useState<LoaiDocGia[]>([]);
   const [thamSo, setThamSo] = React.useState<ThamSo | null>(null);
   const [loading, setLoading] = React.useState(true);
@@ -17,14 +15,12 @@ export function useReaders() {
   const loadData = React.useCallback(async () => {
     setLoading(true);
     try {
-      const [rData, lData, tsData, accounts] = await Promise.all([
+      const [rData, lData, tsData] = await Promise.all([
         readerService.list(search, loaiFilter),
         readerService.listTypes(),
         readerService.getParams(),
-        authService.listUnlinkedReaderAccounts(),
       ]);
       setReaders(rData);
-      setUnlinkedAccounts(accounts);
       setLoaiList(lData);
       setThamSo(tsData);
     } catch (err: any) {
@@ -45,9 +41,11 @@ export function useReaders() {
       toast.success(`Đã cập nhật thông tin độc giả ${editing.MaDocGia}`);
     } else {
       const created = await readerService.create(payload);
-      toast.success(
-        `Đã lập thẻ độc giả ${created.MaDocGia} (Hết hạn ${formatDateVn(created.NgayHetHan)})`
-      );
+      toast.success(created.emailSent === undefined
+        ? `Đã lập thẻ độc giả ${created.MaDocGia} (Hết hạn ${formatDateVn(created.NgayHetHan)})`
+        : created.emailSent
+          ? `Đã lập thẻ ${created.MaDocGia}, tạo tài khoản chờ xác nhận và gửi email. Mật khẩu ban đầu: 123456789.`
+          : `Đã lập thẻ ${created.MaDocGia}, nhưng email xác nhận chưa gửi được.`);
     }
     await loadData();
   }
@@ -59,14 +57,15 @@ export function useReaders() {
   }
 
   async function renewReaderCard(reader: DocGia) {
-    await readerService.renewCard(reader.MaDocGia);
-    toast.success('Đã gửi yêu cầu gia hạn đến quản trị viên.');
+    const result = await readerService.renewCard(reader.MaDocGia);
+    toast.success(result.expiresAt
+      ? `Đã gia hạn thẻ ${reader.MaDocGia} đến ${formatDateVn(result.expiresAt)} theo quy định.`
+      : 'Đã gửi yêu cầu gia hạn đến nhân viên thư viện.');
     await loadData();
   }
 
   return {
     readers,
-    unlinkedAccounts,
     loaiList,
     thamSo,
     loading,

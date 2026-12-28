@@ -16,7 +16,7 @@ import {
 import { postgres, withPostgresTransaction, asyncHandler, createAsyncRouter } from "../../database/postgres";
 import { db, generateNextId, writeAuditLog } from "../../database/legacy-db";
 import { sendAuthEmail, isAuthEmailConfigured } from "../../shared/auth-email";
-import { activationHash } from "./activation";
+import { activationHash, inviteAccount } from "./activation";
 import { getThamSo } from "../../shared/route-utils";
 import { createRateLimiter } from "../../middleware/security";
 
@@ -74,7 +74,7 @@ router.post(
     if (!parsed.success) return sendZodError(res, parsed.error);
 
     const { Email, MatKhau } = parsed.data;
-    const row = await postgres.one<AuthUser & { MatKhauHash: string }>(
+    const row = await postgres.one<Omit<AuthUser, "TrangThai"> & { MatKhauHash: string; TrangThai: string }>(
       `SELECT mataikhoan AS "MaTaiKhoan", tendangnhap AS "TenDangNhap", matkhauhash AS "MatKhauHash",
             hoten AS "HoTen", vaitro AS "VaiTro", madocgia AS "MaDocGia", trangthai AS "TrangThai"
      FROM taikhoan WHERE LOWER(email) = LOWER($1)`,
@@ -85,6 +85,14 @@ router.post(
       res
         .status(401)
         .json({ error: "Email hoặc mật khẩu không chính xác." });
+      return;
+    }
+    if (row.TrangThai === "PENDING_APPROVAL") {
+      res.status(403).json({ code: "ACCOUNT_PENDING_APPROVAL", error: "Email đã được xác nhận. Tài khoản đang chờ thủ thư hoặc quản trị viên duyệt." });
+      return;
+    }
+    if (row.TrangThai === "PENDING") {
+      res.status(403).json({ code: "ACCOUNT_PENDING_EMAIL", error: "Vui lòng mở email và xác nhận tài khoản trước khi đăng nhập." });
       return;
     }
     if (row.TrangThai !== "ACTIVE") {
@@ -98,7 +106,7 @@ router.post(
       HoTen: row.HoTen,
       VaiTro: row.VaiTro,
       MaDocGia: row.MaDocGia,
-      TrangThai: row.TrangThai,
+      TrangThai: "ACTIVE",
     };
     await loadCardStatus(user);
     await auditLogin(user);
@@ -148,7 +156,7 @@ router.post("/auth/register", loginLimiter, asyncHandler(async (req: Authenticat
     await sendAuthEmail(
       email,
       "Xác nhận đăng ký Thư viện UIT",
-      `<p>Xin chào ${escapeHtml(parsed.data.HoTen.trim())},</p><p>Vui lòng xác nhận email. Sau khi xác nhận, bạn có thể đăng nhập ngay và đăng ký thẻ trong trang cá nhân.</p><p><a href="${verifyUrl}" style="display:inline-block;padding:12px 18px;background:#0054a6;color:white;text-decoration:none;border-radius:8px">Xác nhận email</a></p><p>Liên kết hết hạn sau 30 phút.</p>`,
+      `<p>Xin chào ${escapeHtml(parsed.data.HoTen.trim())},</p><p>Vui lòng xác nhận email để gửi tài khoản đến thủ thư/quản trị viên duyệt.</p><p>Sau khi được duyệt, bạn có thể đăng nhập và gửi yêu cầu làm thẻ độc giả.</p><p><a href="${verifyUrl}" style="display:inline-block;padding:12px 18px;background:#0054a6;color:white;text-decoration:none;border-radius:8px">Xác nhận email</a></p><p>Liên kết hết hạn sau 30 phút.</p>`,
     );
   } catch {
     await postgres.execute("DELETE FROM pending_reader_registrations WHERE token_hash = $1", [tokenHash]);
@@ -170,21 +178,89 @@ router.post("/auth/verify-registration", recoveryLimiter, asyncHandler(async (re
     if (!pending) return null;
     const user = await tx.one<{ MaTaiKhoan: number }>(
       `INSERT INTO taikhoan (tendangnhap, email, hoten, matkhauhash, vaitro, trangthai, ngaytao)
-       SELECT $1, $1, $2, $3, 'READER', 'ACTIVE', $4
+       SELECT $1, $1, $2, $3, 'READER', 'PENDING_APPROVAL', $4
        WHERE NOT EXISTS (SELECT 1 FROM taikhoan WHERE LOWER(email) = $1 OR LOWER(tendangnhap) = $1)
        ON CONFLICT DO NOTHING RETURNING mataikhoan AS "MaTaiKhoan"`,
       [pending.Email, pending.HoTen, pending.MatKhauHash, todayIsoDate()],
     );
     if (!user) return null;
-    if (pending.NgaySinh && pending.DiaChi) {
-      await tx.execute("INSERT INTO reader_card_applications (account_id, birth_date, address) VALUES ($1,$2,$3)",
-        [user.MaTaiKhoan, pending.NgaySinh, pending.DiaChi]);
-    }
     await tx.execute("DELETE FROM pending_reader_registrations WHERE token_hash = $1", [tokenHash]);
     return user;
   });
   if (!account) return res.status(400).json({ code: "INVALID_TOKEN", message: "Liên kết đã dùng, hết hạn hoặc không hợp lệ." });
-  res.json({ success: true, message: "Đã xác nhận email. Bạn có thể đăng nhập ngay." });
+  res.json({ success: true, message: "Đã xác nhận email. Tài khoản đang chờ thủ thư hoặc quản trị viên duyệt trước khi đăng nhập." });
+}));
+
+const pendingAccountApprovals = `
+  SELECT mataikhoan AS "MaTaiKhoan", email AS "Email", hoten AS "HoTen",
+         to_char(ngaytao::date, 'YYYY-MM-DD') AS "NgayTao", trangthai AS "TrangThai"
+  FROM taikhoan WHERE vaitro = 'READER' AND trangthai IN ('PENDING', 'PENDING_APPROVAL')`;
+
+const staffReaderAccountSchema = z.object({
+  HoTen: z.string().trim().min(2).max(120),
+  Email: z.string().trim().email().max(254),
+});
+
+router.post("/auth/reader-accounts", requireAuth, requirePermission("READER_MANAGE"), asyncHandler(async (req: AuthenticatedRequest, res) => {
+  const parsed = staffReaderAccountSchema.safeParse(req.body);
+  if (!parsed.success) return sendZodError(res, parsed.error);
+  const HoTen = parsed.data.HoTen;
+  const Email = parsed.data.Email.toLowerCase();
+  const MatKhauHash = await bcrypt.hash("123456789", 12);
+  const account = await postgres.one<{ MaTaiKhoan: number }>(
+    `INSERT INTO taikhoan (tendangnhap, email, hoten, matkhauhash, vaitro, trangthai, ngaytao)
+     VALUES ($1, $1, $2, $3, 'READER', 'PENDING', $4)
+     ON CONFLICT DO NOTHING RETURNING mataikhoan AS "MaTaiKhoan"`,
+    [Email, HoTen, MatKhauHash, todayIsoDate()],
+  );
+  if (!account) return res.status(409).json({ error: "Email đã được dùng cho tài khoản khác." });
+  await writeAuditLog({
+    MaTaiKhoan: req.user!.MaTaiKhoan, TenDangNhap: req.user!.TenDangNhap, VaiTro: req.user!.VaiTro,
+    HanhDong: "TAO_TAI_KHOAN_DOC_GIA", BangTacDong: "TAIKHOAN",
+    ChiTiet: `Tạo tài khoản độc giả ${Email} đang chờ xác nhận email.`,
+  });
+  const emailSent = await inviteAccount(account.MaTaiKhoan);
+  res.status(201).json({ success: true, emailSent: emailSent === true });
+}));
+
+router.post("/auth/reader-accounts/:id/resend-activation", requireAuth, requirePermission("READER_MANAGE"), asyncHandler(async (req: AuthenticatedRequest, res) => {
+  const accountId = Number(req.params.id);
+  if (!Number.isSafeInteger(accountId) || accountId < 1) return res.status(400).json({ error: "Mã tài khoản không hợp lệ." });
+  const sent = await inviteAccount(accountId);
+  if (sent === null) return res.status(409).json({ error: "Tài khoản không còn chờ xác nhận email." });
+  res.json({ emailSent: sent });
+}));
+
+router.get("/auth/account-approvals", requireAuth, requirePermission("READER_MANAGE"), asyncHandler(async (_req, res) => {
+  res.set("Cache-Control", "no-store").json(await postgres.query(pendingAccountApprovals + " ORDER BY mataikhoan ASC"));
+}));
+
+router.post("/auth/account-approvals/:id/approve", requireAuth, requirePermission("READER_MANAGE"), asyncHandler(async (req: AuthenticatedRequest, res) => {
+  const accountId = Number(req.params.id);
+  if (!Number.isSafeInteger(accountId) || accountId <= 0) return res.status(400).json({ error: "Mã tài khoản không hợp lệ." });
+  const approved = await withPostgresTransaction(async (tx) => {
+    const account = await tx.one<{ Email: string; HoTen: string }>(
+      "SELECT email AS \"Email\", hoten AS \"HoTen\" FROM taikhoan WHERE mataikhoan = $1 AND vaitro = 'READER' AND trangthai = 'PENDING_APPROVAL' FOR UPDATE", [accountId]);
+    if (!account) return null;
+    await tx.execute("UPDATE taikhoan SET trangthai = 'ACTIVE' WHERE mataikhoan = $1 AND trangthai = 'PENDING_APPROVAL'", [accountId]);
+    await writeAuditLog({
+      MaTaiKhoan: req.user!.MaTaiKhoan,
+      TenDangNhap: req.user!.TenDangNhap,
+      VaiTro: req.user!.VaiTro,
+      HanhDong: "DUYET_TAI_KHOAN_DOC_GIA",
+      BangTacDong: "TAIKHOAN",
+      ChiTiet: `Duyệt tài khoản độc giả ${account.Email} (${account.HoTen}) để cho phép đăng nhập.`,
+    });
+    return account;
+  });
+  if (!approved) return res.status(409).json({ error: "Tài khoản không còn ở trạng thái chờ duyệt." });
+  let emailSent = true;
+  try {
+    await sendAuthEmail(approved.Email, "Tài khoản Thư viện UIT đã được duyệt", `<p>Xin chào ${escapeHtml(approved.HoTen)},</p><p>Tài khoản thư viện của bạn đã được thủ thư/quản trị viên duyệt. Bạn có thể đăng nhập bằng email và mật khẩu đã tạo.</p><p>Sau khi đăng nhập, hãy gửi yêu cầu lập thẻ độc giả trong trang cá nhân.</p>`);
+  } catch {
+    emailSent = false;
+  }
+  res.json({ success: true, emailSent, message: "Đã duyệt tài khoản và cho phép đăng nhập." });
 }));
 
 router.get("/auth/card-application", requireAuth, requireRole("READER"), asyncHandler(async (req: AuthenticatedRequest, res) => {
@@ -225,7 +301,8 @@ const pendingApplications = `
   WHERE a.rejection_reason IS NULL AND t.madocgia IS NULL AND t.vaitro = 'READER' AND t.trangthai = 'ACTIVE'`;
 
 router.get("/auth/reader-registrations/count", requireAuth, requirePermission("READER_MANAGE"), asyncHandler(async (req: AuthenticatedRequest, res) => {
-  const result = await postgres.one(`SELECT ((SELECT COUNT(*) FROM (${pendingApplications}) pending)
+    const result = await postgres.one(`SELECT ((SELECT COUNT(*) FROM (${pendingApplications}) pending)
+    + (SELECT COUNT(*) FROM taikhoan WHERE vaitro = 'READER' AND trangthai IN ('PENDING', 'PENDING_APPROVAL'))
     + (SELECT COUNT(*) FROM card_requests WHERE rejection IS NULL AND (kind = 'LOST' OR $1 = 'ADMIN')))::int AS "pendingCards"`, [req.user!.VaiTro]);
   res.set("Cache-Control", "no-store").json(result);
 }));
@@ -472,18 +549,14 @@ const resetPasswordSchema = z.object({
   message: "Password confirmation does not match.", path: ["XacNhanMatKhau"],
 });
 router.post("/auth/activate", recoveryLimiter, asyncHandler(async (req: AuthenticatedRequest, res) => {
-  const parsed = resetPasswordSchema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: "Invalid activation details." });
-  if (rejectWeakPassword(res, parsed.data.MatKhauMoi)) return;
+  const parsed = z.object({ token: z.string().min(32).max(128) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Invalid activation link." });
   const digest = activationHash(parsed.data.token);
   const invalid = () => res.status(400).json({ error: "Invalid or expired activation link." });
   const eligible = `activation_hash = $1 AND trangthai = 'PENDING' AND activation_expires_at > NOW()`;
   if (!await postgres.one("SELECT 1 FROM taikhoan WHERE " + eligible, [digest])) return invalid();
-  const hash = await bcrypt.hash(parsed.data.MatKhauMoi, 12);
-  // Recheck eligibility atomically after hashing, including concurrent use or resend.
   const activated = await postgres.execute(
-    `UPDATE taikhoan SET matkhauhash = $2, trangthai = 'ACTIVE',
-     activation_hash = NULL, activation_expires_at = NULL WHERE ${eligible}`, [digest, hash],
+    `UPDATE taikhoan SET trangthai = 'ACTIVE', activation_hash = NULL, activation_expires_at = NULL WHERE ${eligible}`, [digest],
   );
   if (!activated) return invalid();
   res.json({ success: true });
@@ -551,7 +624,7 @@ router.post(
       return;
     }
 
-    const row = await postgres.one<AuthUser>(
+    const row = await postgres.one<Omit<AuthUser, "TrangThai"> & { TrangThai: string }>(
       `SELECT mataikhoan AS "MaTaiKhoan", tendangnhap AS "TenDangNhap", hoten AS "HoTen",
               vaitro AS "VaiTro", madocgia AS "MaDocGia", trangthai AS "TrangThai"
        FROM taikhoan WHERE LOWER(email) = LOWER($1)`,
@@ -561,13 +634,18 @@ router.post(
       res.status(403).json({ error: "Google email is not linked to a library account." });
       return;
     }
-    if (row.TrangThai !== "ACTIVE") {
-      res.status(403).json({ error: "This library account is locked." });
+    if (row.TrangThai === "PENDING_APPROVAL") {
+      res.status(403).json({ code: "ACCOUNT_PENDING_APPROVAL", error: "Email đã được xác nhận. Tài khoản đang chờ thủ thư hoặc quản trị viên duyệt." });
       return;
     }
-    await loadCardStatus(row);
-    await auditLogin(row);
-    res.json({ token: signToken(row), user: row });
+    if (row.TrangThai !== "ACTIVE") {
+      res.status(403).json({ error: row.TrangThai === "PENDING" ? "Vui lòng xác nhận tài khoản qua email trước khi đăng nhập." : "Tài khoản này đang bị khóa." });
+      return;
+    }
+    const user: AuthUser = { ...row, TrangThai: "ACTIVE" };
+    await loadCardStatus(user);
+    await auditLogin(user);
+    res.json({ token: signToken(user), user });
   }),
 );
 
@@ -615,6 +693,36 @@ router.post(
 router.get("/auth/me", requireAuth, (req: AuthenticatedRequest, res) => {
   res.json({ user: req.user });
 });
+
+router.get("/auth/profile", requireAuth, asyncHandler(async (req: AuthenticatedRequest, res) => {
+  const profile = await postgres.one<{ HoTen: string; Email: string; DiaChi: string | null; MaDocGia: string | null }>(
+    `SELECT t.hoten AS "HoTen", t.email AS "Email", d.diachi AS "DiaChi", t.madocgia AS "MaDocGia"
+     FROM taikhoan t LEFT JOIN docgia d ON d.madocgia = t.madocgia WHERE t.mataikhoan = $1`,
+    [req.user!.MaTaiKhoan],
+  );
+  if (!profile) return res.status(404).json({ error: "Không tìm thấy tài khoản." });
+  res.set("Cache-Control", "no-store").json(profile);
+}));
+
+router.put("/auth/profile", requireAuth, asyncHandler(async (req: AuthenticatedRequest, res) => {
+  const parsed = z.object({
+    HoTen: z.string().trim().min(2, "Họ tên phải có ít nhất 2 ký tự.").max(120),
+    DiaChi: z.string().trim().min(2, "Địa chỉ phải có ít nhất 2 ký tự.").max(300).optional(),
+  }).safeParse(req.body);
+  if (!parsed.success) return sendZodError(res, parsed.error);
+  await withPostgresTransaction(async tx => {
+    await tx.execute("UPDATE taikhoan SET hoten = $1 WHERE mataikhoan = $2", [parsed.data.HoTen, req.user!.MaTaiKhoan]);
+    if (req.user!.MaDocGia && parsed.data.DiaChi !== undefined) {
+      await tx.execute("UPDATE docgia SET hoten = $1, diachi = $2 WHERE madocgia = $3", [parsed.data.HoTen, parsed.data.DiaChi, req.user!.MaDocGia]);
+    }
+    await tx.execute(
+      `INSERT INTO nhatkythaotac (thoigian,mataikhoan,tendangnhap,vaitro,hanhdong,bangtacdong,chitiet)
+       VALUES ($1,$2,$3,$4,'CAP_NHAT_HO_SO','TAIKHOAN',$5)`,
+      [new Date().toISOString(), req.user!.MaTaiKhoan, req.user!.TenDangNhap, req.user!.VaiTro, "Người dùng tự cập nhật hồ sơ cá nhân."],
+    );
+  });
+  res.json({ success: true, HoTen: parsed.data.HoTen });
+}));
 
 const changePasswordSchema = z
   .object({

@@ -11,7 +11,6 @@ interface ChatWindowProps {
   onReset: () => void;
   onClose: () => void;
   onInspectBook: (book: Sach) => void;
-  onOpenKnowledgeMap: (book: Sach) => void;
   onExecuteAction: (action: ChatAction) => void;
 }
 
@@ -22,7 +21,6 @@ export function ChatWindow({
   onReset,
   onClose,
   onInspectBook,
-  onOpenKnowledgeMap,
   onExecuteAction,
 }: ChatWindowProps) {
   const [input, setInput] = React.useState('');
@@ -104,7 +102,6 @@ export function ChatWindow({
             key={msg.id}
             message={msg}
             onInspectBook={onInspectBook}
-            onOpenKnowledgeMap={onOpenKnowledgeMap}
             onExecuteAction={onExecuteAction}
             onSend={onSend}
             thinking={thinking || index !== messages.length - 1}

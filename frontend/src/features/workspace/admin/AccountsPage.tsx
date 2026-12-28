@@ -7,7 +7,6 @@ import {
   ShieldCheck,
   ShieldPlus,
   Trash2,
-  Users,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "../../../components/ui/button";
@@ -30,6 +29,7 @@ import type {
   VaiTroQuyen,
 } from "../../../types/library";
 import { AccountFormModal } from "./AccountFormModal";
+import { PermissionsCatalogPanel } from "./PermissionsCatalogPanel";
 import { useAccounts } from "./useAccounts";
 
 const ROLE_TEXT: Record<UserRole, string> = {
@@ -38,9 +38,9 @@ const ROLE_TEXT: Record<UserRole, string> = {
   READER: "Độc giả UIT",
 };
 
-export function AccountsPage({ currentRole }: { currentRole: UserRole }) {
+export function AccountsPage({ currentRole, view }: { currentRole: UserRole; view: "users" | "permissions" }) {
   const state = useAccounts();
-  const [tab, setTab] = React.useState<"accounts" | "matrix">("accounts");
+  const [tab, setTab] = React.useState<"accounts" | "matrix" | "catalog">(view === "permissions" ? "matrix" : "accounts");
   const [matrixError, setMatrixError] = React.useState(false);
   const [matrix, setMatrix] = React.useState<{
     permissions: QuyenItem[];
@@ -63,6 +63,10 @@ export function AccountsPage({ currentRole }: { currentRole: UserRole }) {
   React.useEffect(() => {
     if (tab === "matrix") void loadMatrix();
   }, [tab, loadMatrix]);
+
+  React.useEffect(() => {
+    setTab(view === "permissions" ? "matrix" : "accounts");
+  }, [view]);
 
   async function handleTogglePerm(
     role: Exclude<UserRole, "ADMIN">,
@@ -141,7 +145,7 @@ export function AccountsPage({ currentRole }: { currentRole: UserRole }) {
             className={`text-xs font-semibold ${
               row.original.TrangThai === "ACTIVE"
                 ? "text-emerald-700"
-                : row.original.TrangThai === "PENDING"
+                : row.original.TrangThai === "PENDING" || row.original.TrangThai === "PENDING_APPROVAL"
                   ? "text-amber-700"
                   : "text-rose-700"
             }`}
@@ -151,7 +155,9 @@ export function AccountsPage({ currentRole }: { currentRole: UserRole }) {
               : row.original.TrangThai === "LOCKED"
                 ? "Đã khóa"
                 : row.original.TrangThai === "PENDING"
-                  ? "Chờ kích hoạt"
+                  ? "Chờ xác nhận email"
+                  : row.original.TrangThai === "PENDING_APPROVAL"
+                    ? "Chờ duyệt tài khoản"
                   : "Chưa rõ"}
           </span>
         ),
@@ -180,6 +186,8 @@ export function AccountsPage({ currentRole }: { currentRole: UserRole }) {
               >
                 Gửi lại thư mời
               </Button>
+            ) : row.original.TrangThai === "PENDING_APPROVAL" ? (
+              <span className="px-2 text-xs font-medium text-amber-700">Duyệt tại Độc giả → Chờ duyệt</span>
             ) : (
               <Button
                 variant="ghost"
@@ -209,34 +217,29 @@ export function AccountsPage({ currentRole }: { currentRole: UserRole }) {
     <div className="space-y-6">
       <WorkspacePageHeader
         eyebrow="Quản trị & Bảo mật"
-        title="Tài khoản & Phân quyền"
-        description="Quản lý ba vai trò tài khoản và ma trận phân quyền theo chức năng."
-        actions={
+        title={view === "users" ? "Thông tin người dùng" : "Phân quyền"}
+        description={view === "users" ? "Xem và cập nhật hồ sơ, vai trò, trạng thái và liên kết thẻ độc giả." : "Quản lý ma trận vai trò và danh mục quyền chức năng."}
+        actions={view === "users" ? (
           <Button onClick={state.openCreate} size="sm" className="gap-1.5">
             <ShieldPlus className="w-4 h-4" /> Tạo tài khoản
           </Button>
-        }
+        ) : undefined}
       />
 
-      <SegmentedTabs
+      {view === "permissions" && <SegmentedTabs
         value={tab}
         onChange={setTab}
         items={[
-          {
-            id: "accounts",
-            label: "Danh sách tài khoản",
-            count: state.accounts.length,
-            icon: Users,
-          },
           { id: "matrix", label: "Ma trận phân quyền", icon: ShieldCheck },
+          { id: "catalog", label: "Danh mục quyền", icon: LockKeyhole },
         ]}
-      />
+      />}
 
-      {tab === "accounts" ? (
+      {view === "users" ? (
         <Card>
           <CardHeader
-            title="Danh sách tài khoản hệ thống"
-            description={`${state.accounts.length} tài khoản đã đăng ký`}
+            title="Thông tin người dùng"
+            description={`Hồ sơ tài khoản, vai trò, trạng thái và liên kết thẻ độc giả · ${state.accounts.length} tài khoản`}
           />
           <CardBody className="p-0">
             {state.loading ? (
@@ -248,7 +251,7 @@ export function AccountsPage({ currentRole }: { currentRole: UserRole }) {
             )}
           </CardBody>
         </Card>
-      ) : (
+      ) : tab === "matrix" ? (
         <div className="space-y-5">
           <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
             <div className="px-4 py-3 border-b border-slate-200 font-semibold text-sm text-slate-900">
@@ -369,6 +372,8 @@ export function AccountsPage({ currentRole }: { currentRole: UserRole }) {
             </table>
           </div>
         </div>
+      ) : (
+        <PermissionsCatalogPanel />
       )}
 
       <AccountFormModal

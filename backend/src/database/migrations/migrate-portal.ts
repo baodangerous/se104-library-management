@@ -234,7 +234,7 @@ export function migrateAndSeedPortalTables(db: Database.Database): void {
         "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'TAIKHOAN'",
       )
       .get() as { sql?: string } | undefined;
-    if (tkSqlRow?.sql && !tkSqlRow.sql.includes("'READER'")) {
+    if (tkSqlRow?.sql && (!tkSqlRow.sql.includes("'READER'") || !tkSqlRow.sql.includes("'PENDING'") || !tkSqlRow.sql.includes("'PENDING_APPROVAL'"))) {
       db.exec(`
         PRAGMA foreign_keys = OFF;
         CREATE TABLE TAIKHOAN_NEW (
@@ -244,7 +244,7 @@ export function migrateAndSeedPortalTables(db: Database.Database): void {
           HoTen TEXT NOT NULL,
           VaiTro TEXT NOT NULL CHECK (VaiTro IN ('ADMIN', 'LIBRARIAN', 'READER')),
           MaDocGia TEXT,
-          TrangThai TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (TrangThai IN ('ACTIVE', 'LOCKED')),
+          TrangThai TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (TrangThai IN ('ACTIVE', 'LOCKED', 'PENDING', 'PENDING_APPROVAL')),
           NgayTao TEXT NOT NULL,
           FOREIGN KEY (MaDocGia) REFERENCES DOCGIA(MaDocGia) ON DELETE SET NULL
         );

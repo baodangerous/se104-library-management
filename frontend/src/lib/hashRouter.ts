@@ -4,13 +4,13 @@ import type { PortalTabId } from '../types/portal';
 export type HashRoute =
   | { area: 'login' }
   | { area: 'portal'; tab: PortalTabId; bookId?: string }
-  | { area: 'workspace'; page: NavPageId };
+  | { area: 'workspace'; page: NavPageId; circulationMode?: 'borrow' | 'return' };
 
 const PORTAL_TABS: PortalTabId[] = [
   'home',
   'catalog',
+  'news',
   'majors',
-  'knowledge-map',
   'services',
   'about',
 ];
@@ -27,10 +27,17 @@ export function parseHashRoute(hash: string): HashRoute {
   }
 
   if (clean.startsWith('staff/')) {
-    const rawPage = clean.slice('staff/'.length);
-    const mapped = rawPage === 'circ' ? 'loans' : rawPage;
+    const rawPage = clean.slice('staff/'.length).split('?')[0];
+    const mapped = rawPage === 'circ' || rawPage === 'loans' || rawPage === 'returns'
+      ? 'circulation'
+      : rawPage === 'reader-registrations' ? 'readers'
+        : rawPage === 'reader-account' ? 'account-profile' : rawPage;
     const item = NAV_ITEMS.find(({ id }) => id === mapped);
-    if (item) return { area: 'workspace', page: item.id };
+    if (item) return {
+      area: 'workspace',
+      page: item.id,
+      ...(rawPage === 'returns' ? { circulationMode: 'return' as const } : {}),
+    };
     return { area: 'workspace', page: 'dashboard' };
   }
 

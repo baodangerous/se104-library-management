@@ -35,7 +35,8 @@ export function FeaturedBooksCarousel({
   };
 
   return (
-    <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 shadow-xs space-y-4">
+    <section className="bg-white border-y border-slate-200 shadow-xs">
+    <div className="mx-auto w-full max-w-[1560px] px-4 py-5 sm:px-6 sm:py-6 xl:px-9 2xl:px-12 space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div>
           <h2 className="text-base sm:text-lg font-bold text-slate-900">
@@ -148,6 +149,7 @@ export function FeaturedBooksCarousel({
         })}
       </div>
     </div>
+    </section>
   );
 }
 

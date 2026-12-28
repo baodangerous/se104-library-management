@@ -8,7 +8,6 @@ import type { ChatAction, ChatMessage } from "./types";
 interface ChatMessageItemProps {
   message: ChatMessage;
   onInspectBook: (book: Sach) => void;
-  onOpenKnowledgeMap: (book: Sach) => void;
   onExecuteAction: (action: ChatAction) => void;
   onSend: (query: string) => void;
   thinking: boolean;
@@ -42,7 +41,6 @@ function renderFormattedLine(line: string, lineIndex: number): React.ReactNode {
 export function ChatMessageItem({
   message,
   onInspectBook,
-  onOpenKnowledgeMap,
   onExecuteAction,
   onSend,
   thinking,
@@ -84,7 +82,6 @@ export function ChatMessageItem({
                 key={book.MaSach}
                 book={book}
                 onInspectBook={onInspectBook}
-                onOpenKnowledgeMap={onOpenKnowledgeMap}
               />
             ))}
           </div>

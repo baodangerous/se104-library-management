@@ -17,6 +17,8 @@ export function useRegulations() {
   const [catName, setCatName] = React.useState('');
   const [savingCat, setSavingCat] = React.useState(false);
   const [deletingCat, setDeletingCat] = React.useState<TheLoai | null>(null);
+  const [replacementCategoryId, setReplacementCategoryId] = React.useState('');
+  const [deletingCategory, setDeletingCategory] = React.useState(false);
 
   const loadData = React.useCallback(async () => {
     try {
@@ -111,14 +113,24 @@ export function useRegulations() {
 
   async function confirmDeleteCategory() {
     if (!deletingCat) return;
+    const bookCount = Number(deletingCat.SoLuongSach ?? 0);
+    if (bookCount > 0 && !replacementCategoryId) {
+      toast.error('Hãy chọn thể loại nhận các đầu sách trước khi xóa.');
+      return;
+    }
     try {
-      await adminService.deleteCategory(deletingCat.MaTheLoai);
-      toast.success(`Đã xóa thể loại "${deletingCat.TenTheLoai}".`);
+      setDeletingCategory(true);
+      await adminService.deleteCategory(deletingCat.MaTheLoai, replacementCategoryId || undefined);
+      toast.success(bookCount > 0
+        ? `Đã chuyển ${bookCount} đầu sách và xóa thể loại "${deletingCat.TenTheLoai}".`
+        : `Đã xóa thể loại "${deletingCat.TenTheLoai}".`);
       setDeletingCat(null);
+      setReplacementCategoryId('');
       await loadData();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Không thể xóa thể loại');
-      setDeletingCat(null);
+    } finally {
+      setDeletingCategory(false);
     }
   }
 
@@ -138,6 +150,9 @@ export function useRegulations() {
     savingCat,
     deletingCat,
     setDeletingCat,
+    replacementCategoryId,
+    setReplacementCategoryId,
+    deletingCategory,
     updateParamField,
     saveParams,
     openAddCategory,

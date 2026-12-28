@@ -1,9 +1,9 @@
-﻿import { registrationPasswordError } from '@se104/library-shared/lib/registrationPassword';
-import * as React from 'react';
-import { toast } from 'sonner';
-import { adminService } from '../../../services/adminService';
-import { readerService } from '../../../services/readerService';
-import type { DocGia, TaiKhoan, UserRole } from '../../../types/library';
+﻿import { registrationPasswordError } from "@se104/library-shared/lib/registrationPassword";
+import * as React from "react";
+import { toast } from "sonner";
+import { adminService } from "../../../services/adminService";
+import { readerService } from "../../../services/readerService";
+import type { DocGia, TaiKhoan, UserRole } from "../../../types/library";
 
 export interface AccountFormState {
   TenDangNhap: string;
@@ -12,17 +12,17 @@ export interface AccountFormState {
   Email: string;
   VaiTro: UserRole;
   MaDocGia: string;
-  TrangThai: 'ACTIVE' | 'LOCKED';
+  TrangThai: "ACTIVE" | "LOCKED";
 }
 
 const EMPTY_FORM: AccountFormState = {
-  TenDangNhap: '',
-  MatKhau: '',
-  HoTen: '',
-  Email: '',
-  VaiTro: 'LIBRARIAN',
-  MaDocGia: '',
-  TrangThai: 'ACTIVE',
+  TenDangNhap: "",
+  MatKhau: "",
+  HoTen: "",
+  Email: "",
+  VaiTro: "LIBRARIAN",
+  MaDocGia: "",
+  TrangThai: "ACTIVE",
 };
 
 export function useAccounts() {
@@ -45,7 +45,9 @@ export function useAccounts() {
       setAccounts(a);
       setReaders(r);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Lỗi tải danh sách tài khoản');
+      toast.error(
+        err instanceof Error ? err.message : "Lỗi tải danh sách tài khoản",
+      );
     } finally {
       setLoading(false);
     }
@@ -65,24 +67,34 @@ export function useAccounts() {
     setSaving(true);
     try {
       const { emailSent } = await adminService.resendActivation(acc.MaTaiKhoan);
-      if (emailSent) toast.success('Đã gửi liên kết kích hoạt mới. Liên kết cũ đã hết hiệu lực.');
-      else toast.error('Chưa gửi được thư mời. Hãy kiểm tra cấu hình gửi email rồi gửi lại.');
+      if (emailSent)
+        toast.success(
+          "Đã gửi liên kết kích hoạt mới. Liên kết cũ đã hết hiệu lực.",
+        );
+      else
+        toast.error(
+          "Chưa gửi được thư mời. Hãy kiểm tra cấu hình gửi email rồi gửi lại.",
+        );
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Không thể gửi lại thư mời.');
+      toast.error(
+        err instanceof Error ? err.message : "Không thể gửi lại thư mời.",
+      );
       await loadData();
-    } finally { setSaving(false); }
+    } finally {
+      setSaving(false);
+    }
   }
 
   function openEdit(acc: TaiKhoan) {
-    if (acc.TrangThai === 'PENDING') return;
+    if (acc.TrangThai !== "ACTIVE" && acc.TrangThai !== "LOCKED") return;
     setEditing(acc);
     setForm({
       TenDangNhap: acc.TenDangNhap,
-      MatKhau: '',
+      MatKhau: "",
       HoTen: acc.HoTen,
-      Email: acc.Email || '',
+      Email: acc.Email || "",
       VaiTro: acc.VaiTro,
-      MaDocGia: acc.MaDocGia || '',
+      MaDocGia: acc.MaDocGia || "",
       TrangThai: acc.TrangThai,
     });
     setModalOpen(true);
@@ -100,7 +112,7 @@ export function useAccounts() {
           Email: form.Email.trim() || null,
           VaiTro: form.VaiTro,
           TrangThai: form.TrangThai,
-          MaDocGia: form.VaiTro === 'READER' ? form.MaDocGia || null : null,
+          MaDocGia: form.VaiTro === "READER" ? form.MaDocGia || null : null,
           MatKhauMoi: form.MatKhau || undefined,
         });
         toast.success(`Đã cập nhật tài khoản ${editing.TenDangNhap}.`);
@@ -110,15 +122,23 @@ export function useAccounts() {
           HoTen: form.HoTen.trim(),
           Email: form.Email.trim(),
           VaiTro: form.VaiTro,
-          MaDocGia: form.VaiTro === 'READER' ? form.MaDocGia || null : null,
+          MaDocGia: form.VaiTro === "READER" ? form.MaDocGia || null : null,
         });
-        if (result.emailSent) toast.success(`Đã tạo tài khoản ${form.TenDangNhap.trim()} và gửi thư mời kích hoạt.`);
-        else toast.warning(`Đã tạo tài khoản ${form.TenDangNhap.trim()}, nhưng chưa gửi được thư mời. Hãy chọn Gửi lại.`);
+        if (result.emailSent)
+          toast.success(
+            `Đã tạo tài khoản ${form.TenDangNhap.trim()} và gửi email xác nhận. Mật khẩu ban đầu: 123456789.`,
+          );
+        else
+          toast.warning(
+            `Đã tạo tài khoản ${form.TenDangNhap.trim()}, nhưng chưa gửi được email xác nhận. Hãy gửi lại thư mời.`,
+          );
       }
       setModalOpen(false);
       await loadData();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Không thể lưu tài khoản');
+      toast.error(
+        err instanceof Error ? err.message : "Không thể lưu tài khoản",
+      );
     } finally {
       setSaving(false);
     }
@@ -132,16 +152,23 @@ export function useAccounts() {
       setDeleting(null);
       await loadData();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Không thể xóa tài khoản');
+      toast.error(
+        err instanceof Error ? err.message : "Không thể xóa tài khoản",
+      );
       setDeleting(null);
     }
   }
 
   return {
     accounts,
-    readers: readers.filter(reader => !accounts.some(account =>
-      account.MaDocGia === reader.MaDocGia && account.MaTaiKhoan !== editing?.MaTaiKhoan
-    )),
+    readers: readers.filter(
+      (reader) =>
+        !accounts.some(
+          (account) =>
+            account.MaDocGia === reader.MaDocGia &&
+            account.MaTaiKhoan !== editing?.MaTaiKhoan,
+        ),
+    ),
     loading,
     modalOpen,
     setModalOpen,
@@ -158,4 +185,3 @@ export function useAccounts() {
     confirmDelete,
   };
 }
-

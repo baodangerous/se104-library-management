@@ -1,4 +1,4 @@
-﻿import * as React from 'react';
+﻿import * as React from "react";
 import {
   LayoutDashboard,
   LogIn,
@@ -6,20 +6,20 @@ import {
   Menu,
   MessageSquarePlus,
   X,
-} from 'lucide-react';
-import { Button } from '../../components/ui/button';
-import { ThemeToggle } from '../../components/ui/theme-toggle';
-import { UitLogo } from '../../components/ui/uit-logo';
-import { cn } from '../../lib/utils';
-import type { AuthUser } from '../../types/library';
-import type { PortalTabId } from '../../types/portal';
+} from "lucide-react";
+import { Button } from "../../components/ui/button";
+import { UitLogo } from "../../components/ui/uit-logo";
+import { cn } from "../../lib/utils";
+import type { AuthUser } from "../../types/library";
+import type { PortalTabId } from "../../types/portal";
 
 const NAV_ITEMS: Array<{ id: PortalTabId; label: string }> = [
-  { id: 'home', label: 'Trang chủ' },
-  { id: 'catalog', label: 'Tra cứu' },
-  { id: 'majors', label: 'Ngành học' },
-  { id: 'services', label: 'Dịch vụ' },
-  { id: 'about', label: 'Giới thiệu' },
+  { id: "home", label: "Trang chủ" },
+  { id: "catalog", label: "Tra cứu" },
+  { id: "news", label: "Tin tức" },
+  { id: "majors", label: "Ngành học" },
+  { id: "services", label: "Dịch vụ" },
+  { id: "about", label: "Giới thiệu" },
 ];
 
 interface PortalHeaderProps {
@@ -54,7 +54,7 @@ export function PortalHeader({
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
         <button
           type="button"
-          onClick={() => handleSelect('home')}
+          onClick={() => handleSelect("home")}
           className="flex items-center gap-3 text-left cursor-pointer shrink-0 group"
         >
           <UitLogo className="w-10 h-10" />
@@ -63,13 +63,16 @@ export function PortalHeader({
               Thư viện UIT
             </p>
             <p className="text-[11px] text-slate-500 hidden sm:block">
-              ĐH Công nghệ Thông tin – ĐHQG-HCM
+              Trường Đại học Công nghệ Thông tin, ĐHQG-HCM
             </p>
           </div>
         </button>
 
         {/* Desktop Nav */}
-        <nav aria-label="Điều hướng chính" className="hidden md:flex items-center gap-1">
+        <nav
+          aria-label="Điều hướng chính"
+          className="hidden md:flex items-center gap-1"
+        >
           {NAV_ITEMS.map((item) => {
             const active = activeTab === item.id;
             return (
@@ -78,10 +81,10 @@ export function PortalHeader({
                 type="button"
                 onClick={() => handleSelect(item.id)}
                 className={cn(
-                  'px-3 py-2 text-sm font-medium rounded-lg transition-all cursor-pointer whitespace-nowrap',
+                  "px-3 py-2 text-sm font-medium rounded-lg transition-all cursor-pointer whitespace-nowrap",
                   active
-                    ? 'bg-gradient-to-r from-[#3a86ff] to-[#1556d6] dark:from-[#8fefff] dark:to-[#4da8ff] text-white dark:text-[#030a24] font-semibold shadow-xs'
-                    : 'text-slate-700 hover:text-[#1556d6] hover:bg-[#dcebff]/60'
+                    ? "bg-gradient-to-r from-[#3a86ff] to-[#1556d6] dark:from-[#8fefff] dark:to-[#4da8ff] text-white dark:text-[#030a24] font-semibold shadow-xs"
+                    : "text-slate-700 hover:text-[#1556d6] hover:bg-[#dcebff]/60",
                 )}
               >
                 {item.label}
@@ -100,7 +103,6 @@ export function PortalHeader({
             <MessageSquarePlus className="w-3.5 h-3.5" />
             <span>Liên hệ &amp; Góp ý</span>
           </button>
-          <ThemeToggle />
           {user ? (
             <>
               <Button
@@ -124,7 +126,12 @@ export function PortalHeader({
               </button>
             </>
           ) : (
-            <Button variant="outline" size="sm" onClick={onOpenLogin} className="gap-1.5">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onOpenLogin}
+              className="gap-1.5"
+            >
               <LogIn className="w-4 h-4" />
               Đăng nhập
             </Button>
@@ -136,7 +143,11 @@ export function PortalHeader({
             aria-label="Mở menu điều hướng"
             className="md:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer"
           >
-            {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            {mobileOpen ? (
+              <X className="w-5 h-5" />
+            ) : (
+              <Menu className="w-5 h-5" />
+            )}
           </button>
         </div>
       </div>
@@ -150,10 +161,10 @@ export function PortalHeader({
               type="button"
               onClick={() => handleSelect(item.id)}
               className={cn(
-                'w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium cursor-pointer',
+                "w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium cursor-pointer",
                 activeTab === item.id
-                  ? 'bg-[#0054A6]/10 text-[#0054A6] font-semibold'
-                  : 'text-slate-700 hover:bg-slate-100'
+                  ? "bg-[#0054A6]/10 text-[#0054A6] font-semibold"
+                  : "text-slate-700 hover:bg-slate-100",
               )}
             >
               {item.label}
@@ -175,4 +186,3 @@ export function PortalHeader({
     </header>
   );
 }
-

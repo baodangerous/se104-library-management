@@ -1,4 +1,5 @@
-﻿import * as React from 'react';
+import * as React from 'react';
+import { BookUp, FileText } from 'lucide-react';
 import { toast } from 'sonner';
 import { reservationService } from '../../../services/reservationService';
 import type { DatTruoc } from '../../../types/portal';
@@ -10,6 +11,7 @@ import { useLoans } from './useLoans';
 export function LoansPage() {
   const { readers, books, loans, thamSo, loading, createLoan, renewLoanItem } = useLoans();
   const [reservations, setReservations] = React.useState<DatTruoc[]>([]);
+  const [activeView, setActiveView] = React.useState<'manual' | 'slips'>('manual');
 
   const loadReservations = React.useCallback(() => {
     reservationService.list().then(setReservations).catch(() => {});
@@ -32,9 +34,7 @@ export function LoansPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-xl font-bold text-slate-900 tracking-tight">
-          Cho mượn sách
-        </h2>
+        <h2 className="text-xl font-bold text-slate-900 tracking-tight">Cho mượn sách</h2>
         <p className="text-sm text-slate-500 mt-0.5">
           {thamSo
             ? `Tối đa ${thamSo.SoSachMuonToiDa} quyển/độc giả · Hạn mượn ${thamSo.SoNgayMuonToiDa} ngày · Áp dụng cho thẻ còn hạn và không có sách quá hạn.`
@@ -42,7 +42,40 @@ export function LoansPage() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="border-b border-slate-200">
+        <div role="tablist" aria-label="Nội dung cho mượn sách" className="flex gap-2 overflow-x-auto">
+          <button
+            type="button"
+            role="tab"
+            id="loan-tab-manual"
+            aria-selected={activeView === 'manual'}
+            aria-controls="loan-panel-manual"
+            onClick={() => setActiveView('manual')}
+            className={`inline-flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-4 text-sm font-semibold transition-colors ${activeView === 'manual' ? 'border-[#0054A6] text-[#0054A6]' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
+          >
+            <BookUp className="h-4 w-4" /> Nhập thông tin thủ công
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="loan-tab-slips"
+            aria-selected={activeView === 'slips'}
+            aria-controls="loan-panel-slips"
+            onClick={() => setActiveView('slips')}
+            className={`inline-flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-4 text-sm font-semibold transition-colors ${activeView === 'slips' ? 'border-[#0054A6] text-[#0054A6]' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
+          >
+            <FileText className="h-4 w-4" /> Phiếu mượn ({loans.length})
+          </button>
+        </div>
+      </div>
+
+      <section
+        role="tabpanel"
+        id="loan-panel-manual"
+        aria-labelledby="loan-tab-manual"
+        hidden={activeView !== 'manual'}
+        className="max-w-5xl"
+      >
         <LoanFormCard
           readers={readers}
           loans={loans}
@@ -50,8 +83,15 @@ export function LoansPage() {
           thamSo={thamSo}
           onCreateLoan={createLoan}
         />
+      </section>
+      <section
+        role="tabpanel"
+        id="loan-panel-slips"
+        aria-labelledby="loan-tab-slips"
+        hidden={activeView !== 'slips'}
+      >
         <LoanHistoryList loans={loans} loading={loading} onRenewItem={renewLoanItem} />
-      </div>
+      </section>
 
       <ReservationsQueueCard
         reservations={reservations}
@@ -60,4 +100,3 @@ export function LoansPage() {
     </div>
   );
 }
-

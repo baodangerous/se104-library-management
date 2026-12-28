@@ -1,5 +1,6 @@
 ﻿import * as React from 'react';
-import { ConfirmDialog } from '../../../components/ui/dialog';
+import { ModalDialog } from '../../../components/ui/dialog';
+import { Button } from '../../../components/ui/button';
 import { WorkspacePageHeader } from '../../../components/ui/workspace-header';
 import { operationalService } from '../../../services/operationalService';
 import type { ChiNhanh, KeSach, LichSuCauHinh } from '../../../types/library';
@@ -41,7 +42,7 @@ export function RegulationsPage() {
         description="Điều chỉnh tham số hoạt động, theo dõi lịch sử hiệu lực (QĐ31) và quản lý thể loại, chi nhánh."
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div className="space-y-5">
         <ParamsFormCard
           params={state.params}
           saving={state.savingParams}
@@ -53,12 +54,15 @@ export function RegulationsPage() {
           canEdit={state.canEditCategories}
           onAdd={state.openAddCategory}
           onEdit={state.openEditCategory}
-          onRequestDelete={state.setDeletingCat}
+          onRequestDelete={(category) => {
+            state.setReplacementCategoryId('');
+            state.setDeletingCat(category);
+          }}
         />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <div className="lg:col-span-7 bg-white rounded-xl border border-slate-200 overflow-x-auto">
+      <div className="space-y-5">
+        <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
           <div className="px-4 py-3 border-b border-slate-200 font-semibold text-sm text-slate-900">
             Lịch sử hiệu lực cấu hình (QĐ31)
           </div>
@@ -86,7 +90,7 @@ export function RegulationsPage() {
           </table>
         </div>
 
-        <div className="lg:col-span-5 bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+        <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
           <h3 className="text-sm font-semibold text-slate-900">Chi nhánh &amp; Kệ sách ({branches.length} CN · {shelves.length} kệ)</h3>
           <div className="space-y-2">
             {branches.map((b) => (
@@ -111,17 +115,52 @@ export function RegulationsPage() {
         onSubmit={state.saveCategory}
       />
 
-      <ConfirmDialog
+      <ModalDialog
         open={Boolean(state.deletingCat)}
-        onOpenChange={(open) => !open && state.setDeletingCat(null)}
+        onOpenChange={(open) => {
+          if (!open && !state.deletingCategory) {
+            state.setDeletingCat(null);
+            state.setReplacementCategoryId('');
+          }
+        }}
         title="Xác nhận xóa thể loại sách"
-        description={
-          state.deletingCat
-            ? `Xóa thể loại "${state.deletingCat.TenTheLoai}" (${state.deletingCat.MaTheLoai})? Thao tác sẽ bị từ chối nếu đang có sách thuộc thể loại này.`
-            : ''
-        }
-        onConfirm={state.confirmDeleteCategory}
-      />
+        description={state.deletingCat ? `Xóa thể loại "${state.deletingCat.TenTheLoai}" (${state.deletingCat.MaTheLoai}).` : ''}
+        maxWidthClass="max-w-md"
+      >
+        {state.deletingCat && (
+          <div className="space-y-4">
+            {Number(state.deletingCat.SoLuongSach ?? 0) > 0 ? (
+              <>
+                <p className="text-sm leading-relaxed text-slate-600">
+                  Thể loại này đang có <strong>{state.deletingCat.SoLuongSach} đầu sách</strong>. Chọn thể loại nhận sách; mã sách, bản sao và lịch sử mượn vẫn được giữ nguyên.
+                </p>
+                <label className="block space-y-1.5 text-sm font-medium text-slate-700" htmlFor="regulation-replacement-category">
+                  Thể loại nhận sách
+                  <select
+                    id="regulation-replacement-category"
+                    value={state.replacementCategoryId}
+                    onChange={(event) => state.setReplacementCategoryId(event.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-[#0054A6] focus:ring-2 focus:ring-[#0054A6]/15"
+                  >
+                    <option value="">Chọn thể loại</option>
+                    {state.categories.filter((category) => category.MaTheLoai !== state.deletingCat?.MaTheLoai).map((category) => (
+                      <option key={category.MaTheLoai} value={category.MaTheLoai}>{category.MaTheLoai} — {category.TenTheLoai}</option>
+                    ))}
+                  </select>
+                </label>
+              </>
+            ) : (
+              <p className="text-sm text-slate-600">Thể loại hiện không có đầu sách.</p>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" disabled={state.deletingCategory} onClick={() => state.setDeletingCat(null)}>Hủy</Button>
+              <Button variant="danger" disabled={state.deletingCategory || (Number(state.deletingCat.SoLuongSach ?? 0) > 0 && !state.replacementCategoryId)} onClick={state.confirmDeleteCategory}>
+                {state.deletingCategory ? 'Đang xóa…' : 'Chuyển sách và xóa'}
+              </Button>
+            </div>
+          </div>
+        )}
+      </ModalDialog>
     </div>
   );
 }

@@ -1,24 +1,21 @@
 ﻿import * as React from "react";
 import {
-  ArrowLeftRight,
   BarChart3,
   BookOpenCheck,
   BookCopy,
-  BookDown,
-  BookUp,
-  ClipboardCheck,
   Compass,
   CreditCard,
+  CalendarClock,
   DatabaseBackup,
   DoorOpen,
   FileUp,
   GraduationCap,
   History,
   LayoutDashboard,
-  Network,
   Newspaper,
   PackagePlus,
   Phone,
+  ShieldCheck,
   SlidersHorizontal,
   UserCircle2,
   Users,
@@ -28,16 +25,14 @@ import type { UserRole } from "../../../types/library";
 export type NavPageId =
   | "dashboard"
   | "readers"
+  | "card-renewals"
   | "reader-registrations"
   | "books"
   | "categories"
-  | "book-entry-options"
-  | "knowledge-map"
+  | "circulation"
   | "loans"
   | "returns"
   | "acquisitions"
-  | "transfers"
-  | "inventory"
   | "service-requests"
   | "fines"
   | "reports"
@@ -46,14 +41,17 @@ export type NavPageId =
   | "regulations"
   | "admin-guide"
   | "majors"
+  | "user-info"
   | "accounts"
   | "audit"
   | "backup"
   | "data-import"
   | "reader-portal"
+  | "reader-loans"
   | "reader-services"
-  | "reader-majors"
-  | "reader-about";
+  | "reader-about"
+  | "account-profile"
+  | "reader-account";
 
 export interface NavItem {
   id: NavPageId;
@@ -73,60 +71,60 @@ export const ROLE_LABELS: Record<UserRole, string> = {
 export const NAV_ITEMS: NavItem[] = [
   {
     id: "dashboard",
-    label: "Tổng quan",
-    section: "",
+    label: "Trang chủ",
+    section: "Tổng quan",
     roles: ["ADMIN", "LIBRARIAN"],
     icon: LayoutDashboard,
   },
   {
     id: "reader-portal",
-    label: "Thẻ & Lịch sử mượn",
-    section: "Cổng độc giả UIT",
+    label: "Thẻ độc giả",
+    section: "Tổng quan",
     roles: ["READER"],
-    icon: UserCircle2,
+    icon: CreditCard,
+  },
+  {
+    id: "reader-loans",
+    label: "Mượn trả sách",
+    section: "Dịch vụ",
+    roles: ["READER"],
+    icon: BookCopy,
   },
   {
     id: "reader-services",
-    label: "Đặt phòng & Yêu cầu",
-    section: "Cổng độc giả UIT",
+    label: "Đặt phòng học nhóm",
+    section: "Dịch vụ",
     roles: ["READER"],
     icon: DoorOpen,
   },
   {
-    id: "reader-majors",
-    label: "Giáo trình theo ngành",
-    section: "Học liệu & Độc giả",
-    roles: ["READER"],
-    icon: GraduationCap,
-  },
-  {
     id: "reader-about",
-    label: "Tin tức, Nội quy & CSDL",
-    section: "Cổng độc giả UIT",
+    label: "Nội quy",
+    section: "Tổng quan",
     roles: ["READER"],
     icon: Compass,
   },
   {
+    id: "account-profile",
+    label: "Thông tin cá nhân",
+    section: "Tài khoản",
+    roles: ["ADMIN", "LIBRARIAN", "READER"],
+    icon: UserCircle2,
+  },
+  {
     id: "books",
-    label: "Quản lý sách",
+    label: "Thông tin sách",
     readerLabel: "Tra cứu sách",
-    section: "Học liệu & Độc giả",
+    section: "Học liệu",
     roles: ["ADMIN", "LIBRARIAN", "READER"],
     icon: BookCopy,
   },
   {
     id: "categories",
     label: "Thể loại sách",
-    section: "Học liệu & Độc giả",
-    roles: ["LIBRARIAN"],
-    icon: BookOpenCheck,
-  },
-  {
-    id: "book-entry-options",
-    label: "Danh mục gợi ý nhập sách",
-    section: "Học liệu & Độc giả",
+    section: "Học liệu",
     roles: ["ADMIN", "LIBRARIAN"],
-    icon: SlidersHorizontal,
+    icon: BookOpenCheck,
   },
   {
     id: "data-import",
@@ -136,64 +134,36 @@ export const NAV_ITEMS: NavItem[] = [
     icon: FileUp,
   },
   {
-    id: "knowledge-map",
-    label: "Bản đồ tri thức",
-    section: "Học liệu & Độc giả",
-    roles: ["ADMIN", "LIBRARIAN", "READER"],
-    icon: Network,
-  },
-  {
     id: "acquisitions",
     label: "Bổ sung & Mua sắm",
-    section: "Học liệu & Độc giả",
+    section: "Dịch vụ",
     roles: ["ADMIN", "LIBRARIAN"],
     icon: PackagePlus,
   },
   {
-    id: "transfers",
-    label: "Điều chuyển chi nhánh",
-    section: "Học liệu & Độc giả",
-    roles: ["ADMIN", "LIBRARIAN"],
-    icon: ArrowLeftRight,
-  },
-  {
-    id: "inventory",
-    label: "Kiểm kê & Thanh lý",
-    section: "Học liệu & Độc giả",
-    roles: ["ADMIN", "LIBRARIAN"],
-    icon: ClipboardCheck,
-  },
-  {
     id: "readers",
-    label: "Lập thẻ độc giả",
-    section: "Học liệu & Độc giả",
+    label: "Thông tin độc giả",
+    section: "Độc giả",
     roles: ["ADMIN", "LIBRARIAN"],
     icon: Users,
   },
   {
-    id: "reader-registrations",
-    label: "Duyệt thẻ độc giả",
-    section: "Học liệu & Độc giả",
+    id: "card-renewals",
+    label: "Yêu cầu gia hạn thẻ",
+    section: "Độc giả",
     roles: ["ADMIN", "LIBRARIAN"],
-    icon: ClipboardCheck,
+    icon: CalendarClock,
   },
   {
-    id: "loans",
-    label: "Cho mượn sách",
-    section: "Dịch vụ",
+    id: "circulation",
+    label: "Mượn / Trả sách",
+    section: "Độc giả",
     roles: ["ADMIN", "LIBRARIAN"],
-    icon: BookUp,
-  },
-  {
-    id: "returns",
-    label: "Nhận trả sách",
-    section: "Dịch vụ",
-    roles: ["ADMIN", "LIBRARIAN"],
-    icon: BookDown,
+    icon: BookCopy,
   },
   {
     id: "service-requests",
-    label: "Yêu cầu & Đặt phòng",
+    label: "Đặt phòng",
     section: "Dịch vụ",
     roles: ["ADMIN", "LIBRARIAN"],
     icon: SlidersHorizontal,
@@ -201,7 +171,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     id: "fines",
     label: "Lập phiếu thu tiền phạt",
-    section: "Dịch vụ",
+    section: "Độc giả",
     roles: ["ADMIN", "LIBRARIAN"],
     icon: CreditCard,
   },
@@ -214,7 +184,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     id: "news",
-    label: "Tin tức & Sự kiện",
+    label: "Tin tức",
     section: "Quản trị hệ thống",
     roles: ["ADMIN"],
     icon: Newspaper,
@@ -222,14 +192,14 @@ export const NAV_ITEMS: NavItem[] = [
   {
     id: "portal-contact",
     label: "Thông tin liên hệ",
-    section: "Quản trị hệ thống",
+    section: "Hệ thống",
     roles: ["ADMIN"],
     icon: Phone,
   },
   {
     id: "majors",
     label: "Quản lý ngành học",
-    section: "Học liệu & Độc giả",
+    section: "Học liệu",
     roles: ["ADMIN"],
     icon: GraduationCap,
   },
@@ -241,11 +211,18 @@ export const NAV_ITEMS: NavItem[] = [
     icon: SlidersHorizontal,
   },
   {
-    id: "accounts",
-    label: "Quản lý tài khoản",
-    section: "Quản trị hệ thống",
+    id: "user-info",
+    label: "Thông tin người dùng",
+    section: "Hệ thống",
     roles: ["ADMIN"],
     icon: UserCircle2,
+  },
+  {
+    id: "accounts",
+    label: "Phân quyền",
+    section: "Hệ thống",
+    roles: ["ADMIN"],
+    icon: ShieldCheck,
   },
   {
     id: "audit",
@@ -257,14 +234,14 @@ export const NAV_ITEMS: NavItem[] = [
   {
     id: "backup",
     label: "Sao lưu & Khôi phục",
-    section: "Quản trị hệ thống",
+    section: "Hệ thống",
     roles: ["ADMIN"],
     icon: DatabaseBackup,
   },
   {
     id: "admin-guide",
     label: "Hướng dẫn sử dụng",
-    section: "",
+    section: "Tổng quan",
     roles: ["ADMIN"],
     icon: BookOpenCheck,
   },

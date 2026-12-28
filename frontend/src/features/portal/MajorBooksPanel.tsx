@@ -1,5 +1,4 @@
-﻿import { GraduationCap, MapPin, Network } from 'lucide-react';
-import { Button } from '../../components/ui/button';
+﻿import { GraduationCap, MapPin } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import type { Sach } from '../../types/library';
 import type { NganhHoc } from '../../types/portal';
@@ -8,14 +7,12 @@ interface MajorBooksPanelProps {
   major: NganhHoc;
   books: Sach[];
   onSelectBook: (book: Sach) => void;
-  onExploreMajorInMap: (maNganh: string) => void;
 }
 
 export function MajorBooksPanel({
   major,
   books,
   onSelectBook,
-  onExploreMajorInMap,
 }: MajorBooksPanelProps) {
   return (
     <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-xs space-y-5">
@@ -30,15 +27,6 @@ export function MajorBooksPanel({
           <h2 className="text-lg font-bold text-slate-900">{major.TenNganh}</h2>
           <p className="text-xs text-slate-600 max-w-2xl">{major.MoTaNgan}</p>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          className="gap-1.5 shrink-0"
-          onClick={() => onExploreMajorInMap(major.MaNganh)}
-        >
-          <Network className="w-4 h-4 text-[#0054A6]" />
-          Mở Bản đồ Tri thức ngành này
-        </Button>
       </div>
 
       {books.length === 0 ? (

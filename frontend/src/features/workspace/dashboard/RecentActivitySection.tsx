@@ -1,5 +1,5 @@
 ﻿import * as React from 'react';
-import { ArrowRight, BookDown, BookUp, CreditCard, Network } from 'lucide-react';
+import { ArrowRight, BookDown, BookUp, CreditCard } from 'lucide-react';
 import { SurfaceCard, SurfaceCardHeader } from '../../../components/ui/card';
 import { formatDateVn } from '../../../services/rules/dateUtils';
 import type { DashboardSummary } from '../../../types/library';
@@ -28,12 +28,6 @@ const SHORTCUTS: {
     title: 'Thu tiền phạt quá hạn',
     desc: 'Ghi nhận thanh toán và cập nhật công nợ',
     icon: CreditCard,
-  },
-  {
-    page: 'knowledge-map',
-    title: 'Bản đồ tri thức',
-    desc: 'Khám phá mạng lưới Sách – Tác giả – Thể loại',
-    icon: Network,
   },
   {
     page: 'reports',

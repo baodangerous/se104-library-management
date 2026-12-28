@@ -478,7 +478,9 @@ router.delete(
       return;
     }
 
-    // QĐ8: Strictly forbid deleting a category that has books
+    const replacementId = typeof req.body?.MaTheLoaiThayThe === "string"
+      ? req.body.MaTheLoaiThayThe.trim()
+      : "";
     const bookCnt = (
       await db
         .prepare("SELECT COUNT(*) AS cnt FROM SACH WHERE MaTheLoai = ?")
@@ -486,24 +488,44 @@ router.delete(
         cnt: number;
       }
     ).cnt;
-    if (bookCnt > 0) {
+    if (bookCnt > 0 && !replacementId) {
       res.status(400).json({
         code: "CATEGORY_IN_USE",
-        message: `Không thể xóa thể loại "${existing.TenTheLoai}" vì đang có ${bookCnt} đầu sách thuộc thể loại này (QĐ8).`,
+        message: `Thể loại đang có ${bookCnt} đầu sách. Hãy chọn thể loại nhận các đầu sách trước khi xóa.`,
       });
       return;
     }
 
-    await db.prepare("DELETE FROM THELOAI WHERE MaTheLoai = ?").run(id);
+    if (replacementId && replacementId === id) {
+      res.status(400).json({ message: "Thể loại nhận sách phải khác thể loại cần xóa." });
+      return;
+    }
+
+    if (bookCnt > 0) {
+      const replacement = await db
+        .prepare("SELECT MaTheLoai FROM THELOAI WHERE MaTheLoai = ?")
+        .get(replacementId);
+      if (!replacement) {
+        res.status(400).json({ message: "Không tìm thấy thể loại nhận sách." });
+        return;
+      }
+    }
+
+    await db.transaction(async () => {
+      if (bookCnt > 0) {
+        await db.prepare("UPDATE SACH SET MaTheLoai = ? WHERE MaTheLoai = ?").run(replacementId, id);
+      }
+      await db.prepare("DELETE FROM THELOAI WHERE MaTheLoai = ?").run(id);
+    });
     await writeAuditLog({
       MaTaiKhoan: req.user!.MaTaiKhoan,
       TenDangNhap: req.user!.TenDangNhap,
       VaiTro: req.user!.VaiTro,
       HanhDong: "XOA_THE_LOAI",
       BangTacDong: "THELOAI",
-      ChiTiet: `Xóa thể loại sách ${id} – ${existing.TenTheLoai}.`,
+      ChiTiet: `Xóa thể loại sách ${id} – ${existing.TenTheLoai}; chuyển ${bookCnt} đầu sách${bookCnt > 0 ? ` sang ${replacementId}` : ""}.`,
     });
-    res.json({ success: true });
+    res.json({ success: true, booksMoved: bookCnt });
   },
 );
 
@@ -576,20 +598,21 @@ router.post(
       }
     }
 
+    const initialPasswordHash = await bcrypt.hash("123456789", 12);
+
     const created = await withPostgresTransaction(async (tx) => {
-      // Non-login sentinel satisfies the existing NOT NULL column. No default password.
       const account = await tx.one<{ MaTaiKhoan: number }>(
         `INSERT INTO taikhoan (tendangnhap, matkhauhash, hoten, email, vaitro, madocgia, trangthai, ngaytao)
-         VALUES ($1, '!', $2, $3, $4, $5, 'PENDING', $6)
+         VALUES ($1, $2, $3, $4, $5, $6, 'PENDING', $7)
          ON CONFLICT (madocgia) WHERE madocgia IS NOT NULL DO NOTHING
          RETURNING mataikhoan AS "MaTaiKhoan", tendangnhap, hoten, email, vaitro, madocgia, trangthai, ngaytao`,
-        [d.TenDangNhap, d.HoTen, d.Email.toLowerCase(), d.VaiTro, maDocGia, todayIsoDate()],
+        [d.TenDangNhap, initialPasswordHash, d.HoTen, d.Email.toLowerCase(), d.VaiTro, maDocGia, todayIsoDate()],
       );
       if (!account) return null;
       await writeAuditLog({
         MaTaiKhoan: req.user!.MaTaiKhoan, TenDangNhap: req.user!.TenDangNhap,
         VaiTro: req.user!.VaiTro, HanhDong: "TAO_TAI_KHOAN", BangTacDong: "TAIKHOAN",
-        ChiTiet: "Tạo tài khoản chờ kích hoạt " + d.TenDangNhap,
+        ChiTiet: "Tạo tài khoản chờ xác nhận email " + d.TenDangNhap,
       });
       return account;
     });
@@ -645,8 +668,8 @@ router.put(
       return;
     }
 
-    if (existing.TrangThai === "PENDING") {
-      return res.status(409).json({ error: "Pending accounts must be activated by the recipient." });
+    if (existing.TrangThai === "PENDING" || existing.TrangThai === "PENDING_APPROVAL") {
+      return res.status(409).json({ error: "Tài khoản đang chờ xác nhận hoặc duyệt; hãy xử lý trạng thái trước khi sửa." });
     }
     const parsed = updateAccountSchema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);

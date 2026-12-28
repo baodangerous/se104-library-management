@@ -1,20 +1,41 @@
-﻿import * as React from 'react';
-import { Pencil, Trash2 } from 'lucide-react';
-import { Button } from '../../../components/ui/button';
-import type { DataTableColumn } from '../../../components/ui/data-table';
-import { formatDateVn, formatVnd } from '../../../services/rules/dateUtils';
-import type { Sach } from '../../../types/library';
+import * as React from "react";
+import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { Button } from "../../../components/ui/button";
+import type { DataTableColumn } from "../../../components/ui/data-table";
+import { formatDateVn, formatVnd } from "../../../services/rules/dateUtils";
+import type { Sach } from "../../../types/library";
 
 export function buildBookColumns(
   canEdit: boolean,
   canDelete: boolean,
   onEdit: (book: Sach) => void,
-  onDelete: (book: Sach) => void
+  onDelete: (book: Sach) => void,
+  onShowCopies: (book: Sach) => void,
+  onShowDetails: (book: Sach) => void,
 ): DataTableColumn<Sach>[] {
   const base: DataTableColumn<Sach>[] = [
     {
-      accessorKey: 'MaSach',
-      header: 'Mã sách',
+      id: "cover",
+      header: "Bìa sách",
+      cell: ({ row }) => (
+        <div className="h-16 w-12 overflow-hidden rounded-md border border-slate-200 bg-slate-100">
+          {row.original.AnhBia ? (
+            <img
+              src={row.original.AnhBia}
+              alt={`Bìa sách ${row.original.TenSach}`}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <div className="flex h-full items-center justify-center px-1 text-center text-[9px] text-slate-400">
+              Chưa có bìa
+            </div>
+          )}
+        </div>
+      ),
+    },
+    {
+      accessorKey: "MaSach",
+      header: "Mã sách",
       cell: ({ row }) => (
         <span className="font-mono text-xs font-semibold text-slate-900">
           {row.original.MaSach}
@@ -22,47 +43,65 @@ export function buildBookColumns(
       ),
     },
     {
-      accessorKey: 'TenSach',
-      header: 'Tên sách & Tác giả',
+      accessorKey: "TenSach",
+      header: "Tên sách",
       cell: ({ row }) => (
-        <div className="max-w-md">
-          <p className="font-medium text-slate-900">{row.original.TenSach}</p>
-          <p className="text-xs text-slate-500 mt-0.5">
-            {row.original.TacGiaList.join(', ')} · {row.original.NhaXuatBan} (
-            {row.original.NamXuatBan})
+        <div className="min-w-0">
+          <p
+            className="line-clamp-2 text-sm font-semibold leading-5 text-slate-900"
+            title={row.original.TenSach}
+          >
+            {row.original.TenSach}
           </p>
         </div>
       ),
     },
     {
-      accessorKey: 'TenTheLoai',
-      header: 'Thể loại',
-      cell: ({ row }) => (
-        <span className="text-xs text-slate-700">{row.original.TenTheLoai}</span>
-      ),
-    },
-    {
-      accessorKey: 'NgayNhap',
-      header: 'Ngày nhập',
-      cell: ({ row }) => (
-        <span className="font-mono text-xs tabular-nums text-slate-600">
-          {formatDateVn(row.original.NgayNhap)}
-        </span>
-      ),
-    },
-    {
-      id: 'copies',
-      header: 'Bản sao sẵn / tổng',
+      id: "authors",
+      header: "Tác giả",
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="rounded-md bg-blue-50 px-2.5 py-1 text-xs font-semibold tabular-nums text-[#0054A6]">
-          {row.original.SoBanSaoSanSang ?? 0} / {row.original.TongSoBanSao ?? 0}
+        <p className="line-clamp-2 text-xs leading-5 text-slate-600" title={row.original.TacGiaList?.join(", ") || "Chưa cập nhật tác giả"}>
+          {row.original.TacGiaList?.join(", ") || "Chưa cập nhật tác giả"}
+        </p>
+      ),
+    },
+    {
+      id: "publisher",
+      header: "Nhà xuất bản",
+      enableSorting: false,
+      cell: ({ row }) => (
+        <p className="line-clamp-2 text-xs leading-5 text-slate-600" title={`${row.original.NhaXuatBan} (${row.original.NamXuatBan})`}>
+          {row.original.NhaXuatBan} ({row.original.NamXuatBan})
+        </p>
+      ),
+    },
+    {
+      accessorKey: "TenTheLoai",
+      header: "Thể loại",
+      cell: ({ row }) => (
+        <span className="text-xs text-slate-700">
+          {row.original.TenTheLoai}
         </span>
       ),
     },
     {
-      accessorKey: 'TriGia',
-      header: 'Trị giá',
+      id: "copies",
+      header: "Số lượng",
+      enableSorting: false,
+      cell: ({ row }) => (
+        <button
+          type="button"
+          onClick={() => onShowCopies(row.original)}
+          className="rounded-md bg-blue-50 px-2.5 py-1.5 text-left text-xs font-semibold tabular-nums text-[#0054A6] hover:bg-blue-100"
+        >
+          <span className="block">{row.original.SoLuong ?? 0}</span>
+        </button>
+      ),
+    },
+    {
+      accessorKey: "TriGia",
+      header: "Trị giá",
       cell: ({ row }) => (
         <span className="font-mono text-xs tabular-nums text-slate-700">
           {formatVnd(row.original.TriGia)}
@@ -70,15 +109,25 @@ export function buildBookColumns(
       ),
     },
     {
-      accessorKey: 'TinhTrang',
-      header: 'Tình trạng',
+      accessorKey: "TinhTrang",
+      header: "Tình trạng",
       cell: ({ row }) => {
-        const available = row.original.TinhTrang === 'Có sẵn';
+        if (canEdit) {
+          const remainingCopies = Number(row.original.SoLuong ?? 0);
+          return (
+            <span className={`text-xs font-semibold tabular-nums ${remainingCopies > 0 ? "text-emerald-700" : "text-rose-700"}`}>
+              Còn: {remainingCopies}
+            </span>
+          );
+        }
+        const available = row.original.TinhTrang === "Có sẵn";
         return (
           <div className="text-xs">
             <p
               className={
-                available ? 'text-emerald-700 font-semibold' : 'text-amber-700 font-semibold'
+                available
+                  ? "text-emerald-700 font-semibold"
+                  : "text-amber-700 font-semibold"
               }
             >
               {row.original.TinhTrang}
@@ -94,16 +143,22 @@ export function buildBookColumns(
     },
   ];
 
-  if (!canEdit && !canDelete) return base;
-
   return [
     ...base,
     {
-      id: 'actions',
-      header: 'Thao tác',
+      id: "actions",
+      header: "Thao tác",
       enableSorting: false,
       cell: ({ row }) => (
         <div className="flex items-center gap-1">
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={`Xem tất cả thông tin sách ${row.original.TenSach}`}
+            onClick={() => onShowDetails(row.original)}
+          >
+            <MoreHorizontal className="w-4 h-4 text-slate-600" />
+          </Button>
           {canEdit ? (
             <Button
               variant="ghost"
@@ -129,4 +184,3 @@ export function buildBookColumns(
     },
   ];
 }
-

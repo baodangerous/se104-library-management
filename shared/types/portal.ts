@@ -11,8 +11,8 @@ export type ChuongTrinhDaoTao = 'ĐH chính quy' | 'CT Tiếng Anh' | 'Sau ĐH';
 export type PortalTabId =
   | 'home'
   | 'catalog'
+  | 'news'
   | 'majors'
-  | 'knowledge-map'
   | 'services'
   | 'about';
 

@@ -16,8 +16,8 @@ interface CommandPaletteModalProps {
 const PAGE_LINKS: Array<{ tab: PortalTabId; label: string; hint: string }> = [
   { tab: 'home', label: 'Trang chủ & Hướng dẫn không gian', hint: '#/' },
   { tab: 'catalog', label: 'Tra cứu danh mục & Sách mới', hint: '#/catalog' },
+  { tab: 'news', label: 'Tin tức & Sự kiện thư viện', hint: '#/news' },
   { tab: 'majors', label: 'CSDL 12 ngành đào tạo UIT', hint: '#/majors' },
-  { tab: 'knowledge-map', label: 'Bản đồ Tri thức Học liệu', hint: '#/knowledge-map' },
   { tab: 'services', label: 'Đặt phòng học nhóm & Đề xuất sách', hint: '#/services' },
   { tab: 'about', label: 'Giới thiệu, Lịch phục vụ & Nội quy', hint: '#/about' },
 ];
@@ -58,7 +58,7 @@ export function CommandPaletteModal({
       open={open}
       onOpenChange={onOpenChange}
       title="Tìm kiếm nhanh (Ctrl + K)"
-      description="Tìm nhanh đầu sách, trang chức năng hoặc mở Bản đồ Tri thức UIT."
+      description="Tìm nhanh đầu sách và các trang chức năng của thư viện."
       maxWidthClass="max-w-xl"
     >
       <div className="space-y-4">
@@ -134,11 +134,7 @@ export function CommandPaletteModal({
                   className="px-3 py-2 rounded-lg border border-slate-200 hover:border-[#1556d6]/50 text-left flex items-center justify-between gap-2 cursor-pointer"
                 >
                   <span className="inline-flex items-center gap-2 text-xs font-medium text-slate-800 truncate">
-                    {p.tab === 'knowledge-map' ? (
-                      <Sparkles className="w-3.5 h-3.5 text-[#0054A6] shrink-0" />
-                    ) : (
-                      <Compass className="w-3.5 h-3.5 text-[#0054A6] shrink-0" />
-                    )}
+                    <Compass className="w-3.5 h-3.5 text-[#0054A6] shrink-0" />
                     <span className="truncate">{p.label}</span>
                   </span>
                   <span className="text-[10px] font-mono text-slate-400 shrink-0">{p.hint}</span>

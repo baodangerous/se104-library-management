@@ -85,7 +85,7 @@ export function AccountFormModal({
           <p className="text-xs text-slate-500">
             {editing
               ? "Email dùng để đăng nhập vào thư viện."
-              : "Người nhận sẽ có 30 phút để mở liên kết kích hoạt và tự đặt mật khẩu."}
+              : "Người nhận sẽ nhận mật khẩu ban đầu 123456789 và liên kết email để xác nhận, kích hoạt tài khoản."}
           </p>
         </div>
 

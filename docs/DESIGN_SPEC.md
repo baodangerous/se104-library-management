@@ -1,11 +1,11 @@
-# DESIGN_SPEC.md — UIT Library (Knowledge Grid)
+# DESIGN_SPEC.md — UIT Library
 
 ## 1. Product Vision & Strategy
 UIT Library is a unified university library platform for **Trường Đại học Công nghệ Thông tin — ĐHQG-HCM (UIT–VNUHCM)** combining:
-1. **Reader Discovery Portal**: Search, filter, 3D symbolic/cover browsing, interactive Obsidian-style Knowledge Map, room booking, document suggestions, personal loan/fine history, online fine payment, and self-service card lifecycle.
+1. **Reader Discovery Portal**: Search, filter, book cover browsing, room booking, document suggestions, personal loan/fine history, online fine payment, and self-service card lifecycle.
 2. **Role-Specific Operational Workspace**: Dedicated workspaces for **3 roles** (`READER`, `LIBRARIAN`, `ADMIN`) backed by Supabase PostgreSQL and an Express REST API.
 
-## 2. Visual Concept: KNOWLEDGE GRID
+## 2. Visual Concept: LIBRARY DISCOVERY
 - **Palette & Tokens**: Deep navy (`#030a24` / `#0054A6`), technology blue (`#1556d6`), accent cyan (`#4de1ff`), alert amber/rose, and clean off-white (`#f8fafc`).
 - **Typography**: Unified `Inter` sans-serif across all UI surfaces with strict numeric clarity (`tabular-nums`) and Vietnamese diacritic support.
 - **Density Rule**: Visual-first scanning — compact headers, tabular operational grids, status badges, and modal/drawer progressive disclosure instead of long prose walls.

@@ -27,6 +27,7 @@ interface DataTableProps<TData extends RowData> {
   emptyTitle?: string;
   emptyDescription?: string;
   pageSize?: number;
+  resizable?: boolean;
 }
 
 export function DataTable<TData extends RowData>({
@@ -36,8 +37,10 @@ export function DataTable<TData extends RowData>({
   emptyTitle = "Chưa có dữ liệu",
   emptyDescription = "Không tìm thấy bản ghi phù hợp với điều kiện lọc hiện tại.",
   pageSize = 10,
+  resizable = false,
 }: DataTableProps<TData>) {
   const [sorting, setSorting] = React.useState<SortingState>([]);
+  const [columnWidths, setColumnWidths] = React.useState<Record<string, number>>({});
 
   const table = useLegacyTable<TData>({
     data,
@@ -79,10 +82,28 @@ export function DataTable<TData extends RowData>({
   const pageCount = table.getPageCount();
   const currentPage = table.getState().pagination.pageIndex + 1;
 
+  function startResize(event: React.PointerEvent<HTMLDivElement>, columnId: string) {
+    if (!resizable) return;
+    event.preventDefault();
+    const startX = event.clientX;
+    const header = event.currentTarget.parentElement;
+    const startWidth = header?.getBoundingClientRect().width ?? 150;
+    const onMove = (moveEvent: PointerEvent) => {
+      const nextWidth = Math.max(84, Math.min(720, startWidth + moveEvent.clientX - startX));
+      setColumnWidths((current) => ({ ...current, [columnId]: nextWidth }));
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  }
+
   return (
     <div>
       <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse">
+        <table className={cn("w-full text-left border-collapse", resizable && "min-w-max table-fixed")}>
           <thead>
             {table.getHeaderGroups().map((headerGroup) => (
               <tr
@@ -94,7 +115,8 @@ export function DataTable<TData extends RowData>({
                   return (
                     <th
                       key={header.id}
-                      className="px-4 py-3.5 text-[11px] font-bold uppercase tracking-wide text-slate-500 whitespace-nowrap"
+                      style={columnWidths[header.column.id] ? { width: columnWidths[header.column.id], minWidth: columnWidths[header.column.id] } : undefined}
+                      className="relative px-4 py-3.5 text-[11px] font-bold uppercase tracking-wide text-slate-500 whitespace-nowrap"
                     >
                       {header.isPlaceholder ? null : canSort ? (
                         <button
@@ -114,6 +136,15 @@ export function DataTable<TData extends RowData>({
                           header.getContext(),
                         )
                       )}
+                      {resizable && !header.isPlaceholder ? (
+                        <div
+                          role="separator"
+                          aria-label={`Điều chỉnh độ rộng cột ${String(header.column.columnDef.header ?? header.column.id)}`}
+                          aria-orientation="vertical"
+                          onPointerDown={(event) => startResize(event, header.column.id)}
+                          className="absolute right-0 top-0 z-10 h-full w-2 cursor-col-resize touch-none hover:bg-[#0054A6]/20"
+                        />
+                      ) : null}
                     </th>
                   );
                 })}
@@ -129,6 +160,7 @@ export function DataTable<TData extends RowData>({
                 {row.getVisibleCells().map((cell) => (
                   <td
                     key={cell.id}
+                    style={columnWidths[cell.column.id] ? { width: columnWidths[cell.column.id], minWidth: columnWidths[cell.column.id] } : undefined}
                     className={cn("px-4 py-3 text-slate-700 align-middle")}
                   >
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}
