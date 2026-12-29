@@ -180,6 +180,7 @@ const fieldAliases: Record<string, string> = {
   email: "Email",
   address: "DiaChi",
   categoryId: "MaTheLoai",
+  replacementCategoryId: "MaTheLoaiThayThe",
   title: "TieuDe",
   summary: "TomTat",
   content: "NoiDung",

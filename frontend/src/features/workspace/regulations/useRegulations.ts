@@ -42,33 +42,31 @@ export function useRegulations() {
     loadData();
   }, [loadData]);
 
-  function updateParamField(key: keyof Omit<ThamSo, 'MaThamSo'>, value: number) {
-    setParams((prev) => (prev ? { ...prev, [key]: value } : prev));
-  }
-
-  async function saveParams(e: React.FormEvent) {
-    e.preventDefault();
-    if (!params) return;
+  async function saveParamField(key: keyof Omit<ThamSo, 'MaThamSo'>, value: number): Promise<boolean> {
+    if (!params) return false;
     const payload = {
-      TuoiToiThieu: Number(params.TuoiToiThieu),
-      TuoiToiDa: Number(params.TuoiToiDa),
-      ThoiHanThe: Number(params.ThoiHanThe),
-      KhoangCachNamXuatBan: Number(params.KhoangCachNamXuatBan),
-      SoSachMuonToiDa: Number(params.SoSachMuonToiDa),
-      SoNgayMuonToiDa: Number(params.SoNgayMuonToiDa),
+      TuoiToiThieu: Number(key === 'TuoiToiThieu' ? value : params.TuoiToiThieu),
+      TuoiToiDa: Number(key === 'TuoiToiDa' ? value : params.TuoiToiDa),
+      ThoiHanThe: Number(key === 'ThoiHanThe' ? value : params.ThoiHanThe),
+      KhoangCachNamXuatBan: Number(key === 'KhoangCachNamXuatBan' ? value : params.KhoangCachNamXuatBan),
+      SoSachMuonToiDa: Number(key === 'SoSachMuonToiDa' ? value : params.SoSachMuonToiDa),
+      SoNgayMuonToiDa: Number(key === 'SoNgayMuonToiDa' ? value : params.SoNgayMuonToiDa),
+      TienPhatMoiNgay: Number(key === 'TienPhatMoiNgay' ? value : params.TienPhatMoiNgay ?? 1000),
     };
     const check = validateRegulationParams(payload);
     if (!check.valid) {
       toast.error(check.error || 'Tham số không hợp lệ');
-      return;
+      return false;
     }
     try {
       setSavingParams(true);
       const updated = await adminService.updateParams(payload);
       setParams(updated);
-      toast.success('Đã cập nhật quy định hoạt động thư viện.');
+      toast.success('Đã lưu tham số quy định.');
+      return true;
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Không thể lưu quy định');
+      return false;
     } finally {
       setSavingParams(false);
     }
@@ -93,8 +91,11 @@ export function useRegulations() {
     try {
       setSavingCat(true);
       if (editingCat) {
-        await adminService.updateCategory(editingCat.MaTheLoai, catName.trim());
-        toast.success('Đã cập nhật tên thể loại.');
+        await adminService.updateCategory(editingCat.MaTheLoai, {
+          MaTheLoai: catCode.trim().toUpperCase(),
+          TenTheLoai: catName.trim(),
+        });
+        toast.success('Đã cập nhật mã và tên thể loại.');
       } else {
         await adminService.createCategory({
           MaTheLoai: catCode.trim().toUpperCase(),
@@ -153,8 +154,7 @@ export function useRegulations() {
     replacementCategoryId,
     setReplacementCategoryId,
     deletingCategory,
-    updateParamField,
-    saveParams,
+    saveParamField,
     openAddCategory,
     openEditCategory,
     saveCategory,

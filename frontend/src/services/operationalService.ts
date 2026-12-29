@@ -1,16 +1,12 @@
 import type {
   ChiNhanh,
   DanhGiaSach,
-  DonDatMua,
   GiaoDichThanhToan,
-  KeHoachMuaSam,
   KeSach,
   LichSuCauHinh,
   NgoaiLeMuon,
-  NhaCungCap,
   PhamViChiNhanh,
   PhieuDieuChinh,
-  PhieuTiepNhan,
   QuyenItem,
   TaiNguyenSo,
   TheThuVien,
@@ -123,70 +119,6 @@ export const operationalService = {
   // Effective-dated Config History
   getRegulationHistory(): Promise<LichSuCauHinh[]> {
     return apiRequest('/ops/regulations/history');
-  },
-
-  // Acquisitions
-  getAcquisitions(): Promise<{
-    plans: KeHoachMuaSam[];
-    suppliers: NhaCungCap[];
-    orders: DonDatMua[];
-    receipts: PhieuTiepNhan[];
-    suggestions: Array<{
-      MaYeuCau: string;
-      TenTaiLieu: string;
-      TacGia: string;
-      MaNganh: string;
-      NguoiGui: string;
-      Email: string;
-      LyDo: string;
-      NgayGui: string;
-      TrangThai: string;
-    }>;
-  }> {
-    return apiRequest('/ops/acquisitions');
-  },
-  createPlan(payload: {
-    TenKeHoach: string;
-    NganSach: number;
-    NgayBatDau: string;
-    NgayKetThuc?: string;
-  }): Promise<{ MaKeHoach: string }> {
-    return apiRequest('/ops/acquisitions/plans', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-  },
-  createSupplier(payload: {
-    TenNCC: string;
-    DiaChi?: string;
-    SDT?: string;
-    Email?: string;
-  }): Promise<{ MaNCC: string }> {
-    return apiRequest('/ops/acquisitions/suppliers', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-  },
-  createOrder(payload: {
-    MaKeHoach: string;
-    MaNCC: string;
-    ChiTiet: Array<{ TenTaiLieuDat: string; SoLuongDat: number; DonGia: number }>;
-  }): Promise<{ MaDonDatMua: string; TongTien: number }> {
-    return apiRequest('/ops/acquisitions/orders', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-  },
-  receiveOrder(payload: {
-    MaDonDatMua: string;
-    SoLuongThucNhan: number;
-    TinhTrangHang: 'Đạt' | 'Thiếu' | 'Thừa' | 'Lỗi chất lượng';
-    GhiChuChenhLech?: string;
-  }): Promise<{ MaPhieuTiepNhan: string; TrangThaiDon: string }> {
-    return apiRequest('/ops/acquisitions/receive', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
   },
 
   // Finance Reconciliation, Adjustments & Online Payment

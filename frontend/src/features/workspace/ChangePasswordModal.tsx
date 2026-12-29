@@ -1,12 +1,12 @@
-﻿import * as React from 'react';
-import { registrationPasswordError } from '@se104/library-shared/lib/registrationPassword';
-import { PasswordRequirements } from '../../components/ui/PasswordRequirements';
-import { KeyRound } from 'lucide-react';
-import { toast } from 'sonner';
-import { Button } from '../../components/ui/button';
-import { ModalDialog } from '../../components/ui/dialog';
-import { Input, Label } from '../../components/ui/input';
-import { authService } from '../../services/authService';
+﻿import * as React from "react";
+import { registrationPasswordError } from "@se104/library-shared/lib/registrationPassword";
+import { PasswordRequirements } from "../../components/ui/PasswordRequirements";
+import { KeyRound } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "../../components/ui/button";
+import { ModalDialog } from "../../components/ui/dialog";
+import { Input, Label } from "../../components/ui/input";
+import { authService } from "../../services/authService";
 
 interface ChangePasswordModalProps {
   open: boolean;
@@ -19,16 +19,16 @@ export function ChangePasswordModal({
   username,
   onOpenChange,
 }: ChangePasswordModalProps) {
-  const [currentPassword, setCurrentPassword] = React.useState('');
-  const [newPassword, setNewPassword] = React.useState('');
-  const [confirmPassword, setConfirmPassword] = React.useState('');
+  const [currentPassword, setCurrentPassword] = React.useState("");
+  const [newPassword, setNewPassword] = React.useState("");
+  const [confirmPassword, setConfirmPassword] = React.useState("");
   const [saving, setSaving] = React.useState(false);
 
   React.useEffect(() => {
     if (!open) {
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
     }
   }, [open]);
 
@@ -40,16 +40,20 @@ export function ChangePasswordModal({
       return;
     }
     if (newPassword !== confirmPassword) {
-      toast.error('Xác nhận mật khẩu mới không khớp.');
+      toast.error("Xác nhận mật khẩu mới không khớp.");
       return;
     }
     setSaving(true);
     try {
-      const res = await authService.changePassword(currentPassword, newPassword, confirmPassword);
-      toast.success(res.message || 'Đổi mật khẩu thành công.');
+      const res = await authService.changePassword(
+        currentPassword,
+        newPassword,
+        confirmPassword,
+      );
+      toast.success(res.message || "Đổi mật khẩu thành công.");
       onOpenChange(false);
     } catch (err: any) {
-      toast.error(err?.message || 'Không thể đổi mật khẩu.');
+      toast.error(err?.message || "Không thể đổi mật khẩu.");
     } finally {
       setSaving(false);
     }
@@ -104,17 +108,19 @@ export function ChangePasswordModal({
           />
         </div>
         <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+          >
             Hủy
           </Button>
           <Button type="submit" disabled={saving} className="gap-1.5">
             <KeyRound className="w-4 h-4" />
-            {saving ? 'Đang cập nhật...' : 'Lưu mật khẩu mới'}
+            {saving ? "Đang cập nhật..." : "Lưu mật khẩu mới"}
           </Button>
         </div>
       </form>
     </ModalDialog>
   );
 }
-
-

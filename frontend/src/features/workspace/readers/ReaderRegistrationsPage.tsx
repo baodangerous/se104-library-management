@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Check, Plus, RefreshCw, UserRoundCheck, UserRoundX } from 'lucide-react';
+import { Check, RefreshCw, UserRoundCheck, UserRoundX } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '../../../components/ui/button';
 import { Card, CardBody, CardHeader } from '../../../components/ui/card';
@@ -26,8 +26,6 @@ export function ReaderRegistrationsPage({ onCountChange, embedded = false }: { o
   const [busyEmail, setBusyEmail] = React.useState('');
   const [reason, setReason] = React.useState('');
   const [rejecting, setRejecting] = React.useState<ReaderRegistrationRequest | null>(null);
-  const [createAccountOpen, setCreateAccountOpen] = React.useState(false);
-  const [newAccount, setNewAccount] = React.useState({ HoTen: '', Email: '' });
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -140,24 +138,6 @@ export function ReaderRegistrationsPage({ onCountChange, embedded = false }: { o
     }
   }
 
-  async function createReaderAccount(event: React.FormEvent) {
-    event.preventDefault();
-    setBusyEmail('new-reader-account');
-    try {
-      const result = await authService.createReaderAccount({ HoTen: newAccount.HoTen.trim(), Email: newAccount.Email.trim() });
-      toast.success(result.emailSent
-        ? 'Đã tạo tài khoản chờ xác nhận và gửi email. Mật khẩu ban đầu: 123456789.'
-        : 'Đã tạo tài khoản chờ xác nhận, nhưng email chưa gửi được. Hãy thử gửi lại sau.');
-      setNewAccount({ HoTen: '', Email: '' });
-      setCreateAccountOpen(false);
-      await load();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Không thể tạo tài khoản độc giả.');
-    } finally {
-      setBusyEmail('');
-    }
-  }
-
   async function resendReaderInvite(account: PendingAccountApproval) {
     setBusyEmail(account.Email);
     try {
@@ -214,10 +194,10 @@ export function ReaderRegistrationsPage({ onCountChange, embedded = false }: { o
         eyebrow="Hồ sơ độc giả"
         title="Duyệt thẻ độc giả"
         description="Duyệt để cấp thẻ cho tài khoản hiện có. Nếu từ chối, hãy nêu rõ lý do để độc giả sửa và gửi lại."
-        actions={<div className="flex gap-2"><Button size="sm" onClick={() => setCreateAccountOpen(true)} className="gap-1.5"><Plus className="h-4 w-4" /> Tạo tài khoản độc giả</Button><Button variant="outline" size="sm" onClick={() => void load()} disabled={loading} className="gap-1.5"><RefreshCw className="h-4 w-4" /> Làm mới</Button></div>}
+        actions={<Button variant="outline" size="sm" onClick={() => void load()} disabled={loading} className="gap-1.5"><RefreshCw className="h-4 w-4" /> Làm mới</Button>}
       />}
       {embedded && <div className="flex justify-end">
-        <div className="flex gap-2"><Button size="sm" onClick={() => setCreateAccountOpen(true)} className="gap-1.5"><Plus className="h-4 w-4" /> Tạo tài khoản độc giả</Button><Button variant="outline" size="sm" onClick={() => void load()} disabled={loading} className="gap-1.5"><RefreshCw className="h-4 w-4" /> Làm mới danh sách chờ</Button></div>
+        <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading} className="gap-1.5"><RefreshCw className="h-4 w-4" /> Làm mới danh sách chờ</Button>
       </div>}
       <Card>
         <CardHeader title={`Tài khoản chờ xác nhận hoặc duyệt (${pendingAccounts.length})`} description="Tài khoản tự đăng ký cần thủ thư/admin duyệt; tài khoản do nhân viên tạo cần người dùng xác nhận email trước khi đăng nhập." />
@@ -245,13 +225,6 @@ export function ReaderRegistrationsPage({ onCountChange, embedded = false }: { o
           )}
         </CardBody>
       </Card>
-      <ModalDialog open={createAccountOpen} onOpenChange={(open) => { if (!busyEmail) setCreateAccountOpen(open); }} title="Tạo tài khoản độc giả" description="Hệ thống gửi email xác nhận đến độc giả. Mật khẩu ban đầu là 123456789; sau khi xác nhận, độc giả có thể đăng nhập và được đưa vào danh sách lập thẻ.">
-        <form className="space-y-4" onSubmit={createReaderAccount}>
-          <label className="block text-sm font-medium">Họ và tên<TextInput className="mt-1" required minLength={2} value={newAccount.HoTen} onChange={(event) => setNewAccount((current) => ({ ...current, HoTen: event.target.value }))} /></label>
-          <label className="block text-sm font-medium">Email<TextInput className="mt-1" type="email" required value={newAccount.Email} onChange={(event) => setNewAccount((current) => ({ ...current, Email: event.target.value }))} /></label>
-          <div className="flex justify-end"><Button type="submit" disabled={Boolean(busyEmail)}>{busyEmail === 'new-reader-account' ? 'Đang tạo...' : 'Tạo và gửi email'}</Button></div>
-        </form>
-      </ModalDialog>
       {queue.length > 0 && (
         <Card>
           <CardHeader title={`Cấp lại thẻ báo mất (${queue.length})`} description="Xác minh giấy tờ tại quầy trước khi cấp lại thẻ bị mất. Yêu cầu gia hạn nằm ở mục riêng trên navigation." />

@@ -6,7 +6,7 @@ import { Card, CardBody, CardHeader } from '../../../components/ui/card';
 import { Input, Label } from '../../../components/ui/input';
 import { WorkspacePageHeader } from '../../../components/ui/workspace-header';
 import { portalService } from '../../../services/portalService';
-import type { PortalContactInfo, PortalDaySchedule } from '../../../types/portal';
+import type { PortalAboutContent, PortalContactInfo, PortalDaySchedule } from '../../../types/portal';
 
 const DAYS = [
   { value: 1, label: 'Thứ 2' }, { value: 2, label: 'Thứ 3' },
@@ -22,6 +22,13 @@ const DEFAULT_SCHEDULE: PortalDaySchedule[] = DAYS.map(({ value }) => ({
 }));
 const EMPTY_CONTACT: PortalContactInfo = {
   hotline: '', emailAddress: '', physicalAddress: '', weeklySchedule: DEFAULT_SCHEDULE,
+  aboutPage: {
+    eyebrow: 'Welcome to UIT',
+    title: 'Thư viện UIT',
+    description: 'Như thấu kính phóng đại giúp nhìn rõ từng chi tiết tri thức, Thư viện UIT kết nối sinh viên với không gian đọc hiện đại, phòng thảo luận nhóm tiện nghi và hệ thống học liệu chuyên sâu về Công nghệ Thông tin, Trí tuệ Nhân tạo, An toàn Thông tin và Thiết kế Vi mạch.',
+    quote: 'Từ khuôn viên xanh UIT đến kho tàng tri thức mở - mỗi lần tra cứu là một góc nhìn mới.',
+    bannerImageUrl: '/resources/library/welcome-uit-lens.jpg',
+  },
 };
 type SpecialHours = { enabled: boolean; closed: boolean; startTime: string; endTime: string };
 
@@ -61,7 +68,7 @@ export function PortalContactPage() {
         setSpecialHours(differences);
         setSpecialEnabled(Object.keys(differences).length > 0);
       })
-      .catch((error) => toast.error(error instanceof Error ? error.message : 'Không tải được thông tin liên hệ.'))
+      .catch((error) => toast.error(error instanceof Error ? error.message : 'Không tải được thông tin website.'))
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
@@ -84,9 +91,9 @@ export function PortalContactPage() {
     try {
       const saved = await portalService.savePortalContactInfo({ ...form, weeklySchedule: buildSchedule() });
       setForm(saved);
-      toast.success('Đã cập nhật thông tin liên hệ và giờ phục vụ trên website.');
+      toast.success('Đã cập nhật nội dung website.');
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Không lưu được thông tin liên hệ.');
+      toast.error(error instanceof Error ? error.message : 'Không lưu được thông tin website.');
     } finally {
       setSaving(false);
     }
@@ -94,6 +101,10 @@ export function PortalContactPage() {
 
   function update<K extends keyof PortalContactInfo>(key: K, value: PortalContactInfo[K]) {
     setForm((current) => ({ ...current, [key]: value }));
+  }
+
+  function updateAbout<K extends keyof PortalAboutContent>(key: K, value: PortalAboutContent[K]) {
+    setForm((current) => ({ ...current, aboutPage: { ...current.aboutPage, [key]: value } }));
   }
 
   function toggleCommonDay(day: number) {
@@ -114,13 +125,43 @@ export function PortalContactPage() {
     <div className="space-y-6">
       <WorkspacePageHeader
         eyebrow="Nội dung website"
-        title="Thông tin liên hệ"
-        description="Các nội dung này hiển thị ở chân trang và hộp Liên hệ & Đóng góp ý kiến của website chính."
+        title="Thông tin website"
       />
       <Card>
-        <CardHeader title="Thông tin thư viện" description="Chỉ quản trị viên được cập nhật nội dung này." />
+        <CardHeader title="Nội dung trang Giới thiệu" />
         <CardBody>
           <form onSubmit={save} className="max-w-4xl space-y-6">
+            <section className="space-y-4 rounded-xl border border-slate-200 p-4 sm:p-5">
+              <h3 className="text-sm font-semibold text-slate-900">Banner giới thiệu</h3>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="about-eyebrow">Nhãn phía trên tiêu đề</Label>
+                  <Input id="about-eyebrow" maxLength={80} value={form.aboutPage.eyebrow} disabled={loading || saving} onChange={(event) => updateAbout('eyebrow', event.target.value)} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="about-title">Tiêu đề</Label>
+                  <Input id="about-title" required maxLength={120} value={form.aboutPage.title} disabled={loading || saving} onChange={(event) => updateAbout('title', event.target.value)} />
+                </div>
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label htmlFor="about-description">Nội dung giới thiệu</Label>
+                  <textarea id="about-description" required maxLength={1200} rows={4} value={form.aboutPage.description} disabled={loading || saving} onChange={(event) => updateAbout('description', event.target.value)} className="w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#1556d6] focus:ring-2 focus:ring-[#1556d6]/15 disabled:bg-slate-50" />
+                </div>
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label htmlFor="about-quote">Câu trích dẫn</Label>
+                  <Input id="about-quote" maxLength={500} value={form.aboutPage.quote} disabled={loading || saving} onChange={(event) => updateAbout('quote', event.target.value)} />
+                </div>
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label htmlFor="about-banner-image">Đường dẫn ảnh banner</Label>
+                  <Input id="about-banner-image" maxLength={1000} placeholder="/resources/library/banner.jpg hoặc https://..." value={form.aboutPage.bannerImageUrl} disabled={loading || saving} onChange={(event) => updateAbout('bannerImageUrl', event.target.value)} />
+                </div>
+              </div>
+              {form.aboutPage.bannerImageUrl.trim() ? (
+                <img src={form.aboutPage.bannerImageUrl} alt="Xem trước banner giới thiệu" className="max-h-56 w-full rounded-lg border border-slate-200 object-cover" />
+              ) : null}
+            </section>
+
+            <section className="space-y-4 rounded-xl border border-slate-200 p-4 sm:p-5">
+              <h3 className="text-sm font-semibold text-slate-900">Thông tin liên hệ và giờ phục vụ</h3>
             <div className="grid gap-5 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="portal-hotline">Số điện thoại</Label>
@@ -179,6 +220,7 @@ export function PortalContactPage() {
                   })}
                 </div> : null}
               </div>
+            </section>
             </section>
 
             <div className="flex justify-end border-t border-slate-100 pt-4">

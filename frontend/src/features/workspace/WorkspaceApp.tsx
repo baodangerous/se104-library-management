@@ -12,12 +12,10 @@ import { AccountsPage } from "./admin/AccountsPage";
 import { AdminGuidePage } from "./admin/AdminGuidePage";
 import { AuditLogPage } from "./admin/AuditLogPage";
 import { BackupPage } from "./admin/BackupPage";
-import { DataImportPage } from "./admin/DataImportPage";
 import { NewsManagePage } from "./admin/NewsManagePage";
 import { PortalContactPage } from "./admin/PortalContactPage";
 import { MajorsManagePage } from "./admin/MajorsManagePage";
 import { ServiceRequestsManagePage } from "./admin/ServiceRequestsManagePage";
-import { AcquisitionsPage } from "./acquisitions/AcquisitionsPage";
 import { BooksPage } from "./books/BooksPage";
 import { DashboardPage } from "./dashboard/DashboardPage";
 import { FinesPage } from "./fines/FinesPage";
@@ -269,8 +267,6 @@ export function WorkspaceApp({
         return <CategoriesPage />;
       case "circulation":
         return <CirculationPage initialMode={circulationMode} />;
-      case "acquisitions":
-        return <AcquisitionsPage userRole={user.VaiTro} />;
       case "service-requests":
         return <ServiceRequestsManagePage />;
       case "fines":
@@ -295,8 +291,6 @@ export function WorkspaceApp({
         return <AuditLogPage />;
       case "backup":
         return <BackupPage />;
-      case "data-import":
-        return <DataImportPage />;
       case "reader-portal":
         return (
           <ReaderPortalPage

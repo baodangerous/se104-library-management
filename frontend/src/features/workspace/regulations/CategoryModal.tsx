@@ -31,23 +31,21 @@ export function CategoryModal({
     <ModalDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={editingCat ? `Đổi tên thể loại ${editingCat.MaTheLoai}` : 'Thêm thể loại sách mới'}
+      title={editingCat ? `Chỉnh sửa thể loại ${editingCat.MaTheLoai}` : 'Thêm thể loại sách mới'}
       maxWidthClass="max-w-md"
     >
       <form onSubmit={onSubmit} className="space-y-4">
-        {!editingCat ? (
-          <div className="space-y-1.5">
-            <Label htmlFor="cat-code">Mã thể loại (VD: D, AI, SEC)</Label>
-            <Input
-              id="cat-code"
-              value={catCode}
-              onChange={(e) => onChangeCode(e.target.value)}
-              placeholder="D"
-              maxLength={10}
-              required
-            />
-          </div>
-        ) : null}
+        <div className="space-y-1.5">
+          <Label htmlFor="cat-code">Mã thể loại</Label>
+          <Input
+            id="cat-code"
+            value={catCode}
+            onChange={(e) => onChangeCode(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''))}
+            placeholder="AI"
+            maxLength={10}
+            required
+          />
+        </div>
         <div className="space-y-1.5">
           <Label htmlFor="cat-name">Tên thể loại</Label>
           <Input

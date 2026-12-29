@@ -54,7 +54,6 @@ const ROLE_BANNERS: Record<Exclude<UserRole, 'READER'>, RoleBannerConfig> = {
       { target: 'service-requests', label: 'Yêu cầu & Đặt phòng', Icon: DoorOpen },
       { target: 'readers', label: 'Lập thẻ độc giả', Icon: Users },
       { target: 'books', label: 'Tiếp nhận sách mới / Tra cứu sách', primary: true, Icon: BookCopy },
-      { target: 'acquisitions', label: 'Tiếp nhận đặt mua', Icon: Newspaper },
     ],
   },
 };

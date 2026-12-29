@@ -17,7 +17,6 @@ const NAV_ITEMS: Array<{ id: PortalTabId; label: string }> = [
   { id: "home", label: "Trang chủ" },
   { id: "catalog", label: "Tra cứu" },
   { id: "news", label: "Tin tức" },
-  { id: "majors", label: "Ngành học" },
   { id: "services", label: "Dịch vụ" },
   { id: "about", label: "Giới thiệu" },
 ];

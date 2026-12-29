@@ -54,9 +54,8 @@ export function PortalFooter({ onSelectTab }: PortalFooterProps) {
             {[
               { id: 'catalog' as const, label: 'Tra cứu tài liệu & Sách mới' },
               { id: 'news' as const, label: 'Tin tức & Sự kiện' },
-              { id: 'majors' as const, label: 'CSDL 12 ngành đào tạo UIT' },
               { id: 'services' as const, label: 'Đặt phòng họp nhóm & Yêu cầu sách' },
-              { id: 'about' as const, label: 'Nội quy & Lịch phục vụ' },
+              { id: 'about' as const, label: 'Giới thiệu, ngành học & nội quy' },
             ].map((link) => (
               <li key={link.id}>
                 <button

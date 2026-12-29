@@ -17,9 +17,8 @@ const PAGE_LINKS: Array<{ tab: PortalTabId; label: string; hint: string }> = [
   { tab: 'home', label: 'Trang chủ & Hướng dẫn không gian', hint: '#/' },
   { tab: 'catalog', label: 'Tra cứu danh mục & Sách mới', hint: '#/catalog' },
   { tab: 'news', label: 'Tin tức & Sự kiện thư viện', hint: '#/news' },
-  { tab: 'majors', label: 'CSDL 12 ngành đào tạo UIT', hint: '#/majors' },
+  { tab: 'about', label: 'Giới thiệu, ngành đào tạo, lịch phục vụ & nội quy', hint: '#/about' },
   { tab: 'services', label: 'Đặt phòng học nhóm & Đề xuất sách', hint: '#/services' },
-  { tab: 'about', label: 'Giới thiệu, Lịch phục vụ & Nội quy', hint: '#/about' },
 ];
 
 export function CommandPaletteModal({

@@ -143,6 +143,7 @@ export const portalService = {
       hotline: saved.hotline,
       email: saved.emailAddress,
       diaChi: saved.physicalAddress,
+      aboutPage: saved.aboutPage,
       gioMoCuaNgan: summarizeWeeklySchedule(saved.weeklySchedule),
       gioMoCuaTuan: saved.weeklySchedule,
       gioMoCuaChiTiet: saved.weeklySchedule.map((day) => ({

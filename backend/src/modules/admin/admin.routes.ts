@@ -397,7 +397,14 @@ router.post(
       .prepare("SELECT 1 FROM THELOAI WHERE MaTheLoai = ?")
       .get(code);
     if (exists) {
-      res.status(400).json({ error: `Mã thể loại "${code}" đã tồn tại.` });
+      res.status(400).json({ error: "Category code already exists." });
+      return;
+    }
+    const duplicateName = await db
+      .prepare("SELECT 1 FROM THELOAI WHERE LOWER(TRIM(TenTheLoai)) = LOWER(?)")
+      .get(parsed.data.TenTheLoai);
+    if (duplicateName) {
+      res.status(400).json({ error: "Category name already exists." });
       return;
     }
 
@@ -431,36 +438,58 @@ router.put(
   requirePermission(categoryPermission),
   async (req: AuthenticatedRequest, res) => {
     const id = req.params.id;
-    const schema = z.object({
-      TenTheLoai: z
-        .string()
-        .trim()
-        .min(2, "Tên thể loại phải có ít nhất 2 ký tự."),
-    });
+    const schema = categorySchema;
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);
 
-    const exists = await db
+    const existing = await db
       .prepare("SELECT 1 FROM THELOAI WHERE MaTheLoai = ?")
       .get(id);
-    if (!exists) {
+    if (!existing) {
       res.status(404).json({ error: "Không tìm thấy thể loại." });
       return;
     }
 
-    await db.prepare("UPDATE THELOAI SET TenTheLoai = ? WHERE MaTheLoai = ?").run(
-      parsed.data.TenTheLoai,
-      id,
-    );
+    const newCode = parsed.data.MaTheLoai.toUpperCase();
+    const duplicateCode = await db
+      .prepare("SELECT 1 FROM THELOAI WHERE MaTheLoai = ? AND MaTheLoai <> ?")
+      .get(newCode, id);
+    if (duplicateCode) {
+      res.status(400).json({ error: "Category code already exists." });
+      return;
+    }
+    const duplicateName = await db
+      .prepare("SELECT 1 FROM THELOAI WHERE LOWER(TRIM(TenTheLoai)) = LOWER(?) AND MaTheLoai <> ?")
+      .get(parsed.data.TenTheLoai, id);
+    if (duplicateName) {
+      res.status(400).json({ error: "Category name already exists." });
+      return;
+    }
+
+    const bookCount = Number((await db
+      .prepare("SELECT COUNT(*) AS count FROM SACH WHERE MaTheLoai = ?")
+      .get(id) as { count: number }).count);
+    await db.transaction(async () => {
+      if (newCode !== id) {
+        await db.prepare("INSERT INTO THELOAI (MaTheLoai, TenTheLoai) VALUES (?, ?)")
+          .run(newCode, parsed.data.TenTheLoai);
+        await db.prepare("UPDATE SACH SET MaTheLoai = ? WHERE MaTheLoai = ?")
+          .run(newCode, id);
+        await db.prepare("DELETE FROM THELOAI WHERE MaTheLoai = ?").run(id);
+      } else {
+        await db.prepare("UPDATE THELOAI SET TenTheLoai = ? WHERE MaTheLoai = ?")
+          .run(parsed.data.TenTheLoai, id);
+      }
+    })();
     await writeAuditLog({
       MaTaiKhoan: req.user!.MaTaiKhoan,
       TenDangNhap: req.user!.TenDangNhap,
       VaiTro: req.user!.VaiTro,
       HanhDong: "CAP_NHAT_THE_LOAI",
       BangTacDong: "THELOAI",
-      ChiTiet: `Đổi tên thể loại ${id} thành "${parsed.data.TenTheLoai}".`,
+      ChiTiet: `Cập nhật thể loại ${id} → ${newCode}, tên "${parsed.data.TenTheLoai}".`,
     });
-    res.json({ MaTheLoai: id, TenTheLoai: parsed.data.TenTheLoai });
+    res.json({ MaTheLoai: newCode, TenTheLoai: parsed.data.TenTheLoai, SoLuongSach: bookCount });
   },
 );
 
@@ -478,8 +507,9 @@ router.delete(
       return;
     }
 
-    const replacementId = typeof req.body?.MaTheLoaiThayThe === "string"
-      ? req.body.MaTheLoaiThayThe.trim()
+    const replacementValue = req.body?.MaTheLoaiThayThe ?? req.body?.replacementCategoryId ?? req.body?.maTheLoaiThayThe;
+    const replacementId = typeof replacementValue === "string"
+      ? replacementValue.trim()
       : "";
     const bookCnt = (
       await db
@@ -516,7 +546,7 @@ router.delete(
         await db.prepare("UPDATE SACH SET MaTheLoai = ? WHERE MaTheLoai = ?").run(replacementId, id);
       }
       await db.prepare("DELETE FROM THELOAI WHERE MaTheLoai = ?").run(id);
-    });
+    })();
     await writeAuditLog({
       MaTaiKhoan: req.user!.MaTaiKhoan,
       TenDangNhap: req.user!.TenDangNhap,

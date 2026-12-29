@@ -125,6 +125,15 @@ export interface LibraryPortalConfig {
   gioMoCuaTuan?: PortalDaySchedule[];
   khungGioDatPhong: string[];
   noiQuyThuVien: string[];
+  aboutPage?: PortalAboutContent;
+}
+
+export interface PortalAboutContent {
+  eyebrow: string;
+  title: string;
+  description: string;
+  quote: string;
+  bannerImageUrl: string;
 }
 
 export interface PortalDaySchedule {
@@ -139,4 +148,5 @@ export interface PortalContactInfo {
   emailAddress: string;
   physicalAddress: string;
   weeklySchedule: PortalDaySchedule[];
+  aboutPage: PortalAboutContent;
 }

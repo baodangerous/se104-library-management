@@ -36,7 +36,7 @@ const guides = [
       "Chọn đúng vai trò: Quản trị viên, Thủ thư hoặc Độc giả.",
       "Khi tạo tài khoản, nhập email chính xác để hệ thống gửi thư thông báo. Không gửi mật khẩu qua email.",
       "Mở Phân quyền để chỉnh ma trận quyền theo vai trò và quản lý danh mục quyền.",
-      "Mở Thông tin liên hệ để cập nhật điện thoại, email, địa chỉ và giờ phục vụ hiển thị trên website chính.",
+      "Mở Thông tin website để chỉnh banner, nội dung trang Giới thiệu, thông tin liên hệ và giờ phục vụ trên portal.",
     ],
   },
   {

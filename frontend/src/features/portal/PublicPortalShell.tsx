@@ -13,7 +13,6 @@ import { CommandPaletteModal } from './CommandPaletteModal';
 import { ContactFeedbackModal } from './ContactFeedbackModal';
 import { usePortalHashSync } from './usePortalRouting';
 import type { HeroSearchQuery } from './HeroSearchSection';
-import { MajorsCatalogPage } from './MajorsCatalogPage';
 import { PortalFooter } from './PortalFooter';
 import { PortalHeader } from './PortalHeader';
 import { PortalHomePage } from './PortalHomePage';
@@ -164,14 +163,10 @@ export function PublicPortalShell({
           />
         ) : null}
         {activeTab === 'news' ? <PortalNewsPage /> : null}
-        {activeTab === 'majors' ? (
-          <MajorsCatalogPage
-            books={books}
-            onSelectBook={openBookWithHash}
-          />
-        ) : null}
         {activeTab === 'services' ? <ServicesPage user={user} /> : null}
-        {activeTab === 'about' ? <AboutPage books={books} showNews={false} /> : null}
+        {activeTab === 'about' || activeTab === 'majors' ? (
+          <AboutPage books={books} onSelectBook={openBookWithHash} showNews={false} showMajors />
+        ) : null}
       </main>
 
       <PortalFooter onSelectTab={handleSelectTab} />

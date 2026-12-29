@@ -133,7 +133,7 @@ function toCamelCase(value: unknown): unknown {
   const aliases: Record<string, string> = {
     TenDangNhap: 'username', tenDangNhap: 'username', Email: 'email', MatKhau: 'password', MatKhauHienTai: 'currentPassword', MatKhauMoi: 'newPassword', XacNhanMatKhau: 'confirmPassword', VaiTro: 'role',
     MaDocGia: 'readerId', MaSach: 'bookId', MaSachList: 'bookIds', MaChiTietMuonList: 'loanDetailIds', NgayTra: 'returnDate', NgayMuon: 'loanDate',
-    MaTheLoai: 'categoryId', maTheLoai: 'categoryId', TieuDe: 'title', TomTat: 'summary', NoiDung: 'content', TrangThai: 'status', tinhTrang: 'status', MaPhong: 'roomId', NgayDat: 'date',
+    MaTheLoai: 'categoryId', MaTheLoaiThayThe: 'replacementCategoryId', maTheLoai: 'categoryId', TieuDe: 'title', TomTat: 'summary', NoiDung: 'content', TrangThai: 'status', tinhTrang: 'status', MaPhong: 'roomId', NgayDat: 'date',
     KhungGio: 'timeSlot', HoTen: 'fullName', DiaChi: 'address', NgaySinh: 'birthDate', MaLoaiDocGia: 'readerTypeId',
     TenSach: 'bookTitle', TenTacGia: 'authorName', TacGiaIds: 'authorIds', TacGiaList: 'authors', NhaXuatBan: 'publisher', NamXuatBan: 'publishedYear', TriGia: 'replacementCost',
     MaCN: 'branchId', MaBanSao: 'copyId', MaPhieuMuon: 'loanId', MaPhieuTra: 'returnId', SoTienThu: 'fineAmount', SoTien: 'paymentAmount',
@@ -180,7 +180,7 @@ function toLegacyCase<T>(value: T): T {
   if (Array.isArray(value)) return value.map(toLegacyCase) as T;
   if (!value || typeof value !== 'object') return value;
   const aliases: Record<string, string> = {
-    readerId: 'MaDocGia', bookId: 'MaSach', bookTitle: 'TenSach', categoryId: 'MaTheLoai', status: 'TrangThai',
+    readerId: 'MaDocGia', bookId: 'MaSach', bookTitle: 'TenSach', categoryId: 'MaTheLoai', replacementCategoryId: 'MaTheLoaiThayThe', status: 'TrangThai',
     maTheLoai: 'MaTheLoai', tenTheLoai: 'TenTheLoai',
     maLoaiDocGia: 'MaLoaiDocGia', tenLoaiDocGia: 'TenLoaiDocGia',
     bookIds: 'MaSachList', loanDetailIds: 'MaChiTietMuonList', returnDate: 'NgayTra', loanDate: 'NgayMuon',

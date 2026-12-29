@@ -50,17 +50,17 @@ export const adminService = {
     });
   },
 
-  async updateCategory(maTheLoai: string, tenTheLoai: string): Promise<TheLoai> {
+  async updateCategory(maTheLoai: string, payload: { MaTheLoai: string; TenTheLoai: string }): Promise<TheLoai> {
     return apiRequest<TheLoai>(`/theloai/${encodeURIComponent(maTheLoai)}`, {
       method: 'PUT',
-      body: JSON.stringify({ TenTheLoai: tenTheLoai }),
+      body: JSON.stringify(payload),
     });
   },
 
   async deleteCategory(maTheLoai: string, maTheLoaiThayThe?: string): Promise<{ success: boolean; booksMoved?: number }> {
     return apiRequest<{ success: boolean }>(`/theloai/${encodeURIComponent(maTheLoai)}`, {
       method: 'DELETE',
-      body: JSON.stringify(maTheLoaiThayThe ? { MaTheLoaiThayThe: maTheLoaiThayThe } : {}),
+      body: JSON.stringify(maTheLoaiThayThe ? { replacementCategoryId: maTheLoaiThayThe } : {}),
     });
   },
 

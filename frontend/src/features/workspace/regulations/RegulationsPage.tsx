@@ -46,8 +46,7 @@ export function RegulationsPage() {
         <ParamsFormCard
           params={state.params}
           saving={state.savingParams}
-          onChangeField={state.updateParamField}
-          onSubmit={state.saveParams}
+          onSaveField={state.saveParamField}
         />
         <CategoriesCard
           categories={state.categories}

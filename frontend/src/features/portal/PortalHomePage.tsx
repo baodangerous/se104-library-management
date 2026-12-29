@@ -69,7 +69,7 @@ export function PortalHomePage({
           </div>
           <button
             type="button"
-            onClick={() => onNavigateTab('majors')}
+            onClick={() => onNavigateTab('about')}
             className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1556d6] hover:underline shrink-0 cursor-pointer"
           >
             Xem chi tiết

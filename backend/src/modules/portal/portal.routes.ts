@@ -835,6 +835,7 @@ function contactInfoFromConfig(config: typeof SEED_CAUHINHCONG) {
     emailAddress: config.email,
     physicalAddress: config.diaChi,
     weeklySchedule: config.gioMoCuaTuan ?? defaultWeeklySchedule(),
+    aboutPage: { ...SEED_CAUHINHCONG.aboutPage!, ...config.aboutPage },
   };
 }
 
@@ -885,6 +886,13 @@ const portalContactSchema = z.object({
     startTime: z.string().max(5),
     endTime: z.string().max(5),
   })).length(7),
+  aboutPage: z.object({
+    eyebrow: z.string().trim().max(80),
+    title: z.string().trim().min(1).max(120),
+    description: z.string().trim().min(1).max(1200),
+    quote: z.string().trim().max(500),
+    bannerImageUrl: z.string().trim().max(1000),
+  }).optional(),
 });
 
 portalRouter.get("/portal-contact", requireAuth, requireRole("ADMIN"), async (_req, res) => {
@@ -911,6 +919,7 @@ portalRouter.put("/portal-contact", requireAuth, requireRole("ADMIN"), async (re
       gio: item.isOpen ? `${item.startTime} – ${item.endTime}` : "Nghỉ phục vụ",
       ghiChu: "",
     })),
+    aboutPage: { ...SEED_CAUHINHCONG.aboutPage!, ...current.aboutPage, ...parsed.data.aboutPage },
   };
   await db.prepare(
     "INSERT INTO PORTAL_META (key, valueJson) VALUES ('config', ?) ON CONFLICT (key) DO UPDATE SET valueJson = excluded.valueJson",
@@ -919,9 +928,9 @@ portalRouter.put("/portal-contact", requireAuth, requireRole("ADMIN"), async (re
     MaTaiKhoan: req.user!.MaTaiKhoan,
     TenDangNhap: req.user!.TenDangNhap,
     VaiTro: req.user!.VaiTro,
-    HanhDong: "CAP_NHAT_THONG_TIN_LIEN_HE",
+    HanhDong: "CAP_NHAT_THONG_TIN_WEBSITE",
     BangTacDong: "PORTAL_META",
-    ChiTiet: "Cập nhật thông tin liên hệ hiển thị trên website thư viện.",
+    ChiTiet: "Cập nhật thông tin và nội dung trang Giới thiệu trên website thư viện.",
   });
   res.json(contactInfoFromConfig(next));
 });

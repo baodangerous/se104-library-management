@@ -14,27 +14,40 @@ import type { Sach } from "../../types/library";
 import { AboutOrgAndStats } from "./AboutOrgAndStats";
 import { PortalFaqSection } from "./PortalFaqSection";
 import { PortalNewsSection } from "./PortalNewsSection";
+import { MajorsCatalogPage } from "./MajorsCatalogPage";
 
 interface AboutPageProps {
   books: Sach[];
+  onSelectBook?: (book: Sach) => void;
 }
 
 export function AboutPage({
   books,
+  onSelectBook,
   showNews = true,
   showLibraryStats = true,
   showDigitalResources = true,
+  showMajors = false,
   rulesOnly = false,
 }: AboutPageProps & {
   showNews?: boolean;
   showLibraryStats?: boolean;
   showDigitalResources?: boolean;
+  showMajors?: boolean;
   rulesOnly?: boolean;
 }) {
   const [readerCount, setReaderCount] = React.useState(0);
   const [roomCount, setRoomCount] = React.useState(0);
   const majors = React.useMemo(() => portalService.listMajors(), []);
   const portalConfig = React.useMemo(() => portalService.getConfig(), []);
+  const aboutContent = {
+    eyebrow: 'Welcome to UIT',
+    title: 'Thư viện UIT',
+    description: 'Như thấu kính phóng đại giúp nhìn rõ từng chi tiết tri thức, Thư viện UIT kết nối sinh viên với không gian đọc hiện đại, phòng thảo luận nhóm tiện nghi và hệ thống học liệu chuyên sâu về Công nghệ Thông tin, Trí tuệ Nhân tạo, An toàn Thông tin và Thiết kế Vi mạch.',
+    quote: 'Từ khuôn viên xanh UIT đến kho tàng tri thức mở - mỗi lần tra cứu là một góc nhìn mới.',
+    bannerImageUrl: '/resources/library/welcome-uit-lens.jpg',
+    ...portalConfig.aboutPage,
+  };
   const [news, setNews] = React.useState(() =>
     showNews ? portalService.listNews() : [],
   );
@@ -152,7 +165,7 @@ export function AboutPage({
       <figure className="group relative w-full overflow-hidden border-y border-slate-200 bg-slate-900 shadow-sm">
         <div className="relative min-h-[340px] aspect-[21/8] max-h-[36rem] overflow-hidden sm:min-h-[400px]">
           <img
-            src="/resources/library/welcome-uit-lens.jpg"
+            src={aboutContent.bannerImageUrl}
             alt="Kính lúp Welcome to UIT — Biểu tượng tra cứu và khám phá tri thức"
             className="h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.02]"
           />
@@ -164,21 +177,16 @@ export function AboutPage({
             <div className="mx-auto w-full max-w-[1560px] px-6 py-10 sm:px-10 xl:px-12">
               <div className="max-w-3xl space-y-4">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white backdrop-blur-sm">
-                  Welcome to UIT
+                  {aboutContent.eyebrow}
                 </span>
                 <h1 className="text-2xl font-bold leading-tight sm:text-4xl lg:text-5xl">
-                  Thư viện UIT
+                  {aboutContent.title}
                 </h1>
                 <p className="max-w-2xl text-sm leading-relaxed text-white/90 sm:text-base">
-                  Như thấu kính phóng đại giúp nhìn rõ từng chi tiết tri thức,
-                  Thư viện UIT kết nối sinh viên với không gian đọc hiện đại,
-                  phòng thảo luận nhóm tiện nghi và hệ thống học liệu chuyên sâu
-                  về Công nghệ Thông tin, Trí tuệ Nhân tạo, An toàn Thông tin và
-                  Thiết kế Vi mạch.
+                  {aboutContent.description}
                 </p>
                 <p className="text-xs italic text-white/75 sm:text-sm">
-                  “Từ khuôn viên xanh UIT đến kho tàng tri thức mở - mỗi lần tra
-                  cứu là một góc nhìn mới.”
+                  “{aboutContent.quote}”
                 </p>
               </div>
             </div>
@@ -359,6 +367,20 @@ export function AboutPage({
       </div>
 
       {showLibraryStats && <AboutOrgAndStats />}
+
+      {showMajors && (
+        <section
+          id="about-majors"
+          className="scroll-mt-20 border-y border-slate-200 bg-slate-50/70 px-4 py-8 sm:px-6 xl:px-9 2xl:px-12"
+        >
+          <div className="mx-auto w-full max-w-[1560px]">
+            <MajorsCatalogPage
+              books={books}
+              onSelectBook={onSelectBook ?? (() => undefined)}
+            />
+          </div>
+        </section>
+      )}
 
       {showNews && <PortalNewsSection news={news} />}
 

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Pencil, Plus, Shield, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "../../../components/ui/button";
 import { Card, CardBody, CardHeader } from "../../../components/ui/card";
@@ -120,7 +120,6 @@ export function PermissionsCatalogPanel() {
       <Card>
         <CardHeader
           title={`Danh mục quyền (${permissions.length})`}
-          description="Quản lý tên quyền, nhóm chức năng và các quyền mở rộng do quản trị viên tạo."
           action={
             <Button size="sm" onClick={startCreate} className="gap-1.5">
               <Plus className="h-4 w-4" /> Thêm quyền
@@ -128,14 +127,6 @@ export function PermissionsCatalogPanel() {
           }
         />
         <CardBody className="space-y-4">
-          <div className="flex gap-2 rounded-xl border border-blue-100 bg-blue-50 p-3 text-xs leading-relaxed text-blue-900">
-            <Shield className="mt-0.5 h-4 w-4 shrink-0" />
-            <p>
-              Mã quyền hệ thống được giữ cố định vì backend đang dùng mã đó để
-              bảo vệ chức năng. Quyền mới cần được gắn vào kiểm tra quyền ở
-              backend thì mới bảo vệ được API.
-            </p>
-          </div>
           {loading ? (
             <p className="py-8 text-center text-sm text-slate-500">
               Đang tải danh mục quyền...
@@ -220,11 +211,6 @@ export function PermissionsCatalogPanel() {
         open={open}
         onOpenChange={(next) => !saving && setOpen(next)}
         title={editing ? "Chỉnh sửa thông tin quyền" : "Thêm quyền mới"}
-        description={
-          editing
-            ? `Mã quyền ${editing.MaQuyen} được giữ nguyên.`
-            : "Tạo mã quyền mở rộng để dùng trong ma trận phân quyền."
-        }
       >
         <form onSubmit={save} className="space-y-4">
           <div className="space-y-1.5">
@@ -248,9 +234,6 @@ export function PermissionsCatalogPanel() {
                 }))
               }
             />
-            <p className="text-xs text-slate-500">
-              Bắt đầu bằng CUSTOM_, dùng chữ in hoa, số hoặc dấu gạch dưới.
-            </p>
           </div>
           <div className="space-y-1.5">
             <FieldLabel htmlFor="permission-name" required>

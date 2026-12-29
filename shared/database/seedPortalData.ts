@@ -94,6 +94,13 @@ export const SEED_CAUHINHCONG: LibraryPortalConfig = {
   hotline: '(028) 372 51993',
   email: 'thuvien@uit.edu.vn',
   diaChi: 'Thuộc Toà nhà A, Khu phố 34, Phường Linh Xuân, TP. Hồ Chí Minh',
+  aboutPage: {
+    eyebrow: 'Welcome to UIT',
+    title: 'Thư viện UIT',
+    description: 'Như thấu kính phóng đại giúp nhìn rõ từng chi tiết tri thức, Thư viện UIT kết nối sinh viên với không gian đọc hiện đại, phòng thảo luận nhóm tiện nghi và hệ thống học liệu chuyên sâu về Công nghệ Thông tin, Trí tuệ Nhân tạo, An toàn Thông tin và Thiết kế Vi mạch.',
+    quote: 'Từ khuôn viên xanh UIT đến kho tàng tri thức mở - mỗi lần tra cứu là một góc nhìn mới.',
+    bannerImageUrl: '/resources/library/welcome-uit-lens.jpg',
+  },
   gioMoCuaNgan: 'T2–T6: 07:30–18:00 | T7: 08:00–16:00',
   gioMoCuaChiTiet: [
     { thu: 'Thứ 2 – Thứ 6', gio: '07:30 – 18:00', ghiChu: 'Phục vụ liên tục không nghỉ trưa' },

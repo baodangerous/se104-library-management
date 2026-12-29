@@ -514,7 +514,16 @@ const bookBodySchema = z.object({
   TacGiaList: z
     .array(z.string().trim().min(1))
     .min(1, "Vui lòng nhập ít nhất 1 tác giả."),
-  AnhBia: z.string().url().nullable().optional(),
+  // Chú thích: Ảnh bìa có thể là URL Storage HTTPS hoặc đường dẫn nội bộ như /resources/books/....
+  AnhBia: z.string().trim().refine((value) => {
+    if (value.startsWith("/") && !value.startsWith("//")) return true;
+    try {
+      const url = new URL(value);
+      return url.protocol === "https:" || url.protocol === "http:";
+    } catch {
+      return false;
+    }
+  }, "Ảnh bìa phải là URL HTTP(S) hoặc đường dẫn nội bộ hợp lệ.").nullable().optional(),
   SoLuong: z.coerce.number().int().min(1).max(500).optional(),
 });
 

@@ -53,7 +53,6 @@ GitHub Actions runs lint and builds the frontend and backend for pushes and pull
 
 Keep database credentials in Render environment variables and `VITE_API_BASE_URL` in Vercel environment variables. Never commit secrets or `.env` files. The free Render service sleeps after inactivity and may take about a minute to wake up.
 
-The staff workspace includes **Nhập dữ liệu & ảnh** for bulk book imports. Create a public Supabase Storage bucket named `book-covers`, then configure `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` only on the backend (local `backend/.env` or Render environment). Never expose the service-role key in frontend variables. Use the downloadable CSV template; the `coverFile` value must exactly match one selected image filename.
 
 **About The Project**: Đây là hệ thống quản lý thư viện trên nền tảng web, hỗ trợ quản lý sách, độc giả, mượn và trả sách, tiền phạt và báo cáo hoạt động. Hệ thống được xây dựng theo mô hình client–server: frontend React/Vite giao tiếp với Express API; dữ liệu được lưu trên Supabase PostgreSQL.
 

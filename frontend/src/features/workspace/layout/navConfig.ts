@@ -8,13 +8,11 @@ import {
   CalendarClock,
   DatabaseBackup,
   DoorOpen,
-  FileUp,
   GraduationCap,
   History,
   LayoutDashboard,
   Newspaper,
-  PackagePlus,
-  Phone,
+  PanelsTopLeft,
   ShieldCheck,
   SlidersHorizontal,
   UserCircle2,
@@ -32,7 +30,6 @@ export type NavPageId =
   | "circulation"
   | "loans"
   | "returns"
-  | "acquisitions"
   | "service-requests"
   | "fines"
   | "reports"
@@ -45,7 +42,6 @@ export type NavPageId =
   | "accounts"
   | "audit"
   | "backup"
-  | "data-import"
   | "reader-portal"
   | "reader-loans"
   | "reader-services"
@@ -127,20 +123,6 @@ export const NAV_ITEMS: NavItem[] = [
     icon: BookOpenCheck,
   },
   {
-    id: "data-import",
-    label: "Nhập dữ liệu & ảnh",
-    section: "Quản trị hệ thống",
-    roles: ["ADMIN", "LIBRARIAN"],
-    icon: FileUp,
-  },
-  {
-    id: "acquisitions",
-    label: "Bổ sung & Mua sắm",
-    section: "Dịch vụ",
-    roles: ["ADMIN", "LIBRARIAN"],
-    icon: PackagePlus,
-  },
-  {
     id: "readers",
     label: "Thông tin độc giả",
     section: "Độc giả",
@@ -191,10 +173,10 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     id: "portal-contact",
-    label: "Thông tin liên hệ",
+    label: "Thông tin website",
     section: "Hệ thống",
     roles: ["ADMIN"],
-    icon: Phone,
+    icon: PanelsTopLeft,
   },
   {
     id: "majors",

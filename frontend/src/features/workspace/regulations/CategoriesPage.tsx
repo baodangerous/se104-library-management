@@ -67,7 +67,10 @@ export function CategoriesPage() {
     try {
       setSaving(true);
       if (editing) {
-        await adminService.updateCategory(editing.MaTheLoai, name.trim());
+        await adminService.updateCategory(editing.MaTheLoai, {
+          MaTheLoai: code.trim().toUpperCase(),
+          TenTheLoai: name.trim(),
+        });
         toast.success('Đã cập nhật thể loại.');
       } else {
         await adminService.createCategory({ MaTheLoai: code.trim().toUpperCase(), TenTheLoai: name.trim() });

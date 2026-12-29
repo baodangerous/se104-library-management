@@ -218,7 +218,7 @@ export function AccountsPage({ currentRole, view }: { currentRole: UserRole; vie
       <WorkspacePageHeader
         eyebrow="Quản trị & Bảo mật"
         title={view === "users" ? "Thông tin người dùng" : "Phân quyền"}
-        description={view === "users" ? "Xem và cập nhật hồ sơ, vai trò, trạng thái và liên kết thẻ độc giả." : "Quản lý ma trận vai trò và danh mục quyền chức năng."}
+        description={view === "users" ? "Xem và cập nhật hồ sơ, vai trò, trạng thái và liên kết thẻ độc giả." : undefined}
         actions={view === "users" ? (
           <Button onClick={state.openCreate} size="sm" className="gap-1.5">
             <ShieldPlus className="w-4 h-4" /> Tạo tài khoản
@@ -253,26 +253,21 @@ export function AccountsPage({ currentRole, view }: { currentRole: UserRole; vie
         </Card>
       ) : tab === "matrix" ? (
         <div className="space-y-5">
-          <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
-            <div className="px-4 py-3 border-b border-slate-200 font-semibold text-sm text-slate-900">
-              Ma trận phân quyền theo chức năng
-              <p className="mt-1 font-normal text-slate-600">
-                Quản trị viên luôn có toàn quyền. Bạn có thể điều chỉnh quyền
-                của Thủ thư và Độc giả.
-              </p>
+          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-xs">
+            <div className="border-b border-slate-200 px-5 py-4">
+              <h2 className="text-base font-bold text-slate-900">
+                Ma trận phân quyền theo chức năng
+              </h2>
             </div>
-            <table className="w-full text-xs text-left">
-              <thead className="bg-slate-50 text-slate-500 uppercase border-b border-slate-200">
+            <table className="w-full min-w-[760px] text-sm text-left">
+              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-600">
                 <tr>
-                  <th className="px-4 py-2.5">Quyền chức năng</th>
+                  <th className="w-[52%] px-5 py-3">Chức năng</th>
                   {(["ADMIN", "LIBRARIAN", "READER"] as UserRole[]).map((r) => (
-                    <th key={r} className="px-3 py-2.5 text-center">
+                    <th key={r} className="px-3 py-3 text-center">
                       {r === "ADMIN" ? (
                         <>
                           Quản trị viên
-                          <span className="mt-1 flex items-center justify-center gap-1 font-medium normal-case">
-                            <LockKeyhole size={13} aria-hidden="true" /> Chỉ đọc
-                          </span>
                         </>
                       ) : (
                         ROLE_TEXT[r]
@@ -301,18 +296,17 @@ export function AccountsPage({ currentRole, view }: { currentRole: UserRole; vie
                   </tr>
                 )}
                 {matrix?.permissions.map((p) => (
-                  <tr key={p.MaQuyen} className="hover:bg-slate-50">
-                    <td className="px-4 py-2">
-                      <p className="font-medium text-slate-800">{p.TenQuyen}</p>
-                      {p.MaQuyen === "CATALOG_EDIT" && (
-                        <p className="text-xs text-slate-600">
-                          Cho phép thêm và sửa thể loại. Chỉ được xóa thể loại
-                          chưa có sách.
-                        </p>
-                      )}
-                      <p className="font-mono text-[10px] text-slate-400">
-                        {p.MaQuyen} · {p.NhomChucNang}
-                      </p>
+                  <tr key={p.MaQuyen} className="transition-colors hover:bg-blue-50/40">
+                    <td className="px-5 py-3.5">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <span className="font-semibold text-slate-900">{p.TenQuyen}</span>
+                        <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-medium text-slate-600">
+                          {p.MaQuyen}
+                        </span>
+                      </div>
+                      <span className="mt-1 inline-block text-xs text-slate-500">
+                        {p.NhomChucNang}
+                      </span>
                     </td>
                     {(["ADMIN", "LIBRARIAN", "READER"] as UserRole[]).map(
                       (role) => {
@@ -320,7 +314,7 @@ export function AccountsPage({ currentRole, view }: { currentRole: UserRole; vie
                           return (
                             <td
                               key={role}
-                              className="bg-slate-50/60 px-3 py-2 text-center"
+                              className="bg-slate-50/60 px-3 py-3.5 text-center"
                             >
                               <Check
                                 size={18}
@@ -335,7 +329,7 @@ export function AccountsPage({ currentRole, view }: { currentRole: UserRole; vie
                           return (
                             <td
                               key={role}
-                              className="text-center text-slate-400"
+                              className="px-3 py-3.5 text-center text-slate-400"
                               title="Không áp dụng cho vai trò này"
                             >
                               —
@@ -347,7 +341,7 @@ export function AccountsPage({ currentRole, view }: { currentRole: UserRole; vie
                             rp.MaVaiTro === role && rp.MaQuyen === p.MaQuyen,
                         );
                         return (
-                          <td key={role} className="px-3 py-2 text-center">
+                          <td key={role} className="px-3 py-3.5 text-center">
                             <input
                               type="checkbox"
                               aria-label={`${ROLE_TEXT[role]} – ${p.TenQuyen}`}
