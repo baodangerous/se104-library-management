@@ -8,9 +8,9 @@
 - Member: Nguyễn Trường Vũ - 23521812
 - Member: Nguyễn Lê Bảo Đăng - 23520230
 
-**Bảng quản lý công việc:** [Bảng Trello](https://trello.com/b/N0dTGGkV)
+**Quản lý công việc:** [Bảng Trello]([trello.com/invite/b/6b2fbc6f401d098ccb489db9/ATTI2897289e0225fd3ec8553e12e9bb9a29AFA1BF4D/library-management-system](https://trello.com/invite/b/6b2fbc6f401d098ccb489db9/ATTI2897289e0225fd3ec8553e12e9bb9a29AFA1BF4D/library-management-system))
 
-**Bản mẫu UI/UX:** [Bản mẫu Figma](https://www.figma.com/design/3p0WUL6IEzAaIqDXvxXKQ9/Untitled?node-id=1-3&m=dev&t=G109chbhteKHOH2P-1)
+**UI/UX:** [Figma]([www.figma.com/design/xEfW2qHwZWwg9myUyvuVFW/Library-Management-System?node-id=0-1&t=aI3sOgotDinlKWtd-1](https://www.figma.com/design/xEfW2qHwZWwg9myUyvuVFW/Library-Management-System?node-id=0-1&t=aI3sOgotDinlKWtd-1))
 
 **Tech Stack**
 
