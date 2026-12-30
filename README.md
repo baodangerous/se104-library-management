@@ -15,7 +15,7 @@
 **Tech Stack**
 
 - Front-end: React 19, TypeScript, Vite, Tailwind CSS 4, Radix UI
-- Back-end: Node.js, Express 4, TypeScript (`tsx`)
+- Back-end: Node.js, Express 4, TypeScript
 - Database: Supabase PostgreSQL
 
 **Demo online:** [Sẽ được cập nhật]
