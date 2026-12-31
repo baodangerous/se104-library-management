@@ -11,7 +11,7 @@ import { ReaderFormModal } from './ReaderFormModal';
 import { ReaderRegistrationsPage } from './ReaderRegistrationsPage';
 import { useReaders } from './useReaders';
 
-export function ReadersPage({ onPendingCountChange }: { onPendingCountChange: (count: number) => void }) {
+export function ReadersPage({ onPendingCountChange, isAdmin = false }: { onPendingCountChange: (count: number) => void; isAdmin?: boolean }) {
   const {
     readers,
     loaiList,
@@ -165,7 +165,7 @@ export function ReadersPage({ onPendingCountChange }: { onPendingCountChange: (c
       </section>
 
       <section role="tabpanel" id="readers-panel-pending" aria-labelledby="readers-tab-pending" hidden={activeSection !== 'pending'}>
-        <ReaderRegistrationsPage onCountChange={handlePendingCountChange} embedded />
+        <ReaderRegistrationsPage onCountChange={handlePendingCountChange} embedded isAdmin={isAdmin} />
       </section>
 
       <ReaderFormModal

@@ -42,7 +42,7 @@ export function useRegulations() {
     loadData();
   }, [loadData]);
 
-  async function saveParamField(key: keyof Omit<ThamSo, 'MaThamSo'>, value: number): Promise<boolean> {
+  async function saveParamField(key: keyof Omit<ThamSo, 'MaThamSo'>, value: number, applyToExistingCards = false): Promise<boolean> {
     if (!params) return false;
     const payload = {
       TuoiToiThieu: Number(key === 'TuoiToiThieu' ? value : params.TuoiToiThieu),
@@ -60,9 +60,11 @@ export function useRegulations() {
     }
     try {
       setSavingParams(true);
-      const updated = await adminService.updateParams(payload);
+      const updated = await adminService.updateParams(payload, applyToExistingCards);
       setParams(updated);
-      toast.success('Đã lưu tham số quy định.');
+      toast.success(key === 'ThoiHanThe' && applyToExistingCards
+        ? 'Đã lưu thời hạn thẻ và áp dụng cho các thẻ đang dùng.'
+        : 'Đã lưu tham số quy định.');
       return true;
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Không thể lưu quy định');

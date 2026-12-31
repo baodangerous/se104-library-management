@@ -21,13 +21,14 @@ const PARAM_FIELDS: Array<{ key: ParamKey; label: string; unit: string; min: num
 interface ParamsFormCardProps {
   params: ThamSo | null;
   saving: boolean;
-  onSaveField: (key: ParamKey, value: number) => Promise<boolean>;
+  onSaveField: (key: ParamKey, value: number, applyToExistingCards?: boolean) => Promise<boolean>;
 }
 
 export function ParamsFormCard({ params, saving, onSaveField }: ParamsFormCardProps) {
   const [editingKey, setEditingKey] = React.useState<ParamKey | null>(null);
   const [draft, setDraft] = React.useState('');
   const [pendingSave, setPendingSave] = React.useState<{ key: ParamKey; value: number } | null>(null);
+  const [applyCardTermToExisting, setApplyCardTermToExisting] = React.useState(false);
 
   function beginEdit(key: ParamKey, value: number) {
     setEditingKey(key);
@@ -37,12 +38,13 @@ export function ParamsFormCard({ params, saving, onSaveField }: ParamsFormCardPr
   function requestSave(key: ParamKey) {
     const value = Number(draft);
     if (draft === '' || !Number.isFinite(value)) return;
+    setApplyCardTermToExisting(false);
     setPendingSave({ key, value });
   }
 
   async function confirmSave() {
     if (!pendingSave) return;
-    if (await onSaveField(pendingSave.key, pendingSave.value)) {
+    if (await onSaveField(pendingSave.key, pendingSave.value, applyCardTermToExisting)) {
       setEditingKey(null);
       setPendingSave(null);
     }
@@ -120,6 +122,21 @@ export function ParamsFormCard({ params, saving, onSaveField }: ParamsFormCardPr
         title="Xác nhận thay đổi quy định"
         description={pendingSave ? `${PARAM_FIELDS.find((field) => field.key === pendingSave.key)?.label}: ${Number(params?.[pendingSave.key] ?? 1000).toLocaleString('vi-VN')} → ${pendingSave.value.toLocaleString('vi-VN')} ${PARAM_FIELDS.find((field) => field.key === pendingSave.key)?.unit}. Thay đổi sẽ được ghi nhận trong lịch sử cấu hình.` : ''}
       >
+        {pendingSave?.key === 'ThoiHanThe' && pendingSave.value !== Number(params?.ThoiHanThe) && (
+          <label className="mb-4 flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
+            <input
+              type="checkbox"
+              checked={applyCardTermToExisting}
+              onChange={(event) => setApplyCardTermToExisting(event.target.checked)}
+              disabled={saving}
+              className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-[#0a3975]"
+            />
+            <span>
+              <span className="block font-semibold text-slate-900">Áp dụng cho thẻ cũ</span>
+              <span className="mt-0.5 block text-xs text-slate-500">Tính lại ngày hết hạn của các thẻ đang dùng theo thời hạn mới, tính từ ngày lập thẻ.</span>
+            </span>
+          </label>
+        )}
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={() => setPendingSave(null)} disabled={saving}>Hủy</Button>
           <Button onClick={() => void confirmSave()} disabled={saving}>

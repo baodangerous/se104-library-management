@@ -1,4 +1,4 @@
-import { canOpen, Permissions, useEffectiveGrants } from "./permissions";
+import { canRoleOpen, Permissions, useEffectiveGrants } from "./permissions";
 import * as React from "react";
 import { toast } from "sonner";
 import type { AuthUser, Sach } from "../../types/library";
@@ -175,10 +175,15 @@ export function WorkspaceApp({
   }, [user.MaTaiKhoan, user.VaiTro]);
 
   React.useEffect(() => {
-    if (grants && !canOpen(activePage, grants)) {
-      setHashRoute(
-        user.VaiTro === "READER" ? "staff/reader-portal" : "staff/dashboard",
-      );
+    if (grants && !canRoleOpen(user.VaiTro, activePage, grants)) {
+      const isCustomRole = !["ADMIN", "LIBRARIAN", "READER"].includes(user.VaiTro);
+      const fallback = isCustomRole
+        ? NAV_ITEMS.find((item) => canRoleOpen(user.VaiTro, item.id, grants))?.id
+        : user.VaiTro === "READER" ? "reader-portal" : "dashboard";
+      if (fallback) {
+        setActivePage(fallback);
+        setHashRoute("staff/" + fallback);
+      }
       toast.error("Bạn chưa được cấp quyền mở trang này.");
     }
   }, [activePage, grants, user.VaiTro]);
@@ -189,8 +194,8 @@ export function WorkspaceApp({
     const item = NAV_ITEMS.find((i) => i.id === normalizedTarget);
     if (
       !item ||
-      !item.roles.includes(user.VaiTro) ||
-      !canOpen(normalizedTarget, grants ?? [])
+      (!(item.roles.includes(user.VaiTro) || !["ADMIN", "LIBRARIAN", "READER"].includes(user.VaiTro))) ||
+      !canRoleOpen(user.VaiTro, normalizedTarget, grants ?? [])
     ) {
       toast.error("Bạn không có quyền truy cập chức năng này.");
       return;
@@ -229,11 +234,11 @@ export function WorkspaceApp({
       !user.MaDocGia &&
       (activePage === "reader-portal" ||
         activePage === "reader-loans" ||
-        !navMeta?.roles.includes(user.VaiTro))
+      !(navMeta?.roles.includes(user.VaiTro) || !["ADMIN", "LIBRARIAN", "READER"].includes(user.VaiTro)))
     ) {
       return <ReaderCardApplication onCardIssued={onCardIssued} />;
     }
-    if (!navMeta || !navMeta.roles.includes(user.VaiTro)) {
+    if (!navMeta || !(navMeta.roles.includes(user.VaiTro) || !["ADMIN", "LIBRARIAN", "READER"].includes(user.VaiTro)) || !canRoleOpen(user.VaiTro, activePage, grants ?? [])) {
       return user.VaiTro === "READER" ? (
         <ReaderPortalPage
           onCardStatus={onCardIssued}
@@ -250,7 +255,7 @@ export function WorkspaceApp({
       case "dashboard":
         return <DashboardPage user={user} onNavigate={handleNavigate} />;
       case "readers":
-        return <ReadersPage onPendingCountChange={setPendingCards} />;
+        return <ReadersPage onPendingCountChange={setPendingCards} isAdmin={user.VaiTro === "ADMIN"} />;
       case "card-renewals":
         return <CardRenewalsPage />;
       case "books":
@@ -330,8 +335,10 @@ export function WorkspaceApp({
         </button>
       </div>
     );
-  if (!grants || !canOpen(activePage, grants))
+  if (!grants)
     return <div className="p-6">Đang kiểm tra quyền truy cập…</div>;
+  if (!canRoleOpen(user.VaiTro, activePage, grants))
+    return <div className="mx-auto mt-12 max-w-xl rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center text-amber-900"><h2 className="font-semibold">Tài khoản chưa được cấp quyền sử dụng</h2><p className="mt-2 text-sm">Vui lòng liên hệ quản trị viên để gán quyền cho vai trò {user.VaiTro}.</p><button type="button" className="mt-4 text-sm font-semibold underline" onClick={onBackToPortal}>Quay lại cổng thư viện</button></div>;
 
   return (
     <Permissions.Provider value={grants}>

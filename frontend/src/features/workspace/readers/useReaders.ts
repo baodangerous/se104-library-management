@@ -44,8 +44,8 @@ export function useReaders() {
       toast.success(created.emailSent === undefined
         ? `Đã lập thẻ độc giả ${created.MaDocGia} (Hết hạn ${formatDateVn(created.NgayHetHan)})`
         : created.emailSent
-          ? `Đã lập thẻ ${created.MaDocGia}, tạo tài khoản chờ xác nhận và gửi email. Mật khẩu ban đầu: 123456789.`
-          : `Đã lập thẻ ${created.MaDocGia}, nhưng email xác nhận chưa gửi được.`);
+          ? `Đã tạo hồ sơ ${created.MaDocGia} chờ xác nhận email. Thẻ sẽ có hiệu lực sau khi xác nhận. Mật khẩu ban đầu: 123456789.`
+          : `Đã tạo hồ sơ ${created.MaDocGia} ở trạng thái chờ xác nhận, nhưng email chưa gửi được.`);
     }
     await loadData();
   }

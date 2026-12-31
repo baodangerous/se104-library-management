@@ -3,7 +3,7 @@ import * as React from "react";
 import { Button } from "../../../components/ui/button";
 import { ModalDialog } from "../../../components/ui/dialog";
 import { Input, Label, Select } from "../../../components/ui/input";
-import type { DocGia, TaiKhoan, UserRole } from "../../../types/library";
+import type { DocGia, TaiKhoan, UserRole, VaiTroItem } from "../../../types/library";
 import type { AccountFormState } from "./useAccounts";
 
 interface AccountFormModalProps {
@@ -11,6 +11,7 @@ interface AccountFormModalProps {
   editing: TaiKhoan | null;
   form: AccountFormState;
   readers: DocGia[];
+  roles: VaiTroItem[];
   currentRole: UserRole;
   saving: boolean;
   onOpenChange: (open: boolean) => void;
@@ -23,6 +24,7 @@ export function AccountFormModal({
   editing,
   form,
   readers,
+  roles,
   currentRole,
   saving,
   onOpenChange,
@@ -121,11 +123,9 @@ export function AccountFormModal({
                 }))
               }
             >
-              {currentRole === "ADMIN" ? (
-                <option value="ADMIN">ADMIN (Quản trị viên)</option>
-              ) : null}
-              <option value="LIBRARIAN">LIBRARIAN (Thủ thư)</option>
-              <option value="READER">READER (Độc giả)</option>
+              {roles.filter((role) => currentRole === "ADMIN" || role.MaVaiTro !== "ADMIN").map((role) => (
+                <option key={role.MaVaiTro} value={role.MaVaiTro}>{role.MaVaiTro} ({role.TenVaiTro})</option>
+              ))}
             </Select>
           </div>
           {editing ? (

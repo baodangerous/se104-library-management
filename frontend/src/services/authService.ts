@@ -191,8 +191,11 @@ export const authService = {
     return apiRequest(`/auth/reader-accounts/${accountId}/resend-activation`, { method: 'POST' });
   },
 
-  async approvePendingAccount(accountId: number): Promise<{ success: boolean; emailSent: boolean; message: string }> {
-    return apiRequest(`/auth/account-approvals/${accountId}/approve`, { method: 'POST' });
+  async approvePendingAccount(accountId: number, forceEmailConfirmation = false): Promise<{ success: boolean; emailSent: boolean; message: string }> {
+    return apiRequest(`/auth/account-approvals/${accountId}/approve`, {
+      method: 'POST',
+      body: JSON.stringify({ forceEmailConfirmation }),
+    });
   },
 
   async approveReaderRegistration(email: string, readerTypeId: string): Promise<{ success: boolean; MaDocGia: string; emailSent: boolean; message: string }> {

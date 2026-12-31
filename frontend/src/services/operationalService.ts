@@ -8,6 +8,7 @@ import type {
   PhamViChiNhanh,
   PhieuDieuChinh,
   QuyenItem,
+  VaiTroItem,
   TaiNguyenSo,
   TheThuVien,
   UserRole,
@@ -79,12 +80,25 @@ export const operationalService = {
 
   // Permissions & Branch Scope
   getPermissionMatrix(): Promise<{
+    roles: VaiTroItem[];
     permissions: QuyenItem[];
     rolePermissions: VaiTroQuyen[];
     branchScopes: PhamViChiNhanh[];
     branches: ChiNhanh[];
   }> {
     return apiRequest('/ops/permissions/matrix');
+  },
+  listRoles(): Promise<VaiTroItem[]> {
+    return apiRequest('/ops/permissions/roles');
+  },
+  createRole(payload: Pick<VaiTroItem, 'MaVaiTro' | 'TenVaiTro'>): Promise<VaiTroItem> {
+    return apiRequest('/ops/permissions/roles', { method: 'POST', body: JSON.stringify(payload) });
+  },
+  updateRole(role: string, payload: Pick<VaiTroItem, 'TenVaiTro'>): Promise<VaiTroItem> {
+    return apiRequest(`/ops/permissions/roles/${encodeURIComponent(role)}`, { method: 'PUT', body: JSON.stringify(payload) });
+  },
+  deleteRole(role: string): Promise<{ ok: boolean }> {
+    return apiRequest(`/ops/permissions/roles/${encodeURIComponent(role)}`, { method: 'DELETE' });
   },
   toggleRolePermission(payload: {
     MaVaiTro: UserRole;

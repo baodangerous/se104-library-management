@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { circulationService } from '../../../services/circulationService';
-import type { AuthUser, DashboardSummary, UserRole } from '../../../types/library';
+import type { AuthUser, DashboardSummary } from '../../../types/library';
 import type { NavPageId } from '../layout/navConfig';
 import { DashboardCharts } from './DashboardCharts';
 import { KpiGrid } from './KpiGrid';
@@ -31,7 +31,7 @@ interface RoleBannerConfig {
   }>;
 }
 
-const ROLE_BANNERS: Record<Exclude<UserRole, 'READER'>, RoleBannerConfig> = {
+const ROLE_BANNERS: Record<'ADMIN' | 'LIBRARIAN', RoleBannerConfig> = {
   ADMIN: {
     badge: 'Quản trị viên Hệ thống · Toàn quyền',
     subtitle:
@@ -103,10 +103,7 @@ export function DashboardPage({
 
   if (!data) return null;
 
-  const roleKey: Exclude<UserRole, 'READER'> =
-    user?.VaiTro === 'ADMIN'
-      ? user.VaiTro
-      : 'LIBRARIAN';
+  const roleKey = user?.VaiTro === 'ADMIN' ? 'ADMIN' : 'LIBRARIAN';
   const banner = ROLE_BANNERS[roleKey];
 
   return (

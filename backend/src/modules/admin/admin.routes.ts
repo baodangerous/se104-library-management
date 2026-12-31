@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import {
   calculateReturnFine,
+  addMonthsIso,
   computeCategoryReportPercentages,
   diffDaysIso,
   isValidIsoDate,
@@ -153,7 +154,7 @@ async function lateReturns(ngay: string) {
 router.get(
   "/baocao/bm71",
   requireAuth,
-  requireRole("ADMIN", "LIBRARIAN"),
+  requirePermission("LOAN_CREATE", "RETURN_PROCESS"),
   async (req, res) => {
     const today = todayIsoDate();
     const thang = Number(req.query.thang) || Number(today.slice(5, 7));
@@ -174,7 +175,7 @@ router.get(
 router.get(
   "/baocao/bm72",
   requireAuth,
-  requireRole("ADMIN", "LIBRARIAN"),
+  requirePermission("LOAN_CREATE", "RETURN_PROCESS"),
   async (req, res) => {
     const ngay =
       typeof req.query.ngay === "string" && isValidIsoDate(req.query.ngay)
@@ -192,7 +193,7 @@ router.get(
 router.get(
   "/baocao/saved",
   requireAuth,
-  requireRole("ADMIN", "LIBRARIAN"),
+  requirePermission("LOAN_CREATE", "RETURN_PROCESS"),
   async (_req, res) => {
     const rows = await db
       .prepare(
@@ -214,7 +215,7 @@ const saveReportSchema = z.object({
 router.post(
   "/baocao/saved",
   requireAuth,
-  requireRole("ADMIN", "LIBRARIAN"),
+  requirePermission("LOAN_CREATE", "RETURN_PROCESS"),
   async (req: AuthenticatedRequest, res) => {
     const parsed = saveReportSchema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);
@@ -276,6 +277,7 @@ const thamSoSchema = z.object({
   SoSachMuonToiDa: z.coerce.number().int(),
   SoNgayMuonToiDa: z.coerce.number().int(),
   TienPhatMoiNgay: z.coerce.number().min(0).optional(),
+  ApDungTheCu: z.boolean().optional().default(false),
 });
 
 router.put(
@@ -293,27 +295,45 @@ router.put(
     }
 
     const prev = await getThamSo();
-    const d = parsed.data;
+    const { ApDungTheCu, ...d } = parsed.data;
     const nextFinePerDay =
       d.TienPhatMoiNgay ??
       Number((prev as { TienPhatMoiNgay?: number }).TienPhatMoiNgay ?? 1000);
     const today = todayIsoDate();
-    // Only update MaThamSo = 1; never modify existing DOCGIA.NgayHetHan or CHITIETPHIEUMUON.HanTra
-    await db.prepare(
-      `UPDATE THAMSO
-       SET TuoiToiThieu = ?, TuoiToiDa = ?, ThoiHanThe = ?,
-           KhoangCachNamXuatBan = ?, SoSachMuonToiDa = ?, SoNgayMuonToiDa = ?,
-           TienPhatMoiNgay = ?
-       WHERE MaThamSo = 1`,
-    ).run(
-      d.TuoiToiThieu,
-      d.TuoiToiDa,
-      d.ThoiHanThe,
-      d.KhoangCachNamXuatBan,
-      d.SoSachMuonToiDa,
-      d.SoNgayMuonToiDa,
-      nextFinePerDay,
-    );
+    // Chỉ cập nhật thời hạn các thẻ đang dùng khi người quản lý chủ động chọn áp dụng thẻ cũ.
+    await db.transaction(async () => {
+      await db.prepare(
+        `UPDATE THAMSO
+         SET TuoiToiThieu = ?, TuoiToiDa = ?, ThoiHanThe = ?,
+             KhoangCachNamXuatBan = ?, SoSachMuonToiDa = ?, SoNgayMuonToiDa = ?,
+             TienPhatMoiNgay = ?
+         WHERE MaThamSo = 1`,
+      ).run(
+        d.TuoiToiThieu,
+        d.TuoiToiDa,
+        d.ThoiHanThe,
+        d.KhoangCachNamXuatBan,
+        d.SoSachMuonToiDa,
+        d.SoNgayMuonToiDa,
+        nextFinePerDay,
+      );
+
+      if (ApDungTheCu && d.ThoiHanThe !== prev.ThoiHanThe) {
+        const activeCards = await db.prepare(
+          `SELECT MaThe, MaDocGia, NgayLap
+           FROM THETHUVIEN
+           WHERE TrangThai = 'Đang dùng'`,
+        ).all() as Array<{ MaThe: string; MaDocGia: string; NgayLap: string }>;
+
+        for (const card of activeCards) {
+          const newExpiry = addMonthsIso(card.NgayLap, d.ThoiHanThe);
+          await db.prepare("UPDATE THETHUVIEN SET NgayHetHan = ? WHERE MaThe = ?")
+            .run(newExpiry, card.MaThe);
+          await db.prepare("UPDATE DOCGIA SET NgayHetHan = ? WHERE MaDocGia = ?")
+            .run(newExpiry, card.MaDocGia);
+        }
+      }
+    })();
 
     const trackConfigChange = async (
       key: string,
@@ -582,11 +602,7 @@ const createAccountSchema = z.object({
   TenDangNhap: z.string().trim().min(3, "Tên đăng nhập tối thiểu 3 ký tự."),
   HoTen: z.string().trim().min(2, "Họ tên tối thiểu 2 ký tự."),
   Email: z.string().trim().email("Email không hợp lệ."),
-  VaiTro: z.enum([
-    "ADMIN",
-    "LIBRARIAN",
-    "READER",
-  ]),
+  VaiTro: z.string().trim().min(2).max(64),
   MaDocGia: z.string().trim().nullable().optional(),
 });
 
@@ -600,6 +616,9 @@ router.post(
 
 
     const d = parsed.data;
+    if (!await db.prepare("SELECT 1 FROM NHOMQUYEN WHERE MaVaiTro = ?").get(d.VaiTro)) {
+      return res.status(400).json({ code: "UNKNOWN_ROLE", message: "Nhóm phân quyền đã chọn không tồn tại." });
+    }
     const exists = await db
       .prepare("SELECT 1 FROM TAIKHOAN WHERE LOWER(TenDangNhap) = LOWER(?)")
       .get(d.TenDangNhap);
@@ -665,9 +684,7 @@ router.post("/taikhoan/:id/resend-activation", requireAuth, requirePermission("A
 const updateAccountSchema = z.object({
   HoTen: z.string().trim().min(2).optional(),
   Email: z.string().trim().email("Email không hợp lệ.").nullable().optional(),
-  VaiTro: z
-    .enum(["ADMIN", "LIBRARIAN", "READER"])
-    .optional(),
+  VaiTro: z.string().trim().min(2).max(64).optional(),
   MaDocGia: z.string().trim().nullable().optional(),
   TrangThai: z.enum(["ACTIVE", "LOCKED"]).optional(),
   MatKhauMoi: z.string().optional(),
@@ -704,6 +721,10 @@ router.put(
     const parsed = updateAccountSchema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);
     const d = parsed.data;
+
+    if (d.VaiTro && !await db.prepare("SELECT 1 FROM NHOMQUYEN WHERE MaVaiTro = ?").get(d.VaiTro)) {
+      return res.status(400).json({ code: "UNKNOWN_ROLE", message: "Nhóm phân quyền đã chọn không tồn tại." });
+    }
 
     if (id === req.user!.MaTaiKhoan && d.TrangThai === "LOCKED") {
       res

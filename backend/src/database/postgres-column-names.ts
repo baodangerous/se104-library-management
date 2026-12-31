@@ -89,6 +89,8 @@ export const postgresColumnNames: Readonly<Record<string, string>> =
     tenquyen: "TenQuyen",
     nhomchucnang: "NhomChucNang",
     mavaitro: "MaVaiTro",
+    tenvaitro: "TenVaiTro",
+    hethong: "HeThong",
     malichsucauhinh: "MaLichSuCauHinh",
     macauhinh: "MaCauHinh",
     giatri: "GiaTri",

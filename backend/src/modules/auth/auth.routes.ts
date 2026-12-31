@@ -238,18 +238,34 @@ router.get("/auth/account-approvals", requireAuth, requirePermission("READER_MAN
 router.post("/auth/account-approvals/:id/approve", requireAuth, requirePermission("READER_MANAGE"), asyncHandler(async (req: AuthenticatedRequest, res) => {
   const accountId = Number(req.params.id);
   if (!Number.isSafeInteger(accountId) || accountId <= 0) return res.status(400).json({ error: "Mã tài khoản không hợp lệ." });
+  const forceEmailConfirmation = req.body?.forceEmailConfirmation === true;
+  if (forceEmailConfirmation && req.user!.VaiTro !== "ADMIN") {
+    return res.status(403).json({ error: "Chỉ quản trị viên được kích hoạt tài khoản chưa xác nhận email." });
+  }
   const approved = await withPostgresTransaction(async (tx) => {
-    const account = await tx.one<{ Email: string; HoTen: string }>(
-      "SELECT email AS \"Email\", hoten AS \"HoTen\" FROM taikhoan WHERE mataikhoan = $1 AND vaitro = 'READER' AND trangthai = 'PENDING_APPROVAL' FOR UPDATE", [accountId]);
+    const account = await tx.one<{ Email: string; HoTen: string; TrangThai: string; MaDocGia: string | null }>(
+      "SELECT email AS \"Email\", hoten AS \"HoTen\", trangthai AS \"TrangThai\", madocgia AS \"MaDocGia\" FROM taikhoan WHERE mataikhoan = $1 AND vaitro = 'READER' AND trangthai IN ('PENDING_APPROVAL', 'PENDING') FOR UPDATE", [accountId]);
     if (!account) return null;
-    await tx.execute("UPDATE taikhoan SET trangthai = 'ACTIVE' WHERE mataikhoan = $1 AND trangthai = 'PENDING_APPROVAL'", [accountId]);
+    if (account.TrangThai === "PENDING" && !forceEmailConfirmation) return null;
+    await tx.execute(
+      `UPDATE taikhoan SET trangthai = 'ACTIVE', activation_hash = NULL, activation_expires_at = NULL
+       WHERE mataikhoan = $1 AND trangthai = $2`, [accountId, account.TrangThai]);
+    if (account.TrangThai === "PENDING" && account.MaDocGia) {
+      await tx.execute(
+        `UPDATE thethuvien SET trangthai = 'Đang dùng', lydokhoa = NULL
+         WHERE madocgia = $1 AND trangthai = 'Đã khoá' AND lydokhoa = 'Chờ xác nhận email'`,
+        [account.MaDocGia],
+      );
+    }
     await writeAuditLog({
       MaTaiKhoan: req.user!.MaTaiKhoan,
       TenDangNhap: req.user!.TenDangNhap,
       VaiTro: req.user!.VaiTro,
       HanhDong: "DUYET_TAI_KHOAN_DOC_GIA",
       BangTacDong: "TAIKHOAN",
-      ChiTiet: `Duyệt tài khoản độc giả ${account.Email} (${account.HoTen}) để cho phép đăng nhập.`,
+      ChiTiet: account.TrangThai === "PENDING"
+        ? `Quản trị viên kích hoạt tài khoản độc giả ${account.Email} (${account.HoTen}), bỏ qua xác nhận email.`
+        : `Duyệt tài khoản độc giả ${account.Email} (${account.HoTen}) để cho phép đăng nhập.`,
     });
     return account;
   });
@@ -553,11 +569,26 @@ router.post("/auth/activate", recoveryLimiter, asyncHandler(async (req: Authenti
   if (!parsed.success) return res.status(400).json({ error: "Invalid activation link." });
   const digest = activationHash(parsed.data.token);
   const invalid = () => res.status(400).json({ error: "Invalid or expired activation link." });
-  const eligible = `activation_hash = $1 AND trangthai = 'PENDING' AND activation_expires_at > NOW()`;
-  if (!await postgres.one("SELECT 1 FROM taikhoan WHERE " + eligible, [digest])) return invalid();
-  const activated = await postgres.execute(
-    `UPDATE taikhoan SET trangthai = 'ACTIVE', activation_hash = NULL, activation_expires_at = NULL WHERE ${eligible}`, [digest],
-  );
+  const activated = await withPostgresTransaction(async (tx) => {
+    const account = await tx.one<{ MaDocGia: string | null }>(
+      `SELECT madocgia AS "MaDocGia" FROM taikhoan
+       WHERE activation_hash = $1 AND trangthai = 'PENDING' AND activation_expires_at > NOW()
+       FOR UPDATE`, [digest],
+    );
+    if (!account) return false;
+    await tx.execute(
+      `UPDATE taikhoan SET trangthai = 'ACTIVE', activation_hash = NULL, activation_expires_at = NULL
+       WHERE activation_hash = $1 AND trangthai = 'PENDING'`, [digest],
+    );
+    if (account.MaDocGia) {
+      await tx.execute(
+        `UPDATE thethuvien SET trangthai = 'Đang dùng', lydokhoa = NULL
+         WHERE madocgia = $1 AND trangthai = 'Đã khoá' AND lydokhoa = 'Chờ xác nhận email'`,
+        [account.MaDocGia],
+      );
+    }
+    return true;
+  });
   if (!activated) return invalid();
   res.json({ success: true });
 }));

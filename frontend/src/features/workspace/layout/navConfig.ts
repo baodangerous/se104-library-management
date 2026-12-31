@@ -58,7 +58,7 @@ export interface NavItem {
   icon: React.ComponentType<{ className?: string }>;
 }
 
-export const ROLE_LABELS: Record<UserRole, string> = {
+export const ROLE_LABELS: Partial<Record<UserRole, string>> = {
   ADMIN: "Quản trị hệ thống",
   LIBRARIAN: "Thủ thư",
   READER: "Độc giả",

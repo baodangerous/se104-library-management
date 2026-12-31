@@ -40,10 +40,18 @@ export function useBooks() {
     return () => clearTimeout(timer);
   }, [loadData]);
 
-  async function saveBook(editing: Sach | null, payload: BookInput) {
+  async function saveBook(
+    editing: Sach | null,
+    payload: BookInput,
+    mode: "new-entry" | "add-quantity" = "new-entry",
+  ) {
     if (editing) {
       await bookService.update(editing.MaSach, payload);
-      toast.success(`Đã cập nhật thông tin sách ${editing.MaSach}`);
+      if (mode === "add-quantity") {
+        toast.success(`Đã thêm sách vào đầu sách ${editing.MaSach}. Tổng số lượng hiện tại: ${payload.SoLuong ?? editing.SoLuong ?? 0}.`);
+      } else {
+        toast.success(`Đã cập nhật thông tin sách ${editing.MaSach}`);
+      }
     } else {
       const created = await bookService.create(payload);
       toast.success(

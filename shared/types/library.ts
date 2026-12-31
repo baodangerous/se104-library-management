@@ -6,7 +6,7 @@ export type {
   DashboardSummary,
 } from './reports';
 
-export type UserRole = 'ADMIN' | 'LIBRARIAN' | 'READER';
+export type UserRole = 'ADMIN' | 'LIBRARIAN' | 'READER' | (string & {});
 
 export interface AuthUser {
   hasActiveCard?: boolean;
@@ -209,6 +209,12 @@ export interface QuyenItem {
 export interface VaiTroQuyen {
   MaVaiTro: UserRole;
   MaQuyen: string;
+}
+
+export interface VaiTroItem {
+  MaVaiTro: UserRole;
+  TenVaiTro: string;
+  HeThong: boolean;
 }
 
 export interface PhamViChiNhanh {

@@ -4,5 +4,6 @@ import type { UserRole } from "../types/library";
 export function mayGrant(role: UserRole, code: string): boolean {
   if (role === "ADMIN") return true;
   if (role === "READER") return code === "CATALOG_VIEW" || code === "ACQ_REQUEST";
-  return role === "LIBRARIAN" && code !== "ACCOUNT_MANAGE" && code !== "BACKUP_MANAGE";
+  if (role === "LIBRARIAN") return code !== "ACCOUNT_MANAGE" && code !== "BACKUP_MANAGE";
+  return true;
 }

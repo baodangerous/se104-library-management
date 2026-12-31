@@ -263,6 +263,7 @@ const fieldAliases: Record<string, string> = {
   renewalDate: "NgayGiaHan",
   purpose: "MucDich",
   roleId: "MaVaiTro",
+  roleName: "TenVaiTro",
   returnDetailId: "MaChiTietTra",
   lateDays: "SoNgayTraTre",
   receiptId: "MaPhieuThu",
@@ -611,10 +612,6 @@ function legacyPath(path: string): string {
     /\/([a-z][a-z0-9-]*)\//g,
     (_match, segment: string) =>
       `/${segment.replace(/-([a-z])/g, (_part, letter: string) => letter.toUpperCase())}/`,
-  );
-  result = result.replace(
-    /\/ops\/(.*)/,
-    (_match, rest: string) => `/ops/${rest.replace(/_/g, "-")}`,
   );
   return result;
 }

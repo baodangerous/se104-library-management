@@ -80,7 +80,7 @@ export function ReaderFormModal({
       open={open}
       onOpenChange={onOpenChange}
       title={editing ? `Cập nhật thẻ độc giả ${editing.MaDocGia}` : 'Lập thẻ độc giả mới'}
-      description={editing ? 'Hệ thống tự động kiểm tra độ tuổi hợp lệ và tính ngày hết hạn thẻ.' : 'Nhập thông tin độc giả. Hệ thống sẽ tạo thẻ và tài khoản chờ xác nhận email; mật khẩu ban đầu là 123456789.'}
+      description={editing ? 'Hệ thống tự động kiểm tra độ tuổi hợp lệ và tính ngày hết hạn thẻ.' : 'Hồ sơ và thẻ sẽ chờ xác nhận email. Thẻ chỉ có hiệu lực sau khi người dùng xác nhận hoặc quản trị viên kích hoạt; mật khẩu ban đầu là 123456789.'}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

@@ -12,7 +12,7 @@ import { readerService } from '../../../services/readerService';
 import { formatDateVn } from '../../../services/rules/dateUtils';
 import type { LoaiDocGia } from '../../../types/library';
 
-export function ReaderRegistrationsPage({ onCountChange, embedded = false }: { onCountChange: (count: number) => void; embedded?: boolean }) {
+export function ReaderRegistrationsPage({ onCountChange, embedded = false, isAdmin = false }: { onCountChange: (count: number) => void; embedded?: boolean; isAdmin?: boolean }) {
   const [unlinkedAccounts, setUnlinkedAccounts] = React.useState<UnlinkedReaderAccount[]>([]);
   const [accountDetails, setAccountDetails] = React.useState<Record<number, { readerTypeId: string; birthDate: string; address: string }>>({});
   const [queue, setQueue] = React.useState<CardQueueItem[]>([]);
@@ -20,6 +20,7 @@ export function ReaderRegistrationsPage({ onCountChange, embedded = false }: { o
   const [note, setNote] = React.useState('');
   const [requests, setRequests] = React.useState<ReaderRegistrationRequest[]>([]);
   const [pendingAccounts, setPendingAccounts] = React.useState<PendingAccountApproval[]>([]);
+  const [forceApproveTarget, setForceApproveTarget] = React.useState<PendingAccountApproval | null>(null);
   const [readerTypes, setReaderTypes] = React.useState<LoaiDocGia[]>([]);
   const [selectedTypes, setSelectedTypes] = React.useState<Record<string, string>>({});
   const [loading, setLoading] = React.useState(true);
@@ -123,13 +124,14 @@ export function ReaderRegistrationsPage({ onCountChange, embedded = false }: { o
     }
   }
 
-  async function approvePendingAccount(account: PendingAccountApproval) {
+  async function approvePendingAccount(account: PendingAccountApproval, forceEmailConfirmation = false) {
     setBusyEmail(account.Email);
     try {
-      const result = await authService.approvePendingAccount(account.MaTaiKhoan);
+      const result = await authService.approvePendingAccount(account.MaTaiKhoan, forceEmailConfirmation);
       toast.success(result.emailSent
         ? `Đã duyệt tài khoản ${account.Email} và gửi email thông báo.`
         : `Đã duyệt tài khoản ${account.Email}; email thông báo chưa gửi được.`);
+      setForceApproveTarget(null);
       await load();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Không thể duyệt tài khoản.');
@@ -200,7 +202,7 @@ export function ReaderRegistrationsPage({ onCountChange, embedded = false }: { o
         <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading} className="gap-1.5"><RefreshCw className="h-4 w-4" /> Làm mới danh sách chờ</Button>
       </div>}
       <Card>
-        <CardHeader title={`Tài khoản chờ xác nhận hoặc duyệt (${pendingAccounts.length})`} description="Tài khoản tự đăng ký cần thủ thư/admin duyệt; tài khoản do nhân viên tạo cần người dùng xác nhận email trước khi đăng nhập." />
+        <CardHeader title={`Tài khoản chờ xác nhận hoặc duyệt (${pendingAccounts.length})`} description="Tài khoản tự đăng ký cần thủ thư/admin duyệt. Tài khoản do nhân viên tạo có thể xác nhận email; quản trị viên cũng có thể kích hoạt trực tiếp." />
         <CardBody className="p-0">
           {loading ? <div className="p-8 text-center text-sm text-slate-500">Đang tải tài khoản...</div> : pendingAccounts.length === 0 ? (
               <div className="p-8 text-center text-sm text-slate-500">Không có tài khoản nào đang chờ xác nhận hoặc duyệt.</div>
@@ -216,7 +218,10 @@ export function ReaderRegistrationsPage({ onCountChange, embedded = false }: { o
                     <td className="px-4 py-3"><span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700">{account.TrangThai === 'PENDING' ? 'Chờ xác nhận email' : 'Chờ duyệt'}</span></td>
                     <td className="px-4 py-3 text-slate-600">{formatDateVn(account.NgayTao)}</td>
                     <td className="px-4 py-3 text-right">{account.TrangThai === 'PENDING'
-                      ? <Button size="sm" variant="outline" onClick={() => void resendReaderInvite(account)} disabled={Boolean(busyEmail)} className="gap-1"><RefreshCw className="h-4 w-4" /> Gửi lại email</Button>
+                      ? <div className="flex justify-end gap-2">
+                          <Button size="sm" variant="outline" onClick={() => void resendReaderInvite(account)} disabled={Boolean(busyEmail)} className="gap-1"><RefreshCw className="h-4 w-4" /> Gửi lại email</Button>
+                          {isAdmin && <Button size="sm" onClick={() => setForceApproveTarget(account)} disabled={Boolean(busyEmail)} className="gap-1"><Check className="h-4 w-4" /> Duyệt và kích hoạt</Button>}
+                        </div>
                       : <Button size="sm" onClick={() => void approvePendingAccount(account)} disabled={Boolean(busyEmail)} className="gap-1"><Check className="h-4 w-4" /> Duyệt tài khoản</Button>}</td>
                   </tr>)}
                 </tbody>
@@ -336,6 +341,19 @@ export function ReaderRegistrationsPage({ onCountChange, embedded = false }: { o
             required value={reason} onChange={e => setReason(e.target.value)} />
         </label>
         <Button disabled={!reason.trim() || Boolean(busyEmail)} onClick={reject}>Từ chối hồ sơ</Button>
+      </ModalDialog>
+      <ModalDialog
+        open={Boolean(forceApproveTarget)}
+        onOpenChange={(open) => { if (!open && !busyEmail) setForceApproveTarget(null); }}
+        title="Duyệt và kích hoạt tài khoản?"
+        description={forceApproveTarget ? `${forceApproveTarget.HoTen} (${forceApproveTarget.Email}) sẽ được kích hoạt ngay, không cần xác nhận email. Hệ thống vẫn gửi email thông báo sau khi duyệt.` : ''}
+      >
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" onClick={() => setForceApproveTarget(null)} disabled={Boolean(busyEmail)}>Hủy</Button>
+          <Button onClick={() => forceApproveTarget && void approvePendingAccount(forceApproveTarget, true)} disabled={Boolean(busyEmail)}>
+            {busyEmail ? 'Đang duyệt...' : 'Duyệt và kích hoạt'}
+          </Button>
+        </div>
       </ModalDialog>
     </div>
   );

@@ -38,6 +38,18 @@ export interface BookSearchFilters {
 
 export type BookEntryOptionKind = 'publisher' | 'language' | 'source' | 'subject';
 
+function normalizeBookMetadata(value: string | null | undefined): string {
+  return (value ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('vi');
+}
+
+function sameAuthors(left: string[] | undefined, right: string[] | undefined): boolean {
+  const normalize = (items: string[] | undefined) => (items ?? [])
+    .map(normalizeBookMetadata)
+    .filter(Boolean)
+    .sort();
+  return JSON.stringify(normalize(left)) === JSON.stringify(normalize(right));
+}
+
 export function applyClientFilters(
   books: Sach[],
   filters?: BookSearchFilters,
@@ -90,6 +102,17 @@ export const bookService = {
       !filters?.hideBorrowerName && getAuthToken() ? "/sach" : "/public/sach";
     const raw = await apiRequest<Sach[]>(endpoint);
     return applyClientFilters(raw, filters);
+  },
+
+  async findDuplicate(payload: BookInput): Promise<Sach | undefined> {
+    const books = await this.list();
+    return books.find((book) =>
+      normalizeBookMetadata(book.TenSach) === normalizeBookMetadata(payload.TenSach) &&
+      sameAuthors(book.TacGiaList, payload.TacGiaList) &&
+      book.MaTheLoai === payload.MaTheLoai &&
+      normalizeBookMetadata(book.NhaXuatBan) === normalizeBookMetadata(payload.NhaXuatBan) &&
+      Number(book.NamXuatBan) === Number(payload.NamXuatBan),
+    );
   },
 
   async listPublic(filters?: BookSearchFilters): Promise<Sach[]> {

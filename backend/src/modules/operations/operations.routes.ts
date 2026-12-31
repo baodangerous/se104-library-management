@@ -306,6 +306,9 @@ operationalRouter.get(
   requireAuth,
   requirePermission("ACCOUNT_MANAGE"),
   async (_req, res) => {
+    const roles = await db.prepare(
+      "SELECT MaVaiTro, TenVaiTro, HeThong FROM NHOMQUYEN ORDER BY HeThong DESC, TenVaiTro ASC",
+    ).all();
     const permissions = await db
       .prepare("SELECT * FROM QUYEN ORDER BY NhomChucNang, MaQuyen")
       .all();
@@ -316,9 +319,67 @@ operationalRouter.get(
     `).all();
     const branchScopes = await db.prepare("SELECT * FROM PHAMVICHINHANH").all();
     const branches = await db.prepare("SELECT * FROM CHINHANH ORDER BY MaCN").all();
-    res.json({ permissions, rolePermissions: rolePermissions.filter((row: any) => mayGrant(row.MaVaiTro, row.MaQuyen)), branchScopes, branches });
+    res.json({ roles, permissions, rolePermissions: rolePermissions.filter((row: any) => mayGrant(row.MaVaiTro, row.MaQuyen)), branchScopes, branches });
   },
 );
+
+const createRoleSchema = z.object({
+  MaVaiTro: z.string().trim().toUpperCase().regex(/^CUSTOM_ROLE_[A-Z0-9_]{1,48}$/, "Mã nhóm quyền phải bắt đầu bằng CUSTOM_ROLE_ và chỉ gồm chữ in hoa, số, dấu gạch dưới."),
+  TenVaiTro: z.string().trim().min(2).max(80),
+});
+
+operationalRouter.get("/ops/permissions/roles", requireAuth, requirePermission("ACCOUNT_MANAGE"), async (_req, res) => {
+  res.json(await db.prepare(
+    "SELECT MaVaiTro, TenVaiTro, HeThong FROM NHOMQUYEN ORDER BY HeThong DESC, TenVaiTro ASC",
+  ).all());
+});
+
+operationalRouter.post("/ops/permissions/roles", requireAuth, requireRole("ADMIN"), async (req: AuthenticatedRequest, res) => {
+  const parsed = createRoleSchema.safeParse(req.body);
+  if (!parsed.success) return sendZodError(res, parsed.error);
+  const { MaVaiTro, TenVaiTro } = parsed.data;
+  try {
+    await db.prepare("INSERT INTO NHOMQUYEN (MaVaiTro, TenVaiTro, HeThong) VALUES (?, ?, FALSE)")
+      .run(MaVaiTro, TenVaiTro);
+  } catch (error) {
+    if ((error as { code?: string }).code !== "23505") throw error;
+    return res.status(409).json({ code: "ROLE_EXISTS", message: "Mã nhóm phân quyền đã tồn tại." });
+  }
+  await writeAuditLog({ MaTaiKhoan: req.user!.MaTaiKhoan, TenDangNhap: req.user!.TenDangNhap, VaiTro: req.user!.VaiTro,
+    HanhDong: "TAO_NHOM_PHAN_QUYEN", BangTacDong: "NHOMQUYEN", ChiTiet: `Tạo nhóm ${MaVaiTro} (${TenVaiTro}).` });
+  res.status(201).json({ MaVaiTro, TenVaiTro, HeThong: false });
+});
+
+operationalRouter.put("/ops/permissions/roles/:id", requireAuth, requireRole("ADMIN"), async (req: AuthenticatedRequest, res) => {
+  const id = String(req.params.id).trim().toUpperCase();
+  const parsed = z.object({ TenVaiTro: z.string().trim().min(2).max(80) }).safeParse(req.body);
+  if (!parsed.success) return sendZodError(res, parsed.error);
+  if (!id.startsWith("CUSTOM_ROLE_")) return res.status(409).json({ code: "SYSTEM_ROLE_PROTECTED", message: "Không thể sửa tên vai trò hệ thống." });
+  const role = await db.prepare("SELECT TenVaiTro FROM NHOMQUYEN WHERE MaVaiTro = ? AND HeThong = FALSE").get(id) as { TenVaiTro: string } | undefined;
+  if (!role) return res.status(404).json({ message: "Không tìm thấy nhóm phân quyền." });
+  await db.prepare("UPDATE NHOMQUYEN SET TenVaiTro = ? WHERE MaVaiTro = ?").run(parsed.data.TenVaiTro, id);
+  await writeAuditLog({ MaTaiKhoan: req.user!.MaTaiKhoan, TenDangNhap: req.user!.TenDangNhap, VaiTro: req.user!.VaiTro,
+    HanhDong: "CAP_NHAT_NHOM_PHAN_QUYEN", BangTacDong: "NHOMQUYEN", ChiTiet: `Đổi tên nhóm ${id}: ${role.TenVaiTro} → ${parsed.data.TenVaiTro}.` });
+  res.json({ MaVaiTro: id, TenVaiTro: parsed.data.TenVaiTro, HeThong: false });
+});
+
+operationalRouter.delete("/ops/permissions/roles/:id", requireAuth, requireRole("ADMIN"), async (req: AuthenticatedRequest, res) => {
+  const id = String(req.params.id).trim().toUpperCase();
+  const role = await db.prepare("SELECT TenVaiTro, HeThong FROM NHOMQUYEN WHERE MaVaiTro = ?").get(id) as { TenVaiTro: string; HeThong: boolean } | undefined;
+  if (!role) return res.status(404).json({ message: "Không tìm thấy nhóm phân quyền." });
+  if (role.HeThong || ["ADMIN", "LIBRARIAN", "READER"].includes(id)) {
+    return res.status(409).json({ code: "SYSTEM_ROLE_PROTECTED", message: "Ba vai trò hệ thống ADMIN, LIBRARIAN và READER không thể bị xóa." });
+  }
+  const accounts = await db.prepare("SELECT COUNT(*)::int AS count FROM TAIKHOAN WHERE VaiTro = ?").get(id) as { count: number };
+  if (accounts.count > 0) return res.status(409).json({ code: "ROLE_IN_USE", message: `Không thể xóa nhóm đang được gán cho ${accounts.count} tài khoản. Hãy chuyển các tài khoản sang nhóm khác trước.` });
+  await withPostgresTransaction(async (tx) => {
+    await tx.execute("DELETE FROM vaitroquyen WHERE mavaitro = $1", [id]);
+    await tx.execute("DELETE FROM nhomquyen WHERE mavaitro = $1", [id]);
+  });
+  await writeAuditLog({ MaTaiKhoan: req.user!.MaTaiKhoan, TenDangNhap: req.user!.TenDangNhap, VaiTro: req.user!.VaiTro,
+    HanhDong: "XOA_NHOM_PHAN_QUYEN", BangTacDong: "NHOMQUYEN", ChiTiet: `Xóa nhóm ${id} (${role.TenVaiTro}).` });
+  res.json({ ok: true });
+});
 
 const createPermissionSchema = z.object({
   MaQuyen: z.string().trim().toUpperCase().regex(/^CUSTOM_[A-Z0-9_]{1,56}$/, "Mã quyền mới phải bắt đầu bằng CUSTOM_ và chỉ gồm chữ in hoa, số, dấu gạch dưới."),
@@ -413,17 +474,17 @@ operationalRouter.put(
   requirePermission("ACCOUNT_MANAGE"),
   async (req: AuthenticatedRequest, res) => {
     const schema = z.object({
-      MaVaiTro: z.enum([
-        "ADMIN",
-        "LIBRARIAN",
-        "READER",
-      ]),
+      MaVaiTro: z.string().trim().min(2).max(64),
       MaQuyen: z.string().trim().min(1),
       enabled: z.boolean(),
     });
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) return sendZodError(res, parsed.error);
     const d = parsed.data;
+
+    if (!await postgres.one("SELECT 1 FROM nhomquyen WHERE mavaitro = $1", [d.MaVaiTro])) {
+      return res.status(400).json({ code: "UNKNOWN_ROLE", message: "Nhóm phân quyền không tồn tại." });
+    }
 
     if (d.MaVaiTro === "ADMIN") {
       res.status(403).json({

@@ -3,6 +3,7 @@ import { BookUp, FileText } from 'lucide-react';
 import { toast } from 'sonner';
 import { reservationService } from '../../../services/reservationService';
 import type { DatTruoc } from '../../../types/portal';
+import { todayIsoDate } from '../../../services/rules/dateUtils';
 import { LoanFormCard } from './LoanFormCard';
 import { LoanHistoryList } from './LoanHistoryList';
 import { ReservationsQueueCard } from './ReservationsQueueCard';
@@ -28,6 +29,15 @@ export function LoansPage() {
       loadReservations();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Không thể hủy đặt trước.');
+    }
+  }
+
+  async function handleConfirmReservation(reservation: DatTruoc) {
+    try {
+      await createLoan(reservation.MaDocGia, todayIsoDate(), [reservation.MaSach]);
+      loadReservations();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Không thể xác nhận cho mượn sách.');
     }
   }
 
@@ -96,6 +106,7 @@ export function LoansPage() {
       <ReservationsQueueCard
         reservations={reservations}
         onCancel={handleCancelReservation}
+        onConfirmLoan={handleConfirmReservation}
       />
     </div>
   );

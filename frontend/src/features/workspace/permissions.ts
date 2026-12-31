@@ -1,6 +1,7 @@
 import * as React from "react";
 import { apiRequest } from "../../services/apiClient";
 import type { NavPageId } from "./layout/navConfig";
+import type { UserRole } from "../../types/library";
 
 const pageGrants: Partial<Record<NavPageId, string[]>> = {
   readers: ["READER_MANAGE"],
@@ -11,6 +12,7 @@ const pageGrants: Partial<Record<NavPageId, string[]>> = {
   circulation: ["LOAN_CREATE", "RETURN_PROCESS"],
   loans: ["LOAN_CREATE"],
   returns: ["RETURN_PROCESS"],
+  reports: ["LOAN_CREATE", "RETURN_PROCESS"],
   fines: ["FINANCE_COLLECT", "FINANCE_RECONCILE", "FINANCE_ADJUST_APPROVE"],
   accounts: ["ACCOUNT_MANAGE"],
   regulations: ["REGULATION_EDIT"],
@@ -20,6 +22,12 @@ const pageGrants: Partial<Record<NavPageId, string[]>> = {
 
 export function canOpen(page: NavPageId, grants: readonly string[]) {
   return pageGrants[page]?.some((code) => grants.includes(code)) ?? true;
+}
+
+export function canRoleOpen(role: UserRole, page: NavPageId, grants: readonly string[]) {
+  if (role === "ADMIN" || role === "LIBRARIAN" || role === "READER") return canOpen(page, grants);
+  const required = pageGrants[page];
+  return Boolean(required?.some((code) => grants.includes(code)));
 }
 
 export const Permissions = React.createContext<readonly string[]>([]);

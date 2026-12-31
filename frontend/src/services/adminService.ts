@@ -22,10 +22,10 @@ export const adminService = {
     return apiRequest<ThamSo>('/thamso');
   },
 
-  async updateParams(payload: Omit<ThamSo, 'MaThamSo'>): Promise<ThamSo> {
+  async updateParams(payload: Omit<ThamSo, 'MaThamSo'>, applyToExistingCards = false): Promise<ThamSo> {
     return apiRequest<ThamSo>('/thamso', {
       method: 'PUT',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ ...payload, ApDungTheCu: applyToExistingCards }),
     });
   },
 

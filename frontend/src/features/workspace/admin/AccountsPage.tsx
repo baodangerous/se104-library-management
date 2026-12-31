@@ -26,24 +26,35 @@ import type {
   QuyenItem,
   TaiKhoan,
   UserRole,
+  VaiTroItem,
   VaiTroQuyen,
 } from "../../../types/library";
 import { AccountFormModal } from "./AccountFormModal";
 import { PermissionsCatalogPanel } from "./PermissionsCatalogPanel";
+import { RoleGroupsPanel } from "./RoleGroupsPanel";
 import { useAccounts } from "./useAccounts";
 
-const ROLE_TEXT: Record<UserRole, string> = {
+const ROLE_TEXT: Partial<Record<UserRole, string>> = {
   ADMIN: "Quản trị hệ thống",
   LIBRARIAN: "Thủ thư",
   READER: "Độc giả UIT",
 };
+const BUILT_IN_ROLES: VaiTroItem[] = [
+  { MaVaiTro: "ADMIN", TenVaiTro: "Quản trị hệ thống", HeThong: true },
+  { MaVaiTro: "LIBRARIAN", TenVaiTro: "Thủ thư", HeThong: true },
+  { MaVaiTro: "READER", TenVaiTro: "Độc giả UIT", HeThong: true },
+];
+const roleLabel = (role: UserRole, roles: VaiTroItem[] = []) =>
+  roles.find((item) => item.MaVaiTro === role)?.TenVaiTro?.trim() || ROLE_TEXT[role] || role;
 
 export function AccountsPage({ currentRole, view }: { currentRole: UserRole; view: "users" | "permissions" }) {
   const state = useAccounts();
   const [tab, setTab] = React.useState<"accounts" | "matrix" | "catalog">(view === "permissions" ? "matrix" : "accounts");
   const [matrixError, setMatrixError] = React.useState(false);
+  const [availableRoles, setAvailableRoles] = React.useState<VaiTroItem[]>([]);
   const [matrix, setMatrix] = React.useState<{
     permissions: QuyenItem[];
+    roles: VaiTroItem[];
     rolePermissions: VaiTroQuyen[];
     branchScopes: PhamViChiNhanh[];
     branches: ChiNhanh[];
@@ -54,10 +65,17 @@ export function AccountsPage({ currentRole, view }: { currentRole: UserRole; vie
     try {
       const data = await operationalService.getPermissionMatrix();
       setMatrix(data);
+      setAvailableRoles(Array.isArray(data.roles) ? data.roles : BUILT_IN_ROLES);
     } catch {
       setMatrix(null);
       setMatrixError(true);
     }
+  }, []);
+
+  React.useEffect(() => {
+    void operationalService.listRoles().then((roles) => {
+      if (Array.isArray(roles)) setAvailableRoles(roles);
+    }).catch(() => setAvailableRoles((roles) => roles.length ? roles : BUILT_IN_ROLES));
   }, []);
 
   React.useEffect(() => {
@@ -69,7 +87,7 @@ export function AccountsPage({ currentRole, view }: { currentRole: UserRole; vie
   }, [view]);
 
   async function handleTogglePerm(
-    role: Exclude<UserRole, "ADMIN">,
+    role: UserRole,
     maQuyen: string,
     enabled: boolean,
   ) {
@@ -124,7 +142,7 @@ export function AccountsPage({ currentRole, view }: { currentRole: UserRole; vie
         header: "Vai trò",
         cell: ({ row }) => (
           <span className="text-xs font-semibold text-slate-700">
-            {ROLE_TEXT[row.original.VaiTro]}
+            {roleLabel(row.original.VaiTro, availableRoles)}
           </span>
         ),
       },
@@ -253,6 +271,7 @@ export function AccountsPage({ currentRole, view }: { currentRole: UserRole; vie
         </Card>
       ) : tab === "matrix" ? (
         <div className="space-y-5">
+          <RoleGroupsPanel onChanged={loadMatrix} />
           <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-xs">
             <div className="border-b border-slate-200 px-5 py-4">
               <h2 className="text-base font-bold text-slate-900">
@@ -263,15 +282,9 @@ export function AccountsPage({ currentRole, view }: { currentRole: UserRole; vie
               <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-600">
                 <tr>
                   <th className="w-[52%] px-5 py-3">Chức năng</th>
-                  {(["ADMIN", "LIBRARIAN", "READER"] as UserRole[]).map((r) => (
-                    <th key={r} className="px-3 py-3 text-center">
-                      {r === "ADMIN" ? (
-                        <>
-                          Quản trị viên
-                        </>
-                      ) : (
-                        ROLE_TEXT[r]
-                      )}
+                  {(availableRoles).map((r) => (
+                    <th key={r.MaVaiTro} className="px-3 py-3 text-center">
+                      {roleLabel(r.MaVaiTro, availableRoles)}
                     </th>
                   ))}
                 </tr>
@@ -279,7 +292,7 @@ export function AccountsPage({ currentRole, view }: { currentRole: UserRole; vie
               <tbody className="divide-y divide-slate-100">
                 {!matrix?.permissions.length && (
                   <tr>
-                    <td colSpan={4} className="p-5 text-center text-slate-500">
+                    <td colSpan={(availableRoles.length || 3) + 1} className="p-5 text-center text-slate-500">
                       {matrixError ? (
                         <>
                           Không tải được phân quyền.{" "}
@@ -308,8 +321,8 @@ export function AccountsPage({ currentRole, view }: { currentRole: UserRole; vie
                         {p.NhomChucNang}
                       </span>
                     </td>
-                    {(["ADMIN", "LIBRARIAN", "READER"] as UserRole[]).map(
-                      (role) => {
+                    {(availableRoles).map(
+                      ({ MaVaiTro: role }) => {
                         if (role === "ADMIN") {
                           return (
                             <td
@@ -344,7 +357,7 @@ export function AccountsPage({ currentRole, view }: { currentRole: UserRole; vie
                           <td key={role} className="px-3 py-3.5 text-center">
                             <input
                               type="checkbox"
-                              aria-label={`${ROLE_TEXT[role]} – ${p.TenQuyen}`}
+                              aria-label={`${roleLabel(role, availableRoles)} – ${p.TenQuyen}`}
                               checked={checked}
                               disabled={currentRole !== "ADMIN"}
                               onChange={(e) =>
@@ -375,6 +388,7 @@ export function AccountsPage({ currentRole, view }: { currentRole: UserRole; vie
         editing={state.editing}
         form={state.form}
         readers={state.readers}
+        roles={availableRoles}
         currentRole={currentRole}
         saving={state.saving}
         onOpenChange={state.setModalOpen}

@@ -105,7 +105,11 @@ interface BookFormModalProps {
   majors: NganhHoc[];
   books: Sach[];
   thamSo: ThamSo | null;
-  onSave: (editing: Sach | null, payload: BookInput) => Promise<void>;
+  onSave: (
+    editing: Sach | null,
+    payload: BookInput,
+    mode?: "new-entry" | "add-quantity",
+  ) => Promise<void>;
 }
 
 export function BookFormModal({
@@ -119,6 +123,8 @@ export function BookFormModal({
   onSave,
 }: BookFormModalProps) {
   const [saving, setSaving] = React.useState(false);
+  const [duplicateBook, setDuplicateBook] = React.useState<Sach | null>(null);
+  const [pendingPayload, setPendingPayload] = React.useState<BookInput | null>(null);
   const [form, setForm] = React.useState<BookFormState>(() =>
     buildBookForm(null, categories, majors),
   );
@@ -156,6 +162,8 @@ export function BookFormModal({
     if (open) {
       setForm(buildBookForm(editing, categories, majors));
       setCoverFile(null);
+      setDuplicateBook(null);
+      setPendingPayload(null);
     }
   }, [open, editing, categories, majors]);
 
@@ -225,46 +233,66 @@ export function BookFormModal({
   const setField = (key: keyof BookFormState, value: string) =>
     setForm((prev) => ({ ...prev, [key]: value }));
 
+  function buildPayload(): BookInput {
+    const authors = form.tacGiaRaw.split(",").map((author) => author.trim()).filter(Boolean);
+    return {
+      TenSach: form.tenSach.trim(),
+      MaTheLoai: form.maTheLoai,
+      NamXuatBan: Number(form.namXuatBan),
+      NhaXuatBan: form.nhaXuatBan.trim(),
+      NgayNhap: form.ngayNhap,
+      TriGia: Number(form.triGia),
+      TacGiaList: authors,
+      AnhBia: form.anhBia || undefined,
+      MaNganh: form.maNganh || undefined,
+      NgonNgu: form.ngonNgu as BookInput["NgonNgu"],
+      NguonTaiLieu: form.nguonTaiLieu as BookInput["NguonTaiLieu"],
+      ChuDe: form.chuDe.trim() || undefined,
+      MoTa: form.moTa.trim() || undefined,
+      NoiBat: form.noiBat,
+      SoLuong: Math.max(0, Number(form.soLuong) || 0),
+    };
+  }
+
+  async function persist(payload: BookInput, target: Sach | null, mode: "new-entry" | "add-quantity" = "new-entry") {
+    let nextPayload = payload;
+    if (coverFile && mode !== "add-quantity") {
+      setUploadingCover(true);
+      try {
+        nextPayload = { ...payload, AnhBia: await bookService.uploadCover(coverFile) };
+      } finally {
+        setUploadingCover(false);
+      }
+    }
+    await onSave(target, nextPayload, mode);
+    setDuplicateBook(null);
+    setPendingPayload(null);
+    onOpenChange(false);
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!form.maTheLoai) {
       toast.error("Vui lòng chọn thể loại từ danh sách gợi ý.");
       return;
     }
-    const authors = form.tacGiaRaw
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const authors = form.tacGiaRaw.split(",").map((s) => s.trim()).filter(Boolean);
     if (authors.length === 0) {
       toast.error("Vui lòng nhập ít nhất 1 tên tác giả.");
       return;
     }
     setSaving(true);
     try {
-      let coverUrl = form.anhBia;
-      if (coverFile) {
-        setUploadingCover(true);
-        coverUrl = await bookService.uploadCover(coverFile);
-        setUploadingCover(false);
+      const payload = buildPayload();
+      if (!editing) {
+        const duplicate = await bookService.findDuplicate(payload);
+        if (duplicate) {
+          setDuplicateBook(duplicate);
+          setPendingPayload(payload);
+          return;
+        }
       }
-      await onSave(editing, {
-        TenSach: form.tenSach,
-        MaTheLoai: form.maTheLoai,
-        NamXuatBan: Number(form.namXuatBan),
-        NhaXuatBan: form.nhaXuatBan,
-        NgayNhap: form.ngayNhap,
-        TriGia: Number(form.triGia),
-        TacGiaList: authors,
-        AnhBia: coverUrl || undefined,
-        MaNganh: form.maNganh || undefined,
-        NgonNgu: form.ngonNgu as BookInput["NgonNgu"],
-        NguonTaiLieu: form.nguonTaiLieu as BookInput["NguonTaiLieu"],
-        ChuDe: form.chuDe.trim() || undefined,
-        MoTa: form.moTa.trim() || undefined,
-        NoiBat: form.noiBat,
-        SoLuong: Math.max(0, Number(form.soLuong) || 0),
-      });
-      onOpenChange(false);
+      await persist(payload, editing);
     } catch (err) {
       setUploadingCover(false);
       toast.error(
@@ -275,7 +303,57 @@ export function BookFormModal({
     }
   }
 
+  async function addToExistingBook() {
+    if (!duplicateBook || !pendingPayload) return;
+    const quantity = Math.max(1, Number(pendingPayload.SoLuong) || 1);
+    const currentQuantity = Math.max(0, Number(duplicateBook.SoLuong) || 0);
+    const totalQuantity = currentQuantity + quantity;
+    if (totalQuantity > 500) {
+      toast.error("Tổng số lượng đầu sách không được vượt quá 500 quyển.");
+      return;
+    }
+    const existingPayload: BookInput = {
+      TenSach: duplicateBook.TenSach,
+      MaTheLoai: duplicateBook.MaTheLoai,
+      NamXuatBan: duplicateBook.NamXuatBan,
+      NhaXuatBan: duplicateBook.NhaXuatBan,
+      NgayNhap: duplicateBook.NgayNhap,
+      TriGia: duplicateBook.TriGia,
+      TacGiaList: duplicateBook.TacGiaList || [],
+      AnhBia: duplicateBook.AnhBia || undefined,
+      MaNganh: duplicateBook.MaNganh || undefined,
+      NgonNgu: duplicateBook.NgonNgu,
+      NguonTaiLieu: duplicateBook.NguonTaiLieu,
+      ChuDe: duplicateBook.ChuDe || undefined,
+      MoTa: duplicateBook.MoTa || undefined,
+      NoiBat: duplicateBook.NoiBat,
+      MaKeSach: duplicateBook.MaKeSach || undefined,
+      SoLuong: totalQuantity,
+    };
+    setSaving(true);
+    try {
+      await persist(existingPayload, duplicateBook, "add-quantity");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Không thể thêm số lượng vào đầu sách cũ.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function addAsNewBook() {
+    if (!pendingPayload) return;
+    setSaving(true);
+    try {
+      await persist(pendingPayload, null);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Không thể tạo đầu sách mới.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
+    <>
     <ModalDialog
       open={open}
       onOpenChange={onOpenChange}
@@ -593,5 +671,35 @@ export function BookFormModal({
         </div>
       </form>
     </ModalDialog>
+    <ModalDialog
+      open={Boolean(duplicateBook && pendingPayload)}
+      onOpenChange={(next) => {
+        if (!next && !saving) {
+          setDuplicateBook(null);
+          setPendingPayload(null);
+        }
+      }}
+      title="Đã có đầu sách trùng thông tin"
+      description="Sách mới trùng tên, tác giả, thể loại, nhà xuất bản và năm xuất bản với một đầu sách đang có."
+      maxWidthClass="max-w-lg"
+    >
+      {duplicateBook && pendingPayload && (
+        <div className="space-y-4">
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+            <p className="font-semibold">{duplicateBook.TenSach}</p>
+            <p className="mt-1 text-xs">Mã sách: {duplicateBook.MaSach} · Số lượng hiện tại: {duplicateBook.SoLuong ?? 0}</p>
+            <p className="mt-1 text-xs">Tác giả: {(duplicateBook.TacGiaList || []).join(", ")}</p>
+            <p className="mt-1 text-xs">Thể loại: {duplicateBook.TenTheLoai || duplicateBook.MaTheLoai} · {duplicateBook.NhaXuatBan} · {duplicateBook.NamXuatBan}</p>
+          </div>
+          <p className="text-sm text-slate-600">Bạn có thể cộng thêm {pendingPayload.SoLuong ?? 1} quyển vào đầu sách này hoặc vẫn tạo một mã sách mới.</p>
+          <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4">
+            <Button variant="outline" disabled={saving} onClick={() => { setDuplicateBook(null); setPendingPayload(null); }}>Quay lại chỉnh sửa</Button>
+            <Button variant="secondary" disabled={saving} onClick={() => void addAsNewBook()}>{saving ? "Đang lưu..." : "Vẫn tạo đầu sách mới"}</Button>
+            <Button disabled={saving} onClick={() => void addToExistingBook()}>{saving ? "Đang lưu..." : "Thêm vào đầu sách cũ"}</Button>
+          </div>
+        </div>
+      )}
+    </ModalDialog>
+    </>
   );
 }

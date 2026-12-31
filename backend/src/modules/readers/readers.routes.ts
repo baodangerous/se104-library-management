@@ -73,6 +73,10 @@ router.get(
           )::int AS SoSachQuaHan
         FROM DOCGIA dg
         JOIN LOAIDOCGIA ldg ON ldg.MaLoaiDocGia = dg.MaLoaiDocGia
+        WHERE NOT EXISTS (
+          SELECT 1 FROM TAIKHOAN tk
+          WHERE tk.MaDocGia = dg.MaDocGia AND tk.TrangThai = 'PENDING'
+        )
         ORDER BY dg.MaDocGia ASC`,
       )
       .all(today) as any[];
@@ -151,7 +155,7 @@ router.post(
         ).run(readerId, data.HoTen, data.MaLoaiDocGia, data.NgaySinh, data.DiaChi, data.Email.toLowerCase(), ngayLapThe, check.ngayHetHan);
         await db.prepare(
           `INSERT INTO THETHUVIEN (MaThe, MaDocGia, NgayLap, NgayHetHan, TrangThai, LyDoKhoa)
-           VALUES (?, ?, ?, ?, 'Đang dùng', NULL)`,
+           VALUES (?, ?, ?, ?, 'Đã khoá', 'Chờ xác nhận email')`,
         ).run(`TV-${readerId}`, readerId, ngayLapThe, check.ngayHetHan);
         const newAccount = await db.prepare(
           `INSERT INTO TAIKHOAN (TenDangNhap, MatKhauHash, HoTen, Email, VaiTro, MaDocGia, TrangThai, NgayTao)
@@ -269,12 +273,30 @@ router.delete(
       return;
     }
 
-    const loanCnt = (
+    const activeLoanCnt = (
       await db
-        .prepare("SELECT COUNT(*) AS cnt FROM PHIEUMUON WHERE MaDocGia = ?")
+        .prepare(
+          `SELECT COUNT(*) AS cnt
+           FROM CHITIETPHIEUMUON ct
+           JOIN PHIEUMUON pm ON pm.MaPhieuMuon = ct.MaPhieuMuon
+           WHERE pm.MaDocGia = ?
+             AND NOT EXISTS (
+               SELECT 1 FROM CHITIETPHIEUTRA tr
+               WHERE tr.MaChiTietMuon = ct.MaChiTietMuon
+             )`,
+        )
         .get(id) as {
         cnt: number;
       }
+    ).cnt;
+    if (activeLoanCnt > 0) {
+      res.status(400).json({
+        error: `Không thể xóa độc giả ${existing.HoTen} vì đang mượn ${activeLoanCnt} sách. Vui lòng nhận trả sách trước khi xóa.`,
+      });
+      return;
+    }
+    const loanHistoryCnt = (
+      await db.prepare("SELECT COUNT(*) AS cnt FROM PHIEUMUON WHERE MaDocGia = ?").get(id) as { cnt: number }
     ).cnt;
     const fineCnt = (
       await db
@@ -284,7 +306,7 @@ router.delete(
         .get(id) as { cnt: number }
     ).cnt;
 
-    if (loanCnt > 0 || fineCnt > 0 || existing.TongNo > 0) {
+    if (loanHistoryCnt > 0 || fineCnt > 0 || existing.TongNo > 0) {
       res.status(400).json({
         error:
           "Không thể xóa độc giả đã có lịch sử mượn/trả hoặc còn công nợ tiền phạt trong hệ thống.",

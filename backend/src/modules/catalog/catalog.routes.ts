@@ -18,7 +18,6 @@ import {
 import type { AuthUser, UserRole } from "@se104/library-shared/types/library";
 import {
   requireAuth,
-  requireRole,
   signToken,
   type AuthenticatedRequest,
 } from "../../middleware/auth";
@@ -156,7 +155,7 @@ router.get(
 router.get(
   "/dashboard/summary",
   requireAuth,
-  requireRole("ADMIN", "LIBRARIAN"),
+  requirePermission("CATALOG_VIEW"),
   asyncHandler(async (_req, res) => {
     const today = todayIsoDate();
     const books = await getBooksWithStatus();
@@ -428,7 +427,6 @@ router.put(
 router.delete(
   "/tacgia/:id",
   requireAuth,
-  requireRole("ADMIN"),
   requirePermission("CATALOG_EDIT"),
   async (req: AuthenticatedRequest, res) => {
     const id = Number(req.params.id);
@@ -480,7 +478,7 @@ router.post("/bookEntryOptions/:kind", requireAuth, requirePermission("CATALOG_E
   res.status(201).json({ kind: kind.data, value: value.data });
 }));
 
-router.delete("/bookEntryOptions/:kind/:value", requireAuth, requireRole("ADMIN"), requirePermission("CATALOG_EDIT"), asyncHandler(async (req: AuthenticatedRequest, res) => {
+router.delete("/bookEntryOptions/:kind/:value", requireAuth, requirePermission("CATALOG_EDIT"), asyncHandler(async (req: AuthenticatedRequest, res) => {
   const kind = bookOptionKind.safeParse(req.params.kind);
   if (!kind.success) return res.status(400).json({ error: "Unsupported book option kind." });
   const value = decodeURIComponent(req.params.value);
@@ -728,7 +726,6 @@ router.put(
 router.delete(
   "/sach/:id",
   requireAuth,
-  requireRole("ADMIN"),
   requirePermission("CATALOG_EDIT"),
   async (req: AuthenticatedRequest, res) => {
     const id = req.params.id;
@@ -739,19 +736,34 @@ router.delete(
       res.status(404).json({ error: "Không tìm thấy đầu sách." });
       return;
     }
-    const loanCnt = (
+    const activeLoanCnt = (
       await db
         .prepare(
-          "SELECT COUNT(*) AS cnt FROM CHITIETPHIEUMUON WHERE MaSach = ?",
+          `SELECT COUNT(*) AS cnt
+           FROM CHITIETPHIEUMUON ct
+           WHERE ct.MaSach = ?
+             AND NOT EXISTS (
+               SELECT 1 FROM CHITIETPHIEUTRA tr
+               WHERE tr.MaChiTietMuon = ct.MaChiTietMuon
+             )`,
         )
         .get(id) as {
         cnt: number;
       }
     ).cnt;
-    if (loanCnt > 0) {
+    if (activeLoanCnt > 0) {
       res.status(400).json({
-        error:
-          "Không thể xóa sách đã từng được mượn để bảo toàn lịch sử lưu thông.",
+        error: `Không thể xóa sách "${existing.TenSach}" vì đang có ${activeLoanCnt} lượt mượn chưa trả. Vui lòng nhận trả sách trước khi xóa.`,
+      });
+      return;
+    }
+
+    const loanHistoryCnt = (
+      await db.prepare("SELECT COUNT(*) AS cnt FROM CHITIETPHIEUMUON WHERE MaSach = ?").get(id) as { cnt: number }
+    ).cnt;
+    if (loanHistoryCnt > 0) {
+      res.status(400).json({
+        error: "Không thể xóa sách đã có lịch sử mượn/trả để bảo toàn lịch sử lưu thông.",
       });
       return;
     }

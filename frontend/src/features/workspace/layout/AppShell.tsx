@@ -1,4 +1,4 @@
-import { usePermissions, canOpen } from "../permissions";
+import { usePermissions, canRoleOpen } from "../permissions";
 import * as React from "react";
 import { Bell, ChevronDown, Globe, KeyRound, LogOut, Menu, UserCircle2 } from "lucide-react";
 import { Button } from "../../../components/ui/button";
@@ -123,7 +123,9 @@ export function AppShell({
   const visibleItems = React.useMemo(
     () =>
       NAV_ITEMS.filter(
-        (item) => item.roles.includes(user.VaiTro) && canOpen(item.id, grants),
+        (item) =>
+          (item.roles.includes(user.VaiTro) || !["ADMIN", "LIBRARIAN", "READER"].includes(user.VaiTro)) &&
+          canRoleOpen(user.VaiTro, item.id, grants),
       ),
     [user.VaiTro, grants],
   );
@@ -279,13 +281,13 @@ export function AppShell({
                   setAccountMenuOpen(open => !open);
                 }}
                 aria-expanded={accountMenuOpen}
-                aria-label={`Tài khoản: ${user.HoTen}, ${ROLE_LABELS[user.VaiTro]}`}
+                aria-label={`Tài khoản: ${user.HoTen}, ${ROLE_LABELS[user.VaiTro] ?? user.VaiTro}`}
                 className="flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-left hover:bg-slate-50"
               >
                 <UserCircle2 className="h-5 w-5 shrink-0 text-[#0054A6]" />
                 <span className="hidden min-w-0 sm:block">
                   <span className="block max-w-32 truncate text-xs font-semibold text-slate-800">{user.HoTen}</span>
-                  <span className="block max-w-32 truncate text-[10px] text-slate-500">{ROLE_LABELS[user.VaiTro]}</span>
+                  <span className="block max-w-32 truncate text-[10px] text-slate-500">{ROLE_LABELS[user.VaiTro] ?? user.VaiTro}</span>
                 </span>
                 <ChevronDown className="hidden h-3.5 w-3.5 text-slate-400 sm:block" />
               </button>
@@ -293,7 +295,7 @@ export function AppShell({
                 <div className="ui-pop-in absolute right-0 top-full z-50 mt-2 w-60 overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl">
                   <div className="border-b border-slate-100 px-3 py-2.5 sm:hidden">
                     <p className="truncate text-sm font-semibold text-slate-800">{user.HoTen}</p>
-                    <p className="mt-0.5 text-xs text-slate-500">{ROLE_LABELS[user.VaiTro]}</p>
+                    <p className="mt-0.5 text-xs text-slate-500">{ROLE_LABELS[user.VaiTro] ?? user.VaiTro}</p>
                   </div>
                   <button type="button" onClick={() => { setAccountMenuOpen(false); handleSelect('account-profile'); }} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-50">
                     <UserCircle2 className="h-4 w-4 text-slate-400" /> Thông tin cá nhân

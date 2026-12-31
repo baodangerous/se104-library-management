@@ -163,7 +163,7 @@ function toCamelCase(value: unknown): unknown {
     tieuDe: 'title', NgayDang: 'publishedAt', ngayDang: 'publishedAt', ChuyenMuc: 'category', chuyenMuc: 'category', HinhAnh: 'imageUrl', hinhAnh: 'imageUrl', DuongDan: 'url', duongDan: 'url', tomTat: 'summary',
     TenTaiLieu: 'itemName', TacGia: 'author', NguoiGui: 'sender', NgayGui: 'submittedAt', MaYeuCau: 'requestId', TrangThaiDon: 'orderState',
     MaQuyen: 'permissionId', SoSao: 'rating', SoLuong: 'quantity', TinhTrang: 'copyStatus', MucDich: 'purpose',
-    MaVaiTro: 'roleId', MaCauHinh: 'configurationId', NhomChucNang: 'featureGroup', ChiNhanhCu: 'previousBranch', ChiNhanhMoi: 'newBranch',
+    MaVaiTro: 'roleId', TenVaiTro: 'roleName', MaCauHinh: 'configurationId', NhomChucNang: 'featureGroup', ChiNhanhCu: 'previousBranch', ChiNhanhMoi: 'newBranch',
     MaMon: 'courseId', TenMon: 'courseName', HocKy: 'semester', SoTaiLieu: 'resourceCount', TaiLieu: 'resources', KenhGui: 'deliveryChannel', LoaiTB: 'notificationType',
     MaLichSu: 'recordId',
   };
@@ -226,7 +226,7 @@ function toLegacyCase<T>(value: T): T {
     transactionId: 'MaGD', paymentChannel: 'KenhThanhToan', providerTransactionId: 'MaGD_CongThanhToan', transactionTime: 'ThoiGianGD', adjustmentId: 'MaPhieuDieuChinh', documentType: 'LoaiChungTu', originalDocumentId: 'MaChungTuGoc', adjustmentAmount: 'SoTienDieuChinh',
     exceptionId: 'MaNgoaiLe', extraQuantity: 'SoLuongThem', validUntil: 'HanApDung', reviewId: 'MaDanhGia', rating: 'SoSao', reviewedAt: 'NgayDanhGia', resourceId: 'MaTNS', filePath: 'DuongDanFile', fileFormat: 'DinhDangFile', concurrentLoanLimit: 'SoLuotMuonDongThoi', drmDurationDays: 'ThoiHanDRM_Ngay',
     orderTotal: 'TongTien', orderReceiptId: 'MaPhieuTiepNhan', orderState: 'TrangThaiDon', requestId: 'MaYeuCau', itemName: 'TenTaiLieu', author: 'TacGia', sender: 'NguoiGui', submittedAt: 'NgayGui',
-    roleId: 'MaVaiTro', courseId: 'MaMon', courseName: 'TenMon', semester: 'HocKy', resourceCount: 'SoTaiLieu', resources: 'TaiLieu',
+    roleId: 'MaVaiTro', roleName: 'TenVaiTro', tenVaiTro: 'TenVaiTro', hethong: 'HeThong', courseId: 'MaMon', courseName: 'TenMon', semester: 'HocKy', resourceCount: 'SoTaiLieu', resources: 'TaiLieu',
     deliveryChannel: 'KenhGui', notificationType: 'LoaiTB', publishedAt: 'NgayDang', category: 'ChuyenMuc', imageUrl: 'HinhAnh', url: 'DuongDan', shortDescription: 'MoTaNgan',
     khoa: 'Khoa', bacDaoTao: 'BacDaoTao', mauSac: 'MauSac', icon: 'Icon', curriculum: 'ChuongTrinh', chuongTrinh: 'ChuongTrinh', moTaNgan: 'MoTaNgan',
     receivedDate: 'NgayNhap', bookStatus: 'TinhTrang', branchScope: 'PhamViChiNhanh', stars: 'SoSao',

@@ -6,13 +6,7 @@ import { Card, CardBody, CardHeader } from "../../../components/ui/card";
 import { ConfirmDialog, ModalDialog } from "../../../components/ui/dialog";
 import { FieldLabel, TextInput } from "../../../components/ui/input";
 import { operationalService } from "../../../services/operationalService";
-import type { QuyenItem, UserRole, VaiTroQuyen } from "../../../types/library";
-
-const ROLE_LABEL: Record<UserRole, string> = {
-  ADMIN: "Quản trị viên",
-  LIBRARIAN: "Thủ thư",
-  READER: "Độc giả",
-};
+import type { QuyenItem, VaiTroItem, VaiTroQuyen } from "../../../types/library";
 
 type PermissionForm = Pick<QuyenItem, "MaQuyen" | "TenQuyen" | "NhomChucNang">;
 const EMPTY_FORM: PermissionForm = {
@@ -26,6 +20,7 @@ export function PermissionsCatalogPanel() {
   const [rolePermissions, setRolePermissions] = React.useState<VaiTroQuyen[]>(
     [],
   );
+  const [roles, setRoles] = React.useState<VaiTroItem[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [open, setOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<QuyenItem | null>(null);
@@ -40,6 +35,7 @@ export function PermissionsCatalogPanel() {
       const matrix = await operationalService.getPermissionMatrix();
       setPermissions(matrix.permissions);
       setRolePermissions(matrix.rolePermissions);
+      setRoles(Array.isArray(matrix.roles) ? matrix.roles : []);
     } catch (error) {
       toast.error(
         error instanceof Error
@@ -149,9 +145,9 @@ export function PermissionsCatalogPanel() {
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {permissions.map((permission) => {
-                    const roles = rolePermissions
+                    const assignedRoleNames = rolePermissions
                       .filter((item) => item.MaQuyen === permission.MaQuyen)
-                      .map((item) => ROLE_LABEL[item.MaVaiTro]);
+                      .map((item) => roles.find((role) => role.MaVaiTro === item.MaVaiTro)?.TenVaiTro ?? item.MaVaiTro);
                     const isSystem = !permission.MaQuyen.startsWith("CUSTOM_");
                     return (
                       <tr
@@ -173,7 +169,7 @@ export function PermissionsCatalogPanel() {
                           {permission.NhomChucNang}
                         </td>
                         <td className="px-4 py-3 text-xs text-slate-600">
-                          {roles.length ? roles.join(", ") : "Chưa cấp vai trò"}
+                          {assignedRoleNames.length ? assignedRoleNames.join(", ") : "Chưa cấp vai trò"}
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex justify-end gap-1">
