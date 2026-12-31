@@ -112,6 +112,16 @@ export function useReturns() {
     }
   }
 
+  async function updateReturn(slip: PhieuTra, readerId: string, returnDate: string, detailIds: number[]) {
+    const result = await circulationService.updateReturn(slip.MaPhieuTra, {
+      MaDocGia: readerId,
+      NgayTra: returnDate,
+      MaChiTietMuonList: detailIds,
+    });
+    toast.success(`Đã cập nhật phiếu trả ${slip.MaPhieuTra}. Tiền phạt mới: ${formatVnd(result.TongTienPhat)}.`);
+    await loadBase();
+  }
+
   return {
     readers,
     returnsList,
@@ -128,6 +138,7 @@ export function useReturns() {
     selectReader,
     toggleItem,
     submitReturn,
+    updateReturn,
   };
 }
 

@@ -327,6 +327,13 @@ router.put(
 
         for (const card of activeCards) {
           const newExpiry = addMonthsIso(card.NgayLap, d.ThoiHanThe);
+          const oldExpiry = await db.prepare("SELECT NgayHetHan FROM THETHUVIEN WHERE MaThe = ?").get(card.MaThe) as { NgayHetHan: string } | undefined;
+          if (oldExpiry && oldExpiry.NgayHetHan !== newExpiry) {
+            await db.prepare(
+              `INSERT INTO LICHSUGIAHANTHE (MaDocGia, MaThe, NgayHetHanCu, NgayHetHanMoi, Nguon, MaTaiKhoan)
+               VALUES (?, ?, ?, ?, 'AP_DUNG_QUY_DINH', ?)`,
+            ).run(card.MaDocGia, card.MaThe, oldExpiry.NgayHetHan, newExpiry, req.user!.MaTaiKhoan);
+          }
           await db.prepare("UPDATE THETHUVIEN SET NgayHetHan = ? WHERE MaThe = ?")
             .run(newExpiry, card.MaThe);
           await db.prepare("UPDATE DOCGIA SET NgayHetHan = ? WHERE MaDocGia = ?")

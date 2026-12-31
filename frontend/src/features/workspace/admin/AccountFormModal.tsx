@@ -124,7 +124,7 @@ export function AccountFormModal({
               }
             >
               {roles.filter((role) => currentRole === "ADMIN" || role.MaVaiTro !== "ADMIN").map((role) => (
-                <option key={role.MaVaiTro} value={role.MaVaiTro}>{role.MaVaiTro} ({role.TenVaiTro})</option>
+                <option key={role.MaVaiTro} value={role.MaVaiTro}>{role.MaVaiTro} ({role.MaVaiTro === "READER" ? "Độc giả" : role.TenVaiTro})</option>
               ))}
             </Select>
           </div>

@@ -57,6 +57,12 @@ export function useLoans() {
     await loadData();
   }
 
-  return { readers, books, loans, thamSo, loading, createLoan, renewLoanItem };
+  async function updateLoan(maPhieuMuon: string, MaDocGia: string, NgayMuon: string, MaSachList: string[]) {
+    await circulationService.updateLoan(maPhieuMuon, { MaDocGia, NgayMuon, MaSachList });
+    toast.success(`Đã cập nhật phiếu mượn ${maPhieuMuon}.`);
+    await loadData();
+  }
+
+  return { readers, books, loans, thamSo, loading, createLoan, renewLoanItem, updateLoan };
 }
 

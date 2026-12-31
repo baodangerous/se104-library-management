@@ -1,5 +1,5 @@
 ﻿import * as React from 'react';
-import { CalendarPlus, Pencil, Trash2 } from 'lucide-react';
+import { CalendarPlus, History, Pencil, Trash2 } from 'lucide-react';
 import { Button } from '../../../components/ui/button';
 import type { DataTableColumn } from '../../../components/ui/data-table';
 import { formatDateVn, formatVnd, todayIsoDate } from '../../../services/rules/dateUtils';
@@ -8,7 +8,8 @@ import type { DocGia } from '../../../types/library';
 export function buildReaderColumns(
   onEdit: (reader: DocGia) => void,
   onDelete: (reader: DocGia) => void,
-  onRenew?: (reader: DocGia) => void
+  onRenew?: (reader: DocGia) => void,
+  onHistory?: (reader: DocGia) => void,
 ): DataTableColumn<DocGia>[] {
   const today = todayIsoDate();
 
@@ -98,6 +99,17 @@ export function buildReaderColumns(
       enableSorting: false,
       cell: ({ row }) => (
         <div className="flex items-center gap-1">
+          {onHistory ? (
+            <Button
+              variant="ghost"
+              size="icon"
+              title="Xem lịch sử gia hạn thẻ"
+              aria-label={`Lịch sử gia hạn thẻ ${row.original.HoTen}`}
+              onClick={() => onHistory(row.original)}
+            >
+              <History className="w-4 h-4 text-[#0054A6]" />
+            </Button>
+          ) : null}
           {onRenew ? (
             <Button
               variant="ghost"

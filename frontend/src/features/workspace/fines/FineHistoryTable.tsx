@@ -1,5 +1,6 @@
 ﻿import * as React from 'react';
 import { Card, CardBody, CardHeader } from '../../../components/ui/card';
+import { Badge } from '../../../components/ui/badge';
 import { DataTable, type DataTableColumn } from '../../../components/ui/data-table';
 import { formatDateVn, formatVnd } from '../../../services/rules/dateUtils';
 import type { PhieuThuTienPhat } from '../../../types/library';
@@ -64,6 +65,15 @@ export function FineHistoryTable({
           <span className="tabular-nums text-xs font-medium text-slate-700">
             {formatVnd(row.original.ConLai)}
           </span>
+        ),
+      },
+      {
+        id: 'paymentState',
+        header: 'Tình trạng',
+        cell: ({ row }) => (
+          <Badge variant={row.original.ConLai <= 0 ? 'success' : 'warning'}>
+            {row.original.ConLai <= 0 ? 'Đã đóng phạt' : 'Còn nợ'}
+          </Badge>
         ),
       },
       {

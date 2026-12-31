@@ -89,7 +89,7 @@ export function ReaderCardSummary({
           <div className="flex items-start gap-2">
             <Mail className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
             <div>
-              <p className="text-slate-500">Email UIT</p>
+              <p className="text-slate-500">Email</p>
               <p className="font-medium text-slate-900 mt-0.5">{docGia.Email}</p>
             </div>
           </div>

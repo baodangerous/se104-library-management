@@ -147,7 +147,7 @@ export function PermissionsCatalogPanel() {
                   {permissions.map((permission) => {
                     const assignedRoleNames = rolePermissions
                       .filter((item) => item.MaQuyen === permission.MaQuyen)
-                      .map((item) => roles.find((role) => role.MaVaiTro === item.MaVaiTro)?.TenVaiTro ?? item.MaVaiTro);
+                      .map((item) => item.MaVaiTro === "READER" ? "Độc giả" : roles.find((role) => role.MaVaiTro === item.MaVaiTro)?.TenVaiTro ?? item.MaVaiTro);
                     const isSystem = !permission.MaQuyen.startsWith("CUSTOM_");
                     return (
                       <tr

@@ -32,6 +32,13 @@ export const serviceRequestService = {
     });
   },
 
+  async createStaffRoomBooking(payload: RoomBookingInput): Promise<LichDatPhong> {
+    return apiRequest<LichDatPhong>('/datphong', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
   async cancelRoomBooking(maDatPhong: string): Promise<{ success: boolean }> {
     return apiRequest<{ success: boolean }>(
       `/datphong/${encodeURIComponent(maDatPhong)}/cancel`,

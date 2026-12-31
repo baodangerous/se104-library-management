@@ -32,7 +32,21 @@ export interface CardQueueItem {
   cardAction: 'RENEW' | 'LOST';
 }
 
+export interface CardRenewalHistoryItem {
+  id: number;
+  readerId: string;
+  cardId: string;
+  previousExpiry: string;
+  newExpiry: string;
+  source: 'THU_CONG' | 'DUYET_YEU_CAU' | 'AP_DUNG_QUY_DINH' | string;
+  occurredAt: string;
+  performedBy?: string | null;
+}
+
 export const operationalService = {
+  async listCardRenewalHistory(readerId: string): Promise<CardRenewalHistoryItem[]> {
+    return apiRequest<CardRenewalHistoryItem[]>(`/ops/cards/${encodeURIComponent(readerId)}/renewal-history`);
+  },
   cardState(): Promise<CardState> {
     return apiRequest('/ops/card-requests');
   },
@@ -92,22 +106,32 @@ export const operationalService = {
     return apiRequest('/ops/permissions/roles');
   },
   createRole(payload: Pick<VaiTroItem, 'MaVaiTro' | 'TenVaiTro'>): Promise<VaiTroItem> {
-    return apiRequest('/ops/permissions/roles', { method: 'POST', body: JSON.stringify(payload) });
+    return apiRequest('/ops/permissions/roles', {
+      method: 'POST',
+      body: JSON.stringify({ roleId: payload.MaVaiTro, roleName: payload.TenVaiTro }),
+    });
   },
   updateRole(role: string, payload: Pick<VaiTroItem, 'TenVaiTro'>): Promise<VaiTroItem> {
-    return apiRequest(`/ops/permissions/roles/${encodeURIComponent(role)}`, { method: 'PUT', body: JSON.stringify(payload) });
+    return apiRequest(`/ops/permissions/roles/${encodeURIComponent(role)}`, {
+      method: 'PUT',
+      body: JSON.stringify({ roleName: payload.TenVaiTro }),
+    });
   },
   deleteRole(role: string): Promise<{ ok: boolean }> {
     return apiRequest(`/ops/permissions/roles/${encodeURIComponent(role)}`, { method: 'DELETE' });
   },
   toggleRolePermission(payload: {
-    MaVaiTro: UserRole;
+    MaVaiTro: UserRole | string;
     MaQuyen: string;
     enabled: boolean;
   }): Promise<{ ok: boolean }> {
     return apiRequest('/ops/permissions/role', {
       method: 'PUT',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        roleId: payload.MaVaiTro,
+        permissionId: payload.MaQuyen,
+        enabled: payload.enabled,
+      }),
     });
   },
   createPermission(payload: Pick<QuyenItem, 'MaQuyen' | 'TenQuyen' | 'NhomChucNang'>): Promise<QuyenItem> {
@@ -163,18 +187,6 @@ export const operationalService = {
       body: JSON.stringify({ decision }),
     });
   },
-  payOnline(payload: {
-    MaDocGia: string;
-    KenhThanhToan: 'VNPay' | 'Momo' | 'ZaloPay';
-    SoTien: number;
-    MaGD_CongThanhToan: string;
-  }): Promise<{ MaGD: string; ConLai: number }> {
-    return apiRequest('/ops/finance/online-pay', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-  },
-
   // Quota Overrides
   listOverrides(): Promise<NgoaiLeMuon[]> {
     return apiRequest('/ops/overrides');

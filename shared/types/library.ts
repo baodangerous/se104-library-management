@@ -91,6 +91,15 @@ export interface ChiTietPhieuMuon {
   TienPhat: number | null;
   DaTra: boolean;
   SoLanGiaHan?: number;
+  LichSuGiaHan?: LichSuGiaHan[];
+}
+
+export interface LichSuGiaHan {
+  MaLichSuGiaHan: number;
+  NgayGiaHan: string;
+  HanTraCu: string;
+  HanTraMoi: string;
+  SoLanGiaHan: number;
 }
 
 export interface PhieuMuon {

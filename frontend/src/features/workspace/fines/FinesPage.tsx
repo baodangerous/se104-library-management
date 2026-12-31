@@ -110,6 +110,8 @@ export function FinesPage({ userRole }: { userRole?: UserRole }) {
             selectedReader={state.selectedReader}
             ngayThu={state.ngayThu}
             soTienThu={state.soTienThu}
+            confirmPaidInFull={state.confirmPaidInFull}
+            onConfirmPaidInFull={state.setConfirmPaidInFull}
             returnIds={state.returnIds}
             returnId={state.returnId}
             onReturnChange={state.setReturnId}

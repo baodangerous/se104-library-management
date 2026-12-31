@@ -176,6 +176,10 @@ const fieldAliases: Record<string, string> = {
   date: "NgayDat",
   timeSlot: "KhungGio",
   roomId: "MaPhong",
+  requesterName: "NguoiDat",
+  studentCode: "MaSoSV",
+  nguoiDat: "NguoiDat",
+  maSoSV: "MaSoSV",
   fullName: "HoTen",
   email: "Email",
   address: "DiaChi",
@@ -198,6 +202,8 @@ const fieldAliases: Record<string, string> = {
   ngayNhap: "NgayNhap",
   fineAmount: "SoTienThu",
   permission: "MaQuyen",
+  maQuyen: "MaQuyen",
+  maVaiTro: "MaVaiTro",
   role: "VaiTro",
   branchId: "MaCN",
   copyId: "MaBanSao",
@@ -261,6 +267,10 @@ const fieldAliases: Record<string, string> = {
   loanDetailId: "MaChiTietMuon",
   detailId: "MaChiTietMuon",
   renewalDate: "NgayGiaHan",
+  renewalHistory: "LichSuGiaHan",
+  renewalId: "MaLichSuGiaHan",
+  oldDueDate: "HanTraCu",
+  newDueDate: "HanTraMoi",
   purpose: "MucDich",
   roleId: "MaVaiTro",
   roleName: "TenVaiTro",
@@ -505,6 +515,7 @@ const legacyCamelFieldAliases: Record<string, string> = {
 
 function toEnglish(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(toEnglish);
+  if (value instanceof Date) return value.toISOString();
   if (value && typeof value === "object") {
     const result: Record<string, unknown> = {};
     for (const [key, entry] of Object.entries(value)) {
@@ -559,6 +570,7 @@ function legacyPath(path: string): string {
     [/^\/public\/categories(?=\/|$)/, "/public/theloai"],
     [/^\/public\/regulations(?=\/|$)/, "/public/thamso"],
     [/^\/public\/room-bookings(?=\/|$)/, "/public/datphong"],
+    [/^\/room-bookings(?=\/|$)/, "/datphong"],
     [/^\/public\/feedback$/, "/public/feedback"],
     [/^\/public\/book-requests(?=\/|$)/, "/public/yeucausach"],
     [/^\/public\/news(?=\/|$)/, "/public/tintuc"],
@@ -670,6 +682,16 @@ routeAdapter.use((req: Request, res: Response, next) => {
   req.body = pathname.startsWith("/chatbot/")
     ? req.body
     : fromEnglishBody(req.body);
+  if (pathname === "/ops/permissions/role") {
+    // Chú thích: Chuẩn hóa trực tiếp từ payload gốc để endpoint ma trận quyền
+    // không phụ thuộc vào cách alias camelCase chung xử lý MaVaiTro/MaQuyen.
+    const body = originalBody as Record<string, unknown> | undefined;
+    req.body = {
+      MaVaiTro: body?.roleId ?? body?.maVaiTro ?? body?.MaVaiTro,
+      MaQuyen: body?.permissionId ?? body?.maQuyen ?? body?.MaQuyen,
+      enabled: body?.enabled,
+    };
+  }
   if (/^\/news(?:\/[^/]+)?$/.test(pathname) && req.body) {
     const { TieuDe, TomTat, NgayDang, HinhAnh, DuongDan, ChuyenMuc } = req.body;
     req.body = { tieuDe: TieuDe, tomTat: TomTat, ngayDang: NgayDang, hinhAnh: HinhAnh, duongDan: DuongDan, chuyenMuc: ChuyenMuc };

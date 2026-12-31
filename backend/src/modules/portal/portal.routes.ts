@@ -184,6 +184,68 @@ portalRouter.post("/public/datphong", requireAuth, requireActiveCard, async (req
   });
 });
 
+// Chú thích: Nhân viên có thể tạo lịch trực tiếp tại quầy; lịch được xác nhận ngay.
+portalRouter.post(
+  "/datphong",
+  requireAuth,
+  requireRole("ADMIN", "LIBRARIAN"),
+  async (req: AuthenticatedRequest, res) => {
+    const { MaPhong, NguoiDat, MaSoSV, Email, NgayDat, KhungGio: requested, MucDich } = req.body ?? {};
+    if (![NguoiDat, MaSoSV, Email].every((value) => typeof value === "string" && value.trim())) {
+      return res.status(400).json({ message: "Vui lòng nhập họ tên, mã sinh viên/cán bộ và email." });
+    }
+    if (typeof requested !== "string" || !requested.trim()) {
+      return res.status(400).json({ code: "TIME_REQUIRED", message: "Vui lòng chọn khung giờ đặt phòng." });
+    }
+    if (!isValidIsoDate(NgayDat)) {
+      return res.status(400).json({ message: "Ngày đặt phòng không hợp lệ." });
+    }
+    const config = await db.prepare("SELECT valueJson FROM PORTAL_META WHERE key = 'config'").get() as { valueJson: string } | undefined;
+    const configuredSlots: string[] | undefined = config && JSON.parse(config.valueJson).khungGioDatPhong;
+    const KhungGio = (configuredSlots?.length ? configuredSlots : SEED_CAUHINHCONG.khungGioDatPhong)
+      .find((slot) => slotKey(slot) === slotKey(requested));
+    if (!KhungGio) return res.status(400).json({ code: "INVALID_SLOT", message: "Khung giờ không có trong lịch thư viện." });
+    const reason = slotUnavailable(NgayDat, KhungGio);
+    if (reason) return res.status(400).json({ code: "CLOSED_SLOT", message: reason });
+    const room = await db.prepare("SELECT * FROM PHONGHOP WHERE MaPhong = ?").get(MaPhong) as
+      | { MaPhong: string; TenPhong: string; TrangThai: string }
+      | undefined;
+    if (!room) return res.status(404).json({ message: "Không tìm thấy phòng họp nhóm." });
+    if (room.TrangThai !== "Sẵn sàng") return res.status(400).json({ message: "Phòng họp này hiện đang bảo trì." });
+
+    const maDatPhong = await withPostgresTransaction(async () => {
+      await db.prepare("SELECT pg_advisory_xact_lock(hashtext('room-booking-id'))").get();
+      const occupied = await db.prepare(
+        "SELECT KhungGio FROM DATPHONG WHERE TrangThai IN ('Chờ duyệt', 'Đã xác nhận') AND MaPhong = ? AND NgayDat = ?",
+      ).all(room.MaPhong, NgayDat) as { KhungGio: string }[];
+      if (occupied.some((row) => slotKey(row.KhungGio) === slotKey(KhungGio))) return null;
+      const code = await nextCode("DATPHONG", "MaDatPhong", "DP");
+      await db.prepare(
+        `INSERT INTO DATPHONG (MaDatPhong, MaPhong, NguoiDat, MaSoSV, Email, NgayDat, KhungGio, MucDich, TrangThai)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Đã xác nhận')`,
+      ).run(code, room.MaPhong, NguoiDat.trim(), MaSoSV.trim(), Email.trim(), NgayDat, KhungGio,
+        String(MucDich || "").trim() || "Đặt phòng tại quầy");
+      return code;
+    });
+    if (!maDatPhong) {
+      return res.status(409).json({ code: "SLOT_TAKEN", message: `${room.TenPhong} đã có lịch đặt trong khung giờ ${KhungGio} ngày ${NgayDat}.` });
+    }
+    await writeAuditLog({
+      MaTaiKhoan: req.user?.MaTaiKhoan ?? null,
+      TenDangNhap: req.user?.TenDangNhap ?? "system",
+      VaiTro: req.user?.VaiTro ?? "LIBRARIAN",
+      HanhDong: "TAO_DAT_PHONG",
+      BangTacDong: "DATPHONG",
+      ChiTiet: `Tạo lịch đặt phòng ${maDatPhong} tại quầy cho ${NguoiDat.trim()}.`,
+    });
+    res.status(201).json({
+      MaDatPhong: maDatPhong, MaPhong: room.MaPhong, TenPhong: room.TenPhong,
+      NguoiDat: NguoiDat.trim(), MaSoSV: MaSoSV.trim(), Email: Email.trim(), NgayDat,
+      KhungGio, MucDich: String(MucDich || "").trim() || "Đặt phòng tại quầy", TrangThai: "Đã xác nhận",
+    });
+  },
+);
+
 portalRouter.patch(
   "/datphong/:id/cancel",
   requireAuth,
@@ -519,12 +581,20 @@ portalRouter.post(
     ).get(row.MaDocGia, ngayGiaHan);
     if (!activeCard) return res.status(409).json({ code: "CARD_REQUIRED", message: "Thẻ độc giả không còn hiệu lực." });
     const soLanMoi = row.SoLanGiaHan + 1;
-    const update = await db.prepare(
-      `UPDATE CHITIETPHIEUMUON SET HanTra = ?, SoLanGiaHan = ?
-       WHERE MaChiTietMuon = ? AND COALESCE(SoLanGiaHan, 0) = ?
-       AND NOT EXISTS (SELECT 1 FROM CHITIETPHIEUTRA WHERE MaChiTietMuon = ?)`,
-    ).run(check.newHanTra, soLanMoi, maChiTietMuon, row.SoLanGiaHan, maChiTietMuon);
-    if (!update.changes) return res.status(409).json({ code: "LOAN_CHANGED", message: "Phiếu mượn đã thay đổi. Vui lòng tải lại." });
+    const renewed = await db.transaction(async () => {
+      const update = await db.prepare(
+        `UPDATE CHITIETPHIEUMUON SET HanTra = ?, SoLanGiaHan = ?
+         WHERE MaChiTietMuon = ? AND COALESCE(SoLanGiaHan, 0) = ?
+         AND NOT EXISTS (SELECT 1 FROM CHITIETPHIEUTRA WHERE MaChiTietMuon = ?)`,
+      ).run(check.newHanTra, soLanMoi, maChiTietMuon, row.SoLanGiaHan, maChiTietMuon);
+      if (!update.changes) return false;
+      await db.prepare(
+        `INSERT INTO LICHSUGIAHAN (MaChiTietMuon, NgayGiaHan, HanTraCu, HanTraMoi, SoLanGiaHan, MaTaiKhoan)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      ).run(maChiTietMuon, ngayGiaHan, row.HanTra, check.newHanTra, soLanMoi, req.user?.MaTaiKhoan ?? null);
+      return true;
+    }).immediate();
+    if (!renewed) return res.status(409).json({ code: "LOAN_CHANGED", message: "Phiếu mượn đã thay đổi. Vui lòng tải lại." });
     res.json({
       MaChiTietMuon: maChiTietMuon,
       HanTraMoi: check.newHanTra,

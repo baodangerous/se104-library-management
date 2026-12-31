@@ -2,9 +2,13 @@
 import { ReturnFormCard } from './ReturnFormCard';
 import { ReturnHistoryList } from './ReturnHistoryList';
 import { useReturns } from './useReturns';
+import { ReturnEditModal } from './ReturnEditModal';
+import type { PhieuTra } from '../../../types/library';
+import * as React from 'react';
 
 export function ReturnsPage() {
   const state = useReturns();
+  const [editing, setEditing] = React.useState<PhieuTra | null>(null);
 
   return (
     <div className="space-y-6">
@@ -30,8 +34,14 @@ export function ReturnsPage() {
           onToggleItem={state.toggleItem}
           onSubmit={state.submitReturn}
         />
-        <ReturnHistoryList returnsList={state.returnsList} loading={state.loading} />
+        <ReturnHistoryList returnsList={state.returnsList} loading={state.loading} onEdit={setEditing} />
       </div>
+      <ReturnEditModal
+        value={editing}
+        readers={state.readers}
+        onClose={() => setEditing(null)}
+        onSave={state.updateReturn}
+      />
     </div>
   );
 }

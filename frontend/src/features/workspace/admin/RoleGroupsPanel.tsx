@@ -87,7 +87,7 @@ export function RoleGroupsPanel({ onChanged }: RoleGroupsPanelProps) {
           <table className="w-full min-w-[520px] text-left text-sm">
             <thead className="bg-slate-50 text-xs text-slate-500"><tr><th className="px-4 py-3">Mã vai trò</th><th className="px-4 py-3">Tên vai trò</th><th className="px-4 py-3">Loại</th><th className="px-4 py-3 text-right">Thao tác</th></tr></thead>
             <tbody className="divide-y divide-slate-100">{roles.map((role) => <tr key={role.MaVaiTro}>
-              <td className="px-4 py-3 font-mono text-xs font-semibold">{role.MaVaiTro}</td><td className="px-4 py-3 font-medium">{role.TenVaiTro || role.MaVaiTro}</td><td className="px-4 py-3 text-xs text-slate-500">{role.HeThong ? "Hệ thống" : "Tùy chỉnh"}</td>
+              <td className="px-4 py-3 font-mono text-xs font-semibold">{role.MaVaiTro}</td><td className="px-4 py-3 font-medium">{role.MaVaiTro === "READER" ? "Độc giả" : role.TenVaiTro || role.MaVaiTro}</td><td className="px-4 py-3 text-xs text-slate-500">{role.HeThong ? "Hệ thống" : "Tùy chỉnh"}</td>
               <td className="px-4 py-3"><div className="flex justify-end gap-1">{!role.HeThong && <><Button variant="ghost" size="icon" aria-label={`Sửa ${role.TenVaiTro || role.MaVaiTro}`} onClick={() => startEdit(role)}><Pencil className="h-4 w-4" /></Button><Button variant="ghost" size="icon" aria-label={`Xóa ${role.TenVaiTro || role.MaVaiTro}`} onClick={() => setDeleting(role)}><Trash2 className="h-4 w-4 text-rose-600" /></Button></>}</div></td>
             </tr>)}</tbody>
           </table>

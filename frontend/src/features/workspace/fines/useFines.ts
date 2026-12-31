@@ -14,6 +14,7 @@ export function useFines(collect: boolean) {
   const [selectedReaderId, setSelectedReaderId] = React.useState('');
   const [ngayThu, setNgayThu] = React.useState(todayIsoDate());
   const [soTienThu, setSoTienThu] = React.useState('');
+  const [confirmPaidInFull, setConfirmPaidInFull] = React.useState(false);
   const [lyDoPhat, setLyDoPhat] = React.useState('');
   const [loading, setLoading] = React.useState(true);
   const [submitting, setSubmitting] = React.useState(false);
@@ -54,11 +55,22 @@ export function useFines(collect: boolean) {
   }, [selectedReader, soTienThu, amountNum]);
 
   function selectReader(id: string) {
+    setConfirmPaidInFull(false);
     setReturnId('');
     setLyDoPhat('');
     setSelectedReaderId(id);
     const reader = readers.find((r) => r.MaDocGia === id);
     setSoTienThu(reader && reader.TongNo > 0 ? String(reader.TongNo) : '');
+  }
+
+  function changeAmount(value: string) {
+    setSoTienThu(value);
+    setConfirmPaidInFull(false);
+  }
+
+  function confirmFullPayment(checked: boolean) {
+    setConfirmPaidInFull(checked);
+    if (checked && selectedReader) setSoTienThu(String(selectedReader.TongNo));
   }
 
   function fillFullDebt() {
@@ -89,6 +101,7 @@ export function useFines(collect: boolean) {
         `Đã lập phiếu thu ${res.MaPhieuThu}. Đã thu ${formatVnd(res.SoTienThu)}, còn lại ${formatVnd(res.ConLai)}.`
       );
       setSoTienThu('');
+      setConfirmPaidInFull(false);
       setLyDoPhat('');
       setSelectedReaderId('');
       await loadData();
@@ -107,7 +120,9 @@ export function useFines(collect: boolean) {
     ngayThu,
     setNgayThu,
     soTienThu,
-    setSoTienThu,
+    setSoTienThu: changeAmount,
+    confirmPaidInFull,
+    setConfirmPaidInFull: confirmFullPayment,
     returnId, setReturnId,
     returnIds: returns.filter(r => r.MaDocGia === selectedReaderId).map(r => r.MaPhieuTra),
     lyDoPhat,

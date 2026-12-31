@@ -205,7 +205,7 @@ export function RoomBookingPanel({ user }: { user: AuthUser | null }) {
               <TextInput id="rb-id" readOnly={isReader} value={maSoSV} onChange={(e) => setMaSoSV(e.target.value)} placeholder="22520101" />
             </div>
             <div>
-              <FieldLabel htmlFor="rb-email">{isReader ? "Tài khoản" : "Email UIT"}</FieldLabel>
+              <FieldLabel htmlFor="rb-email">{isReader ? "Tài khoản" : "Email"}</FieldLabel>
               <TextInput id="rb-email" readOnly={isReader} type={isReader ? "text" : "email"} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="22520101@gm.uit.edu.vn" />
             </div>
             <div>

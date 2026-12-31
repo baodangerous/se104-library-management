@@ -37,20 +37,23 @@ import { useAccounts } from "./useAccounts";
 const ROLE_TEXT: Partial<Record<UserRole, string>> = {
   ADMIN: "Quản trị hệ thống",
   LIBRARIAN: "Thủ thư",
-  READER: "Độc giả UIT",
+  READER: "Độc giả",
 };
 const BUILT_IN_ROLES: VaiTroItem[] = [
   { MaVaiTro: "ADMIN", TenVaiTro: "Quản trị hệ thống", HeThong: true },
   { MaVaiTro: "LIBRARIAN", TenVaiTro: "Thủ thư", HeThong: true },
-  { MaVaiTro: "READER", TenVaiTro: "Độc giả UIT", HeThong: true },
+  { MaVaiTro: "READER", TenVaiTro: "Độc giả", HeThong: true },
 ];
 const roleLabel = (role: UserRole, roles: VaiTroItem[] = []) =>
-  roles.find((item) => item.MaVaiTro === role)?.TenVaiTro?.trim() || ROLE_TEXT[role] || role;
+  ROLE_TEXT[role] || roles.find((item) => item.MaVaiTro === role)?.TenVaiTro?.trim() || role;
 
 export function AccountsPage({ currentRole, view }: { currentRole: UserRole; view: "users" | "permissions" }) {
   const state = useAccounts();
   const [tab, setTab] = React.useState<"accounts" | "matrix" | "catalog">(view === "permissions" ? "matrix" : "accounts");
   const [matrixError, setMatrixError] = React.useState(false);
+  const [showUnassignedPermissions, setShowUnassignedPermissions] = React.useState(false);
+  const [pendingPermissions, setPendingPermissions] = React.useState<Record<string, boolean>>({});
+  const [savingPermissions, setSavingPermissions] = React.useState(false);
   const [availableRoles, setAvailableRoles] = React.useState<VaiTroItem[]>([]);
   const [matrix, setMatrix] = React.useState<{
     permissions: QuyenItem[];
@@ -86,25 +89,36 @@ export function AccountsPage({ currentRole, view }: { currentRole: UserRole; vie
     setTab(view === "permissions" ? "matrix" : "accounts");
   }, [view]);
 
-  async function handleTogglePerm(
-    role: UserRole,
-    maQuyen: string,
-    enabled: boolean,
-  ) {
+  function permissionKey(role: string, permission: string) {
+    return `${role}::${permission}`;
+  }
+
+  function handleTogglePerm(role: string, maQuyen: string, enabled: boolean) {
+    setPendingPermissions((current) => ({
+      ...current,
+      [permissionKey(role, maQuyen)]: enabled,
+    }));
+  }
+
+  async function handleSavePermissions() {
+    const changes = Object.entries(pendingPermissions);
+    if (!changes.length || savingPermissions) return;
+    setSavingPermissions(true);
     try {
-      await operationalService.toggleRolePermission({
-        MaVaiTro: role,
-        MaQuyen: maQuyen,
-        enabled,
-      });
+      for (const [key, enabled] of changes) {
+        const [role, maQuyen] = key.split("::");
+        if (!role || !maQuyen) continue;
+        await operationalService.toggleRolePermission({ MaVaiTro: role, MaQuyen: maQuyen, enabled });
+      }
       await loadMatrix();
-      toast.success(
-        `Đã ${enabled ? "cấp" : "thu hồi"} quyền ${maQuyen} cho ${role}.`,
-      );
+      setPendingPermissions({});
+      toast.success("Đã lưu thay đổi phân quyền.");
     } catch (err) {
       toast.error(
         err instanceof Error ? err.message : "Không thể cập nhật phân quyền.",
       );
+    } finally {
+      setSavingPermissions(false);
     }
   }
 
@@ -231,6 +245,12 @@ export function AccountsPage({ currentRole, view }: { currentRole: UserRole; vie
     [state],
   );
 
+  const assignedPermissions = matrix?.permissions.filter((permission) =>
+    matrix.rolePermissions.some((item) => item.MaQuyen === permission.MaQuyen),
+  ) ?? [];
+  const unassignedPermissionCount = (matrix?.permissions.length ?? 0) - assignedPermissions.length;
+  const visiblePermissions = showUnassignedPermissions ? matrix?.permissions ?? [] : assignedPermissions;
+
   return (
     <div className="space-y-6">
       <WorkspacePageHeader
@@ -274,9 +294,14 @@ export function AccountsPage({ currentRole, view }: { currentRole: UserRole; vie
           <RoleGroupsPanel onChanged={loadMatrix} />
           <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-xs">
             <div className="border-b border-slate-200 px-5 py-4">
-              <h2 className="text-base font-bold text-slate-900">
-                Ma trận phân quyền theo chức năng
-              </h2>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-base font-bold text-slate-900">Ma trận phân quyền theo chức năng</h2>
+                {!!unassignedPermissionCount && (
+                  <Button variant="outline" size="sm" onClick={() => setShowUnassignedPermissions((value) => !value)}>
+                    {showUnassignedPermissions ? "Ẩn chức năng chưa cấp" : `Hiện ${unassignedPermissionCount} chức năng chưa cấp`}
+                  </Button>
+                )}
+              </div>
             </div>
             <table className="w-full min-w-[760px] text-sm text-left">
               <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-600">
@@ -290,7 +315,7 @@ export function AccountsPage({ currentRole, view }: { currentRole: UserRole; vie
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {!matrix?.permissions.length && (
+                {!visiblePermissions.length && (
                   <tr>
                     <td colSpan={(availableRoles.length || 3) + 1} className="p-5 text-center text-slate-500">
                       {matrixError ? (
@@ -300,26 +325,20 @@ export function AccountsPage({ currentRole, view }: { currentRole: UserRole; vie
                             Thử lại
                           </Button>
                         </>
-                      ) : matrix ? (
+                      ) : matrix && !matrix.permissions.length ? (
                         "Chưa có quyền chức năng nào được cấu hình."
+                      ) : matrix ? (
+                        "Không có chức năng nào đang được cấp quyền."
                       ) : (
                         "Đang tải phân quyền…"
                       )}
                     </td>
                   </tr>
                 )}
-                {matrix?.permissions.map((p) => (
+                {visiblePermissions.map((p) => (
                   <tr key={p.MaQuyen} className="transition-colors hover:bg-blue-50/40">
                     <td className="px-5 py-3.5">
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <span className="font-semibold text-slate-900">{p.TenQuyen}</span>
-                        <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-medium text-slate-600">
-                          {p.MaQuyen}
-                        </span>
-                      </div>
-                      <span className="mt-1 inline-block text-xs text-slate-500">
-                        {p.NhomChucNang}
-                      </span>
+                      <span className="font-semibold text-slate-900">{p.TenQuyen}</span>
                     </td>
                     {(availableRoles).map(
                       ({ MaVaiTro: role }) => {
@@ -349,10 +368,11 @@ export function AccountsPage({ currentRole, view }: { currentRole: UserRole; vie
                             </td>
                           );
                         }
-                        const checked = matrix.rolePermissions.some(
+                        const savedChecked = matrix?.rolePermissions.some(
                           (rp) =>
                             rp.MaVaiTro === role && rp.MaQuyen === p.MaQuyen,
-                        );
+                        ) ?? false;
+                        const checked = pendingPermissions[permissionKey(role, p.MaQuyen)] ?? savedChecked;
                         return (
                           <td key={role} className="px-3 py-3.5 text-center">
                             <input
@@ -377,6 +397,23 @@ export function AccountsPage({ currentRole, view }: { currentRole: UserRole; vie
                 ))}
               </tbody>
             </table>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-5 py-4">
+              <p className="text-sm text-slate-500">
+                {Object.keys(pendingPermissions).length
+                  ? `${Object.keys(pendingPermissions).length} thay đổi chưa lưu`
+                  : "Chọn quyền cần thay đổi, sau đó bấm lưu."}
+              </p>
+              <div className="flex items-center gap-2">
+                {Object.keys(pendingPermissions).length > 0 && (
+                  <Button variant="outline" disabled={savingPermissions} onClick={() => setPendingPermissions({})}>
+                    Hủy
+                  </Button>
+                )}
+                <Button disabled={!Object.keys(pendingPermissions).length || savingPermissions || currentRole !== "ADMIN"} onClick={handleSavePermissions}>
+                  {savingPermissions ? "Đang lưu…" : `Lưu thay đổi${Object.keys(pendingPermissions).length ? ` (${Object.keys(pendingPermissions).length})` : ""}`}
+                </Button>
+              </div>
+            </div>
           </div>
         </div>
       ) : (

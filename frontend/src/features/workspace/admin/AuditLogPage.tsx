@@ -21,7 +21,15 @@ export function AuditLogPage() {
     try {
       setLoading(true);
       const data = await adminService.listAuditLogs(150);
-      setLogs(data);
+      setLogs((Array.isArray(data) ? data : []).map((item) => ({
+        ...item,
+        ThoiGian: typeof item?.ThoiGian === "string" ? item.ThoiGian : "",
+        TenDangNhap: typeof item?.TenDangNhap === "string" ? item.TenDangNhap : "",
+        VaiTro: typeof item?.VaiTro === "string" ? item.VaiTro : "",
+        HanhDong: typeof item?.HanhDong === "string" ? item.HanhDong : "",
+        BangTacDong: typeof item?.BangTacDong === "string" ? item.BangTacDong : "",
+        ChiTiet: typeof item?.ChiTiet === "string" ? item.ChiTiet : "",
+      })));
     } catch (err) {
       toast.error(
         err instanceof Error ? err.message : "Lỗi tải nhật ký thao tác",
@@ -54,7 +62,7 @@ export function AuditLogPage() {
         header: "Thời gian",
         cell: ({ row }) => (
           <span className="font-mono text-xs text-slate-500 tabular-nums whitespace-nowrap">
-            {row.original.ThoiGian.replace("T", " ").slice(0, 19)}
+            {row.original.ThoiGian ? row.original.ThoiGian.replace("T", " ").slice(0, 19) : "—"}
           </span>
         ),
       },
@@ -64,10 +72,10 @@ export function AuditLogPage() {
         cell: ({ row }) => (
           <div>
             <span className="font-mono text-xs font-semibold text-slate-900">
-              {row.original.TenDangNhap}
+              {row.original.TenDangNhap || "Không rõ tài khoản"}
             </span>
             <span className="ml-1.5 text-[11px] text-slate-500">
-              ({row.original.VaiTro})
+              ({row.original.VaiTro || "—"})
             </span>
           </div>
         ),
@@ -77,7 +85,7 @@ export function AuditLogPage() {
         header: "Hành động",
         cell: ({ row }) => (
           <span className="font-mono text-xs font-semibold text-[#0054A6]">
-            {row.original.HanhDong}
+            {row.original.HanhDong || "—"}
           </span>
         ),
       },
@@ -86,7 +94,7 @@ export function AuditLogPage() {
         header: "Bảng tác động",
         cell: ({ row }) => (
           <span className="font-mono text-xs text-slate-700">
-            {row.original.BangTacDong}
+            {row.original.BangTacDong || "—"}
           </span>
         ),
       },
@@ -94,7 +102,7 @@ export function AuditLogPage() {
         accessorKey: "ChiTiet",
         header: "Chi tiết nghiệp vụ",
         cell: ({ row }) => (
-          <span className="text-xs text-slate-700">{row.original.ChiTiet}</span>
+          <span className="text-xs text-slate-700">{row.original.ChiTiet || "—"}</span>
         ),
       },
     ],

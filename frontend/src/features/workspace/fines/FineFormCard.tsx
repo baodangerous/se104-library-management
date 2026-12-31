@@ -12,6 +12,8 @@ interface FineFormCardProps {
   selectedReader: DocGia | null;
   ngayThu: string;
   soTienThu: string;
+  confirmPaidInFull: boolean;
+  onConfirmPaidInFull: (checked: boolean) => void;
   returnIds: string[];
   returnId: string;
   onReturnChange: (id: string) => void;
@@ -32,6 +34,8 @@ export function FineFormCard({
   selectedReader,
   ngayThu,
   soTienThu,
+  confirmPaidInFull,
+  onConfirmPaidInFull,
   returnIds, returnId, onReturnChange,
   lyDoPhat,
   submitting,
@@ -66,6 +70,17 @@ export function FineFormCard({
               ))}
             </Select>
           </div>
+
+          <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs text-emerald-900">
+            <input
+              type="checkbox"
+              className="mt-0.5 rounded border-emerald-300 text-emerald-700 focus:ring-emerald-600"
+              checked={confirmPaidInFull}
+              disabled={!selectedReader || submitting}
+              onChange={(event) => onConfirmPaidInFull(event.target.checked)}
+            />
+            <span><strong>Xác nhận độc giả đã đóng toàn bộ tiền phạt</strong><br />Khi chọn, hệ thống ghi nhận thu hết công nợ hiện tại và đánh dấu phiếu thu đã tất toán.</span>
+          </label>
 
           <div className="space-y-1.5">
             <Label htmlFor="fine-date">Ngày thu</Label>
@@ -118,7 +133,7 @@ export function FineFormCard({
               value={soTienThu}
               onChange={(e) => onChangeSoTienThu(e.target.value)}
               placeholder="Nhập số tiền thu..."
-              disabled={!selectedReader}
+              disabled={!selectedReader || confirmPaidInFull}
               required
             />
           </div>

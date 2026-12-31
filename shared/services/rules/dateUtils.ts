@@ -67,9 +67,12 @@ export function formatVnd(amount: number): string {
   return `${Math.round(amount).toLocaleString('vi-VN')} ₫`;
 }
 
-export function formatDateVn(isoDate: string | null | undefined): string {
-  if (!isoDate) return '—';
-  if (!ISO_DATE_RE.test(isoDate.slice(0, 10))) return isoDate;
-  const [y, m, d] = isoDate.slice(0, 10).split('-');
+export function formatDateVn(isoDate: string | Date | null | undefined): string {
+  const value = isoDate instanceof Date
+    ? (Number.isNaN(isoDate.getTime()) ? '' : isoDate.toISOString())
+    : typeof isoDate === 'string' ? isoDate : '';
+  if (!value) return '—';
+  if (!ISO_DATE_RE.test(value.slice(0, 10))) return value;
+  const [y, m, d] = value.slice(0, 10).split('-');
   return `${d}/${m}/${y}`;
 }

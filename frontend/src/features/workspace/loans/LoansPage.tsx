@@ -6,13 +6,15 @@ import type { DatTruoc } from '../../../types/portal';
 import { todayIsoDate } from '../../../services/rules/dateUtils';
 import { LoanFormCard } from './LoanFormCard';
 import { LoanHistoryList } from './LoanHistoryList';
+import { LoanEditModal } from './LoanEditModal';
 import { ReservationsQueueCard } from './ReservationsQueueCard';
 import { useLoans } from './useLoans';
 
 export function LoansPage() {
-  const { readers, books, loans, thamSo, loading, createLoan, renewLoanItem } = useLoans();
+  const { readers, books, loans, thamSo, loading, createLoan, renewLoanItem, updateLoan } = useLoans();
   const [reservations, setReservations] = React.useState<DatTruoc[]>([]);
   const [activeView, setActiveView] = React.useState<'manual' | 'slips'>('manual');
+  const [editingLoan, setEditingLoan] = React.useState<import('../../../types/library').PhieuMuon | null>(null);
 
   const loadReservations = React.useCallback(() => {
     reservationService.list().then(setReservations).catch(() => {});
@@ -100,8 +102,16 @@ export function LoansPage() {
         aria-labelledby="loan-tab-slips"
         hidden={activeView !== 'slips'}
       >
-        <LoanHistoryList loans={loans} loading={loading} onRenewItem={renewLoanItem} />
+        <LoanHistoryList loans={loans} loading={loading} onRenewItem={renewLoanItem} onEditLoan={setEditingLoan} />
       </section>
+
+      <LoanEditModal
+        loan={editingLoan}
+        readers={readers}
+        books={books}
+        onClose={() => setEditingLoan(null)}
+        onSave={async (loan, readerId, loanDate, bookIds) => updateLoan(loan.MaPhieuMuon, readerId, loanDate, bookIds)}
+      />
 
       <ReservationsQueueCard
         reservations={reservations}

@@ -1,7 +1,7 @@
 ﻿import * as React from 'react';
 import { toast } from 'sonner';
 import { Button } from '../../../components/ui/button';
-import { ModalDialog } from '../../../components/ui/dialog';
+import { ConfirmDialog, ModalDialog } from '../../../components/ui/dialog';
 import { FieldLabel, SelectInput, TextInput } from '../../../components/ui/input';
 import type { ReaderInput } from '../../../services/readerService';
 import { validateReaderCard } from '../../../services/rules/catalogRules';
@@ -47,6 +47,7 @@ export function ReaderFormModal({
   onSave,
 }: ReaderFormModalProps) {
   const [saving, setSaving] = React.useState(false);
+  const [confirmImpact, setConfirmImpact] = React.useState(false);
   const [form, setForm] = React.useState<ReaderInput>(() => buildReaderForm(null, loaiList));
 
   React.useEffect(() => {
@@ -64,9 +65,18 @@ export function ReaderFormModal({
       toast.error('Vui lòng chọn loại độc giả từ danh sách.');
       return;
     }
+    if (editing && (editing.SoSachDangMuon ?? 0) > 0) {
+      setConfirmImpact(true);
+      return;
+    }
+    await persistChanges();
+  }
+
+  async function persistChanges() {
     setSaving(true);
     try {
       await onSave(editing, form);
+      setConfirmImpact(false);
       onOpenChange(false);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Không thể lưu thẻ độc giả.');
@@ -118,7 +128,7 @@ export function ReaderFormModal({
             />
           </div>
           <div>
-            <FieldLabel htmlFor="dg-email" required>Email UIT</FieldLabel>
+            <FieldLabel htmlFor="dg-email" required>Email</FieldLabel>
             <TextInput
               id="dg-email"
               type="email"
@@ -136,6 +146,8 @@ export function ReaderFormModal({
               type="date"
               required
               value={form.NgayLapThe}
+              readOnly={Boolean(editing)}
+              disabled={Boolean(editing)}
               onChange={(e) => setForm((p) => ({ ...p, NgayLapThe: e.target.value }))}
             />
           </div>
@@ -183,6 +195,15 @@ export function ReaderFormModal({
           </Button>
         </div>
       </form>
+      <ConfirmDialog
+        open={confirmImpact}
+        onOpenChange={setConfirmImpact}
+        title="Xác nhận thay đổi thông tin"
+        description="Thông tin thay đổi có thể ảnh hưởng đến dữ liệu của người dùng. Độc giả này hiện đang mượn sách. Bạn có chắc chắn muốn tiếp tục lưu thay đổi không?"
+        confirmLabel="Tiếp tục lưu"
+        onConfirm={persistChanges}
+        loading={saving}
+      />
     </ModalDialog>
   );
 }

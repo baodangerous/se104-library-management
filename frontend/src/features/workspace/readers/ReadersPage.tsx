@@ -1,7 +1,8 @@
 ﻿import * as React from 'react';
-import { ClipboardCheck, Plus, Search, Users } from 'lucide-react';
+import { ClipboardCheck, History, Plus, Search, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '../../../components/ui/button';
+import { ModalDialog } from '../../../components/ui/dialog';
 import { SurfaceCard, SurfaceCardHeader } from '../../../components/ui/card';
 import { DataTable } from '../../../components/ui/data-table';
 import { ConfirmDialog } from '../../../components/ui/dialog';
@@ -10,6 +11,8 @@ import { buildReaderColumns } from './readerColumns';
 import { ReaderFormModal } from './ReaderFormModal';
 import { ReaderRegistrationsPage } from './ReaderRegistrationsPage';
 import { useReaders } from './useReaders';
+import { operationalService, type CardRenewalHistoryItem } from '../../../services/operationalService';
+import { formatDateVn } from '../../../services/rules/dateUtils';
 
 export function ReadersPage({ onPendingCountChange, isAdmin = false }: { onPendingCountChange: (count: number) => void; isAdmin?: boolean }) {
   const {
@@ -31,6 +34,9 @@ export function ReadersPage({ onPendingCountChange, isAdmin = false }: { onPendi
   const [deleteTarget, setDeleteTarget] = React.useState<DocGia | null>(null);
   const [deleting, setDeleting] = React.useState(false);
   const [activeSection, setActiveSection] = React.useState<'directory' | 'pending'>('directory');
+  const [historyTarget, setHistoryTarget] = React.useState<DocGia | null>(null);
+  const [renewalHistory, setRenewalHistory] = React.useState<CardRenewalHistoryItem[]>([]);
+  const [historyLoading, setHistoryLoading] = React.useState(false);
   const [pendingCount, setPendingCount] = React.useState(0);
   const handlePendingCountChange = React.useCallback((count: number) => {
     setPendingCount(count);
@@ -49,7 +55,19 @@ export function ReadersPage({ onPendingCountChange, isAdmin = false }: { onPendi
           renewReaderCard(reader).catch((err: any) =>
             toast.error(err?.message || 'Không thể gia hạn thẻ.')
           );
-        }
+        },
+        async (reader) => {
+          setHistoryTarget(reader);
+          setHistoryLoading(true);
+          try {
+            setRenewalHistory(await operationalService.listCardRenewalHistory(reader.MaDocGia));
+          } catch (err) {
+            toast.error(err instanceof Error ? err.message : 'Không tải được lịch sử gia hạn thẻ.');
+            setHistoryTarget(null);
+          } finally {
+            setHistoryLoading(false);
+          }
+        },
       ),
     [renewReaderCard]
   );
@@ -176,6 +194,41 @@ export function ReadersPage({ onPendingCountChange, isAdmin = false }: { onPendi
         thamSo={thamSo}
         onSave={saveReader}
       />
+
+      <ModalDialog
+        open={Boolean(historyTarget)}
+        onOpenChange={(open) => { if (!open) setHistoryTarget(null); }}
+        title={`Lịch sử gia hạn thẻ${historyTarget ? ` · ${historyTarget.MaDocGia}` : ''}`}
+        description={historyTarget?.HoTen || ''}
+      >
+        {historyLoading ? (
+          <p className="py-6 text-center text-sm text-slate-500">Đang tải lịch sử...</p>
+        ) : renewalHistory.length === 0 ? (
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
+            Chưa có lần gia hạn nào được ghi nhận.
+          </div>
+        ) : (
+          <ol className="max-h-[55vh] space-y-3 overflow-y-auto">
+            {renewalHistory.map((item) => (
+              <li key={item.id} className="rounded-lg border border-slate-200 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono text-xs font-semibold text-slate-700">{item.cardId}</span>
+                  <span className="text-xs text-slate-500">{new Date(item.occurredAt).toLocaleString('vi-VN')}</span>
+                </div>
+                <p className="mt-2 text-sm text-slate-700">
+                  Hạn cũ <span className="font-medium">{formatDateVn(item.previousExpiry)}</span>
+                  <span className="mx-1.5 text-slate-400">→</span>
+                  Hạn mới <span className="font-semibold text-emerald-700">{formatDateVn(item.newExpiry)}</span>
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  {item.source === 'DUYET_YEU_CAU' ? 'Duyệt yêu cầu gia hạn' : item.source === 'AP_DUNG_QUY_DINH' ? 'Áp dụng quy định mới' : 'Gia hạn thủ công'}
+                  {item.performedBy ? ` · ${item.performedBy}` : ''}
+                </p>
+              </li>
+            ))}
+          </ol>
+        )}
+      </ModalDialog>
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}

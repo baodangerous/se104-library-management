@@ -1,13 +1,17 @@
 ﻿import { Card, CardBody, CardHeader } from '../../../components/ui/card';
 import { formatDateVn, formatVnd } from '../../../services/rules/dateUtils';
+import { Pencil } from 'lucide-react';
+import { Button } from '../../../components/ui/button';
 import type { PhieuTra } from '../../../types/library';
 
 export function ReturnHistoryList({
   returnsList,
   loading,
+  onEdit,
 }: {
   returnsList: PhieuTra[];
   loading: boolean;
+  onEdit?: (slip: PhieuTra) => void;
 }) {
   return (
     <Card className="lg:col-span-7">
@@ -46,6 +50,7 @@ export function ReturnHistoryList({
                     >
                       Phạt: {formatVnd(pt.TongTienPhat)}
                     </span>
+                    {onEdit ? <Button size="sm" variant="outline" onClick={() => onEdit(pt)} className="h-8 gap-1 px-2 text-xs"><Pencil className="h-3.5 w-3.5" />Sửa</Button> : null}
                   </div>
                 </div>
                 <div className="space-y-1.5 pl-3 border-l-2 border-slate-200">

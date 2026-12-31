@@ -1,5 +1,5 @@
 ﻿import * as React from 'react';
-import { RefreshCw, Search } from 'lucide-react';
+import { ChevronDown, ChevronUp, History, Pencil, RefreshCw, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { SurfaceCard, SurfaceCardHeader } from '../../../components/ui/card';
 import { MAX_RENEWALS_PER_LOAN } from '../../../services/rules/circulationRules';
@@ -13,15 +13,18 @@ export function LoanHistoryList({
   loans,
   loading,
   onRenewItem,
+  onEditLoan,
 }: {
   loans: PhieuMuon[];
   loading: boolean;
   onRenewItem?: (maChiTietMuon: number) => Promise<void>;
+  onEditLoan?: (loan: PhieuMuon) => void;
 }) {
   const today = todayIsoDate();
   const [search, setSearch] = React.useState('');
   const [statusFilter, setStatusFilter] = React.useState<LoanFilter>('ALL');
   const [renewingId, setRenewingId] = React.useState<number | null>(null);
+  const [expandedRenewalHistory, setExpandedRenewalHistory] = React.useState<Set<number>>(() => new Set());
 
   const filteredLoans = React.useMemo(() => {
     return loans.filter((pm) => {
@@ -105,9 +108,10 @@ export function LoanHistoryList({
                   <span className="font-medium text-slate-800">{pm.HoTenDocGia}</span>
                   <span className="text-xs text-slate-500 ml-1.5">({pm.MaDocGia})</span>
                 </div>
-                <span className="font-mono text-xs text-slate-500 tabular-nums">
-                  Ngày mượn: {formatDateVn(pm.NgayMuon)}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-xs text-slate-500 tabular-nums">Ngày mượn: {formatDateVn(pm.NgayMuon)}</span>
+                  {onEditLoan ? <button type="button" onClick={() => onEditLoan(pm)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"><Pencil className="h-3.5 w-3.5" /> Chỉnh sửa</button> : null}
+                </div>
               </div>
               <div className="overflow-x-auto border border-slate-100 rounded-lg">
                 <table className="w-full text-left text-xs border-collapse">
@@ -128,8 +132,11 @@ export function LoanHistoryList({
                         !ct.DaTra &&
                         !isOverdue &&
                         renewals < MAX_RENEWALS_PER_LOAN;
+                      const history = ct.LichSuGiaHan ?? [];
+                      const historyExpanded = expandedRenewalHistory.has(ct.MaChiTietMuon);
                       return (
-                        <tr key={ct.MaChiTietMuon}>
+                        <React.Fragment key={ct.MaChiTietMuon}>
+                        <tr>
                           <td className="px-3 py-2 font-mono text-slate-700">{ct.MaSach}</td>
                           <td className="px-3 py-2 text-slate-800 font-medium">{ct.TenSach}</td>
                           <td className="px-3 py-2 font-mono tabular-nums text-slate-600">
@@ -162,9 +169,50 @@ export function LoanHistoryList({
                                   Gia hạn
                                 </button>
                               ) : null}
+                              {history.length > 0 ? (
+                                <button
+                                  type="button"
+                                  aria-expanded={historyExpanded}
+                                  onClick={() => setExpandedRenewalHistory((current) => {
+                                    const next = new Set(current);
+                                    if (next.has(ct.MaChiTietMuon)) next.delete(ct.MaChiTietMuon);
+                                    else next.add(ct.MaChiTietMuon);
+                                    return next;
+                                  })}
+                                  className="inline-flex items-center gap-1 rounded border border-slate-200 px-2 py-0.5 text-[11px] text-slate-600 hover:bg-slate-50"
+                                >
+                                  <History className="h-3 w-3" />
+                                  Lịch sử ({history.length})
+                                  {historyExpanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                                </button>
+                              ) : renewals > 0 ? (
+                                <span className="text-[10px] text-slate-400">{renewals} lần gia hạn cũ chưa có lịch sử chi tiết</span>
+                              ) : null}
                             </div>
                           </td>
                         </tr>
+                        {historyExpanded && history.length > 0 ? (
+                          <tr>
+                            <td colSpan={4} className="bg-blue-50/50 px-4 py-3">
+                              <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold text-slate-700">
+                                <History className="h-3.5 w-3.5 text-[#0054A6]" /> Lịch sử gia hạn · {ct.MaSach}
+                              </div>
+                              <ol className="space-y-1.5">
+                                {history.map((entry) => (
+                                  <li key={entry.MaLichSuGiaHan} className="flex flex-wrap items-center gap-x-2 text-[11px] text-slate-600">
+                                    <span className="font-semibold text-slate-700">Lần {entry.SoLanGiaHan}</span>
+                                    <span>Gia hạn ngày {formatDateVn(entry.NgayGiaHan)}</span>
+                                    <span>·</span>
+                                    <span>Hạn cũ {formatDateVn(entry.HanTraCu)}</span>
+                                    <span>→</span>
+                                    <span className="font-semibold text-[#0054A6]">Hạn mới {formatDateVn(entry.HanTraMoi)}</span>
+                                  </li>
+                                ))}
+                              </ol>
+                            </td>
+                          </tr>
+                        ) : null}
+                        </React.Fragment>
                       );
                     })}
                   </tbody>

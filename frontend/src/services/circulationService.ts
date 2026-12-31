@@ -50,6 +50,13 @@ export const circulationService = {
     });
   },
 
+  async updateLoan(maPhieuMuon: string, payload: { MaDocGia: string; NgayMuon: string; MaSachList: string[] }): Promise<{ success: boolean }> {
+    return apiRequest(`/phieumuon/${encodeURIComponent(maPhieuMuon)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
   async listReaderActiveLoans(maDocGia: string): Promise<ActiveBorrowedItem[]> {
     return apiRequest<ActiveBorrowedItem[]>(
       `/docgia/${encodeURIComponent(maDocGia)}/dang-muon`
@@ -72,6 +79,13 @@ export const circulationService = {
   }> {
     return apiRequest('/phieutra', {
       method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async updateReturn(maPhieuTra: string, payload: { MaDocGia: string; NgayTra: string; MaChiTietMuonList: number[] }): Promise<{ success: boolean; TongTienPhat: number }> {
+    return apiRequest(`/phieutra/${encodeURIComponent(maPhieuTra)}`, {
+      method: 'PUT',
       body: JSON.stringify(payload),
     });
   },
