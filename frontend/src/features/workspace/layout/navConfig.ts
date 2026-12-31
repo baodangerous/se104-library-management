@@ -224,7 +224,7 @@ export const NAV_ITEMS: NavItem[] = [
     id: "admin-guide",
     label: "Hướng dẫn sử dụng",
     section: "Tổng quan",
-    roles: ["ADMIN"],
+    roles: ["ADMIN", "READER"],
     icon: BookOpenCheck,
   },
 ];

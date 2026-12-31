@@ -285,7 +285,7 @@ export function WorkspaceApp({
       case "regulations":
         return <RegulationsPage />;
       case "admin-guide":
-        return <AdminGuidePage />;
+        return <AdminGuidePage role={user.VaiTro} />;
       case "majors":
         return <MajorsManagePage />;
       case "accounts":
