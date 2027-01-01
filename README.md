@@ -8,9 +8,9 @@
 - Member: Nguyễn Trường Vũ - 23521812
 - Member: Nguyễn Lê Bảo Đăng - 23520230
 
-**Quản lý công việc:** [Bảng Trello]([trello.com/invite/b/6b2fbc6f401d098ccb489db9/ATTI2897289e0225fd3ec8553e12e9bb9a29AFA1BF4D/library-management-system](https://trello.com/invite/b/6b2fbc6f401d098ccb489db9/ATTI2897289e0225fd3ec8553e12e9bb9a29AFA1BF4D/library-management-system))
+**Quản lý công việc:** [Bảng Trello](<[trello.com/invite/b/6b2fbc6f401d098ccb489db9/ATTI2897289e0225fd3ec8553e12e9bb9a29AFA1BF4D/library-management-system](https://trello.com/invite/b/6b2fbc6f401d098ccb489db9/ATTI2897289e0225fd3ec8553e12e9bb9a29AFA1BF4D/library-management-system)>)
 
-**UI/UX:** [Figma]([www.figma.com/design/xEfW2qHwZWwg9myUyvuVFW/Library-Management-System?node-id=0-1&t=aI3sOgotDinlKWtd-1](https://www.figma.com/design/xEfW2qHwZWwg9myUyvuVFW/Library-Management-System?node-id=0-1&t=aI3sOgotDinlKWtd-1))
+**UI/UX:** [Figma](<[www.figma.com/design/xEfW2qHwZWwg9myUyvuVFW/Library-Management-System?node-id=0-1&t=aI3sOgotDinlKWtd-1](https://www.figma.com/design/xEfW2qHwZWwg9myUyvuVFW/Library-Management-System?node-id=0-1&t=aI3sOgotDinlKWtd-1)>)
 
 **Tech Stack**
 
@@ -18,7 +18,7 @@
 - Back-end: Node.js, Express 4, TypeScript
 - Database: Supabase PostgreSQL
 
-**Demo online:** [Video]([https://drive.google.com/drive/folders/1DQpH7AO9sQeWE_Rye8_vIKiWk-geT0DE?usp=sharing](https://drive.google.com/drive/folders/1DQpH7AO9sQeWE_Rye8_vIKiWk-geT0DE?usp=sharing))
+**Demo online:** [Video](<[https://drive.google.com/drive/folders/1DQpH7AO9sQeWE_Rye8_vIKiWk-geT0DE?usp=sharing](https://drive.google.com/drive/folders/1DQpH7AO9sQeWE_Rye8_vIKiWk-geT0DE?usp=sharing)>)
 
 **About The Project**: Đây là hệ thống quản lý thư viện trên nền tảng web, hỗ trợ quản lý sách, độc giả, mượn và trả sách, tiền phạt và báo cáo hoạt động.
 
