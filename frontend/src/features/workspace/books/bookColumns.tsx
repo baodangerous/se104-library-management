@@ -89,15 +89,24 @@ export function buildBookColumns(
       id: "copies",
       header: "Số lượng",
       enableSorting: false,
-      cell: ({ row }) => (
-        <button
-          type="button"
-          onClick={() => onShowCopies(row.original)}
-          className="rounded-md bg-blue-50 px-2.5 py-1.5 text-left text-xs font-semibold tabular-nums text-[#0054A6] hover:bg-blue-100"
-        >
-          <span className="block">{row.original.SoLuong ?? 0}</span>
-        </button>
-      ),
+      cell: ({ row }) => {
+        const available = Number(row.original.SoLuong ?? 0);
+        const borrowed = Number(row.original.SoLuongDangMuon ?? 0);
+        const total = Number(row.original.SoLuongTong ?? available + borrowed);
+        return (
+          <button
+            type="button"
+            onClick={() => onShowCopies(row.original)}
+            className="rounded-md bg-blue-50 px-2.5 py-1.5 text-left hover:bg-blue-100"
+            title="Xem thông tin sách"
+          >
+            <span className="block text-xs font-semibold tabular-nums text-[#0054A6]">{total} quyển</span>
+            <span className="mt-0.5 block whitespace-nowrap text-[10px] font-medium tabular-nums text-slate-600">
+              Còn {available} · Mượn {borrowed}
+            </span>
+          </button>
+        );
+      },
     },
     {
       accessorKey: "TriGia",

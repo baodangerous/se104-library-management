@@ -40,6 +40,8 @@ export interface BookWithStatus {
   TacGiaIds: number[];
   TinhTrang: "Có sẵn" | "Đang mượn";
   SoLuong: number;
+  SoLuongDangMuon: number;
+  SoLuongTong: number;
   NguoiDangMuon: string | null;
   HanTraHienTai: string | null;
 }
@@ -65,6 +67,8 @@ interface BookQueryRow {
   TacGiaIdsJoined: string | null;
   TinhTrang: "Có sẵn" | "Đang mượn";
   SoLuong: number;
+  SoLuongDangMuon: number;
+  SoLuongTong: number;
   NguoiDangMuon: string | null;
   HanTraHienTai: string | null;
 }
@@ -86,6 +90,13 @@ export async function getBooksWithStatus(filters?: {
           FROM sach_tacgia st JOIN tacgia tg ON tg.matacgia = st.matacgia
          WHERE st.masach = s.masach) AS "TacGiaIdsJoined",
        COALESCE((SELECT q.soluong::int FROM soluongsach q WHERE q.masach = s.masach), 0) AS "SoLuong",
+       (SELECT COUNT(*)::int FROM chitietphieumuon ct
+          LEFT JOIN chitietphieutra tr ON tr.machitietmuon = ct.machitietmuon
+         WHERE ct.masach = s.masach AND tr.machitiettra IS NULL) AS "SoLuongDangMuon",
+       (COALESCE((SELECT q.soluong::int FROM soluongsach q WHERE q.masach = s.masach), 0) +
+        (SELECT COUNT(*)::int FROM chitietphieumuon ct
+          LEFT JOIN chitietphieutra tr ON tr.machitietmuon = ct.machitietmuon
+         WHERE ct.masach = s.masach AND tr.machitiettra IS NULL)) AS "SoLuongTong",
        CASE WHEN COALESCE((SELECT q.soluong FROM soluongsach q WHERE q.masach = s.masach), 0) > 0
          THEN 'Có sẵn' ELSE 'Đang mượn' END AS "TinhTrang",
        (SELECT dg.hoten FROM chitietphieumuon ct
@@ -123,6 +134,8 @@ export async function getBooksWithStatus(filters?: {
       : [],
     TinhTrang: row.TinhTrang,
     SoLuong: Number(row.SoLuong || 0),
+    SoLuongDangMuon: Number(row.SoLuongDangMuon || 0),
+    SoLuongTong: Number(row.SoLuongTong || 0),
     NguoiDangMuon: row.NguoiDangMuon,
     HanTraHienTai: row.HanTraHienTai,
   }));

@@ -8,16 +8,29 @@ import { todayIsoDate } from "@se104/library-shared/lib/businessRules";
 
 export async function loadCardStatus(user: AuthUser) {
   if (user.VaiTro !== "READER") return;
-  user.hasActiveCard = Boolean(user.MaDocGia && await postgres.one(
-    `SELECT 1 FROM docgia d WHERE d.madocgia = $1 AND d.ngayhethan >= $2
+  user.hasActiveCard = Boolean(
+    user.MaDocGia &&
+    (await postgres.one(
+      `SELECT 1 FROM docgia d WHERE d.madocgia = $1 AND d.ngayhethan >= $2
        AND (NOT EXISTS (SELECT 1 FROM thethuvien WHERE madocgia = d.madocgia)
          OR EXISTS (SELECT 1 FROM thethuvien WHERE madocgia = d.madocgia AND trangthai = 'Đang dùng' AND ngayhethan >= $2))`,
-    [user.MaDocGia, todayIsoDate()]));
+      [user.MaDocGia, todayIsoDate()],
+    )),
+  );
 }
 
-export function requireActiveCard(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+export function requireActiveCard(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+) {
   if (req.user?.VaiTro === "READER" && !req.user.hasActiveCard) {
-    res.status(403).json({ code: "CARD_REQUIRED", message: "Bạn cần thẻ độc giả còn hiệu lực để sử dụng dịch vụ này." });
+    res
+      .status(403)
+      .json({
+        code: "CARD_REQUIRED",
+        message: "Bạn cần thẻ độc giả còn hiệu lực để sử dụng dịch vụ này.",
+      });
     return;
   }
   next();
@@ -105,8 +118,18 @@ export async function requireAuth(
         .json({ error: "Tài khoản không tồn tại hoặc đã bị xóa." });
       return;
     }
-    if (decoded.role !== user.VaiTro || decoded.username !== user.TenDangNhap || user.TrangThai !== "ACTIVE") {
-      res.status(401).json({ code: "SESSION_INVALID", message: "Tài khoản đã thay đổi hoặc bị khóa. Vui lòng đăng nhập lại." });
+    if (
+      decoded.role !== user.VaiTro ||
+      decoded.username !== user.TenDangNhap ||
+      user.TrangThai !== "ACTIVE"
+    ) {
+      res
+        .status(401)
+        .json({
+          code: "SESSION_INVALID",
+          message:
+            "Tài khoản đã thay đổi hoặc bị khóa. Vui lòng đăng nhập lại.",
+        });
       return;
     }
     await loadCardStatus(user);
@@ -124,7 +147,9 @@ export async function hasPermission(
   if (!mayGrant(role, maQuyen)) return false;
   // Admin inherits every defined permission, including newly added ones.
   if (role === "ADMIN") {
-    return Boolean(await postgres.one("SELECT 1 FROM quyen WHERE maquyen = $1", [maQuyen]));
+    return Boolean(
+      await postgres.one("SELECT 1 FROM quyen WHERE maquyen = $1", [maQuyen]),
+    );
   }
   const row = await postgres.one(
     "SELECT 1 FROM vaitroquyen WHERE mavaitro = $1 AND maquyen = $2",
@@ -190,7 +215,9 @@ export function requirePermission(...permissions: string[]) {
         }
       }
       res.status(403).json({
-        code: "PERMISSION_DENIED", message: "Tài khoản chưa được cấp quyền thực hiện thao tác này. Vui lòng liên hệ quản trị viên.",
+        code: "PERMISSION_DENIED",
+        message:
+          "Tài khoản chưa được cấp quyền thực hiện thao tác này. Vui lòng liên hệ quản trị viên.",
       });
     } catch (error) {
       next(error);

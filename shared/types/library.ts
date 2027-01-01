@@ -65,6 +65,8 @@ export interface Sach {
   TacGiaIds?: number[];
   TinhTrang: 'Có sẵn' | 'Đang mượn';
   SoLuong?: number;
+  SoLuongDangMuon?: number;
+  SoLuongTong?: number;
   NguoiDangMuon?: string | null;
   HanTraHienTai?: string | null;
   MaNganh?: string;

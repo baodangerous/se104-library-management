@@ -80,17 +80,35 @@ const knownMessages = new Map<string, string>([
     "This origin is not allowed to access the API.",
   ],
   ["Dữ liệu đầu vào không hợp lệ.", "The input is invalid."],
-  ["Tên sách phải có ít nhất 2 ký tự.", "The book title must contain at least 2 characters."],
+  [
+    "Tên sách phải có ít nhất 2 ký tự.",
+    "The book title must contain at least 2 characters.",
+  ],
   ["Vui lòng chọn thể loại sách.", "Select a book category."],
-  ["Năm xuất bản phải là số nguyên.", "The publication year must be a whole number."],
+  [
+    "Năm xuất bản phải là số nguyên.",
+    "The publication year must be a whole number.",
+  ],
   ["Vui lòng nhập nhà xuất bản.", "Enter the publisher."],
-  ["Trị giá sách phải lớn hơn hoặc bằng 0.", "The replacement cost must be zero or greater."],
+  [
+    "Trị giá sách phải lớn hơn hoặc bằng 0.",
+    "The replacement cost must be zero or greater.",
+  ],
   ["Vui lòng nhập ít nhất 1 tác giả.", "Enter at least one author."],
-  ["Thể loại sách không tồn tại.", "The selected book category does not exist."],
+  [
+    "Thể loại sách không tồn tại.",
+    "The selected book category does not exist.",
+  ],
   ["Ngày nhập sách không hợp lệ.", "The intake date is invalid."],
   ["Năm xuất bản không hợp lệ.", "The publication year is invalid."],
-  ["Trị giá sách phải là số không âm.", "The replacement cost must be a non-negative number."],
-  ["Họ tên độc giả phải có ít nhất 2 ký tự.", "The reader name must contain at least 2 characters."],
+  [
+    "Trị giá sách phải là số không âm.",
+    "The replacement cost must be a non-negative number.",
+  ],
+  [
+    "Họ tên độc giả phải có ít nhất 2 ký tự.",
+    "The reader name must contain at least 2 characters.",
+  ],
   ["Vui lòng chọn loại độc giả.", "Select a reader type."],
   ["Vui lòng nhập địa chỉ.", "Enter the reader's address."],
   ["Email không đúng định dạng.", "The email address is invalid."],
@@ -140,15 +158,30 @@ function translateMessage(message: string): string {
   if (message.startsWith("Độc giả đang còn nợ phạt")) {
     return "The reader has an outstanding fine. Please pay it before renewing the library card.";
   }
-  const futureYear = message.match(/^Năm xuất bản \((\d+)\) không được lớn hơn năm nhập \((\d+)\)\.$/);
-  if (futureYear) return `Publication year (${futureYear[1]}) cannot be later than intake year (${futureYear[2]}).`;
-  const publicationWindow = message.match(/^Chỉ tiếp nhận sách xuất bản trong vòng (\d+) năm so với năm nhập \(sách này cách (\d+) năm\)\.$/);
-  if (publicationWindow) return `Only books published within ${publicationWindow[1]} years of the intake year can be accepted (this book is ${publicationWindow[2]} years old).`;
-  const readerAge = message.match(/^Tuổi độc giả tại ngày lập thẻ \((\d+) tuổi\) phải từ (\d+) đến (\d+) tuổi theo quy định thư viện\.$/);
-  if (readerAge) return `Reader age on the card issue date (${readerAge[1]}) must be between ${readerAge[2]} and ${readerAge[3]} under library rules.`;
-  if (message === "Ngày sinh không hợp lệ (định dạng YYYY-MM-DD).") return "The birth date is invalid (expected YYYY-MM-DD).";
-  if (message === "Ngày lập thẻ không hợp lệ (định dạng YYYY-MM-DD).") return "The card issue date is invalid (expected YYYY-MM-DD).";
-  if (/\b(sqlstate|column |relation |constraint |invalid input syntax|syntax error|duplicate key|postgres|function .*does not exist|violates |undefined table|insert into|select .* from)\b/i.test(message))
+  const futureYear = message.match(
+    /^Năm xuất bản \((\d+)\) không được lớn hơn năm nhập \((\d+)\)\.$/,
+  );
+  if (futureYear)
+    return `Publication year (${futureYear[1]}) cannot be later than intake year (${futureYear[2]}).`;
+  const publicationWindow = message.match(
+    /^Chỉ tiếp nhận sách xuất bản trong vòng (\d+) năm so với năm nhập \(sách này cách (\d+) năm\)\.$/,
+  );
+  if (publicationWindow)
+    return `Only books published within ${publicationWindow[1]} years of the intake year can be accepted (this book is ${publicationWindow[2]} years old).`;
+  const readerAge = message.match(
+    /^Tuổi độc giả tại ngày lập thẻ \((\d+) tuổi\) phải từ (\d+) đến (\d+) tuổi theo quy định thư viện\.$/,
+  );
+  if (readerAge)
+    return `Reader age on the card issue date (${readerAge[1]}) must be between ${readerAge[2]} and ${readerAge[3]} under library rules.`;
+  if (message === "Ngày sinh không hợp lệ (định dạng YYYY-MM-DD).")
+    return "The birth date is invalid (expected YYYY-MM-DD).";
+  if (message === "Ngày lập thẻ không hợp lệ (định dạng YYYY-MM-DD).")
+    return "The card issue date is invalid (expected YYYY-MM-DD).";
+  if (
+    /\b(sqlstate|column |relation |constraint |invalid input syntax|syntax error|duplicate key|postgres|function .*does not exist|violates |undefined table|insert into|select .* from)\b/i.test(
+      message,
+    )
+  )
     return "The request could not be completed.";
   if (/[\u00C0-\u024F\u1E00-\u1EFF]/.test(message))
     return "The request could not be completed.";
@@ -647,9 +680,9 @@ const routeAdapter = Router();
 routeAdapter.use((req: Request, res: Response, next) => {
   // Chú thích: Chuẩn hóa lỗi phát sinh trước router, chẳng hạn lỗi CORS và giới hạn tốc độ.
   // Chatbot retains its shared response contract, including Sach cards.
-  if (req.path.startsWith('/chatbot/')) {
-    res.setHeader('X-API-Version', '1');
-    res.setHeader('X-API-Contract', 'chatbot');
+  if (req.path.startsWith("/chatbot/")) {
+    res.setHeader("X-API-Version", "1");
+    res.setHeader("X-API-Contract", "chatbot");
     next();
     return;
   }
@@ -694,7 +727,14 @@ routeAdapter.use((req: Request, res: Response, next) => {
   }
   if (/^\/news(?:\/[^/]+)?$/.test(pathname) && req.body) {
     const { TieuDe, TomTat, NgayDang, HinhAnh, DuongDan, ChuyenMuc } = req.body;
-    req.body = { tieuDe: TieuDe, tomTat: TomTat, ngayDang: NgayDang, hinhAnh: HinhAnh, duongDan: DuongDan, chuyenMuc: ChuyenMuc };
+    req.body = {
+      tieuDe: TieuDe,
+      tomTat: TomTat,
+      ngayDang: NgayDang,
+      hinhAnh: HinhAnh,
+      duongDan: DuongDan,
+      chuyenMuc: ChuyenMuc,
+    };
   }
   if (pathname === "/auth/login")
     req.body = {
@@ -709,9 +749,9 @@ routeAdapter.use((req: Request, res: Response, next) => {
     };
 
   // Chatbot retains its shared response contract, including Sach cards.
-  if (req.path.startsWith('/chatbot/')) {
-    res.setHeader('X-API-Version', '1');
-    res.setHeader('X-API-Contract', 'chatbot');
+  if (req.path.startsWith("/chatbot/")) {
+    res.setHeader("X-API-Version", "1");
+    res.setHeader("X-API-Contract", "chatbot");
     next();
     return;
   }
