@@ -18,16 +18,10 @@
 - Back-end: Node.js, Express 4, TypeScript
 - Database: Supabase PostgreSQL
 
-**Demo online:** [Sẽ được cập nhật]
+**Demo online:** [Video]{https://drive.google.com/drive/folders/1DQpH7AO9sQeWE_Rye8_vIKiWk-geT0DE?usp=sharing}
 
 **About The Project**: Đây là hệ thống quản lý thư viện trên nền tảng web, hỗ trợ quản lý sách, độc giả, mượn và trả sách, tiền phạt và báo cáo hoạt động.
 
 **Project Documentation**
 
 Nội dung chi tiết từ tính năng, vai trò, quy tắc nghiệp vụ đến kiến trúc, cơ sở dữ liệu, cài đặt và tài liệu dự án được chuyển sang [docs/PROJECT_GUIDE.md](docs/PROJECT_GUIDE.md).
-
-- [Danh sách API](docs/API_CATALOG.md)
-- [Yêu cầu đồ án](docs/REQUIREMENTS_TRACEABILITY.md)
-- [Ghi chú triển khai](docs/IMPLEMENTATION_NOTES.md)
-- [Đặc tả thiết kế](docs/DESIGN_SPEC.md)
-- [Chatbot Gemini: chạy demo, cấu hình và kiểm thử](docs/CHATBOT.md)
