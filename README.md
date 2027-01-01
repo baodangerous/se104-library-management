@@ -18,7 +18,7 @@
 - Back-end: Node.js, Express 4, TypeScript
 - Database: Supabase PostgreSQL
 
-**Demo online:** [Video]{https://drive.google.com/drive/folders/1DQpH7AO9sQeWE_Rye8_vIKiWk-geT0DE?usp=sharing}
+**Demo online:** [Video]([https://drive.google.com/drive/folders/1DQpH7AO9sQeWE_Rye8_vIKiWk-geT0DE?usp=sharing](https://drive.google.com/drive/folders/1DQpH7AO9sQeWE_Rye8_vIKiWk-geT0DE?usp=sharing))
 
 **About The Project**: Đây là hệ thống quản lý thư viện trên nền tảng web, hỗ trợ quản lý sách, độc giả, mượn và trả sách, tiền phạt và báo cáo hoạt động.
 
